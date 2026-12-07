@@ -1,6 +1,6 @@
 # Briefing: OFF checks for INSPIRE Transport Networks (`off-checks-inspire-tn`)
 
-**Status:** draft for `/init` · **Specification:** [Open Fitness Framework (OFF) 0.3 draft](https://github.com/open-fitness-framework/off-specification/blob/main/spec/0.3/open-fitness-framework-spec.md) · **Builds on:** the check SPI of the [OFF Engine](https://github.com/open-fitness-framework/off-engine) (`off-engine-spi` 0.1.0) and [`off-core`](https://github.com/open-fitness-framework/off-core)
+**Status:** draft for `/init` · **Specification:** [Open Fitness Framework (OFF) 0.3 draft](https://github.com/open-fitness-framework/off-specification/blob/main/spec/0.3/open-fitness-framework-spec.md) · **Builds on:** the check SPI of the [OFF Engine](https://github.com/open-fitness-framework/off-engine) (`off-engine-spi`) and the plug-in manifest of off-engine PROJ-19, and [`off-core`](https://github.com/open-fitness-framework/off-core)
 
 ## 1 Context
 
@@ -25,15 +25,20 @@ This project has two jobs:
 - **A Java in-process plug-in** against `off-engine-spi` (off-engine PROJ-6):
   - each check implements `org.openfitnessframework.off.engine.spi.Check` and is registered in `META-INF/services/org.openfitnessframework.off.engine.spi.Check`;
   - the plug-in is one JAR that the operator puts into the OFE's plug-in directory (`pluginDirectory`, `OFE_PLUGIN_DIR`, `--plugin-dir`).
-- **Why Java, not an external check (off-engine PROJ-11):** these checks need pinned artifacts (the schema bundle, codelists) named by `ArtifactRef` in their parameters. Only Java checks get digest-verified, read-only access to them (`CheckContext.artifact(ref)`); external check protocol v1 has none. The JDK's XML schema validation and JTS are also available in Java.
+- **A plug-in manifest in the JAR** (off-engine PROJ-19):
+  - every plug-in JAR carries `META-INF/ofe/plugin-manifest.json` in the format `https://open-fitness-framework.org/ofe/plugin-manifest/v1` (`ofe plugin-manifest` prints its JSON Schema): `format` and `checks`, each check with `id`, `version` and `definitions`, each definition with `definition` (its `ArtifactRef`), `path` (the definition document inside the JAR) and `definitionPlugin` (whether the check supplies a `DefinitionPlugin` for it);
+  - the OFE refuses a JAR without a valid manifest in every mode (`PLUGIN_MANIFEST_INVALID`), on the CLI as well as in `ofe serve`;
+  - definition documents come only from the manifest's `path`s; the OFE never calls the check's `openDefinition` for a plug-in JAR;
+  - wherever the classes are loaded (the CLI, `checks.runner=local`, the check runner, `ofe checks list --verify`), each check's id, version, definitions and `DefinitionPlugin`s must equal its manifest entry, and the service file and the manifest must list the same checks; otherwise startup fails with `PLUGIN_MANIFEST_MISMATCH`.
+- **Why Java, not an external check (off-engine PROJ-11):** these checks need pinned artifacts (the schema bundle, codelists) named by `ArtifactRef` in their parameters. Only Java checks get digest-verified, read-only access to them (`CheckContext.artifact(ref)`); external check protocol v1 has none. The JDK's XML schema validation and JTS are also available in Java. off-engine's roadmap item PROJ-24 (external check protocol v2 with artifact access, no spec yet) would make a separate-process external check a later alternative; the first version stays a Java plug-in.
 - **Own dependencies are shaded and relocated.** The OFE loads each plug-in JAR with its own class loader whose parent is the engine's class loader, and the OFE's runnable JAR does not relocate its libraries. A library the engine already contains (for example Jackson) therefore always comes from the engine; the plug-in's own libraries (for example JTS) must be relocated so that they never collide.
 - **The SPI's rules apply** (Javadoc of `off-engine-spi`):
   - check ids are absolute URIs;
-  - every check declares the exact definitions it implements (`ArtifactRef`: id and digest) and ships the definition documents in its JAR;
+  - every check declares the exact definitions it implements (`ArtifactRef`: id and digest) and ships the definition documents in its JAR at the manifest's paths;
   - checks are thread-safe, keep no global mutable state, use no network and start no processes;
   - they respect the deadline and thread interruption;
   - they write evidence only into their output directory.
-- **Registration is eager, execution is on demand.** The OFE (and separately the check runner) loads every plug-in JAR at startup, instantiates every check, verifies every definition against its digest and computes a registry digest; any problem stops startup. A check's `execute` runs only for a statement whose definition matches exactly. Constructors stay cheap; expensive setup (compiling the schema set, loading codelists) happens inside `execute`, keyed by the pinned artifact.
+- **Registration is eager, execution is on demand.** At startup the OFE (and separately the check runner) reads every plug-in JAR's manifest, verifies every definition against its digest and computes a registry digest that also covers each JAR's SHA-256; any problem stops startup. Where classes are loaded, every check is also instantiated and compared with its manifest; `ofe serve` with the runner loads no plug-in classes at all. A check's `execute` runs only for a statement whose definition matches exactly. Constructors stay cheap; expensive setup (compiling the schema set, loading codelists) happens inside `execute`, keyed by the pinned artifact.
 
 ### 3.2 Input
 
@@ -86,17 +91,20 @@ The README walks a plug-in author through the project:
 - **Layout and build:**
   - the Maven build with `off-engine-spi` in `provided` scope;
   - the shaded and relocated JAR;
-  - the service file;
+  - the service file and the plug-in manifest (`META-INF/ofe/plugin-manifest.json`), kept consistent by a test;
   - a test that pins each definition's digest.
 - **Tests:**
   - unit tests per check;
   - integration tests that run the checks through the real registry and execution API (`off-engine-core` in test scope);
-  - end-to-end tests with the released `ofe` JAR (`ofe checks list --plugin-dir`, `ofe assess --plugin-dir … --artifact-dir …`) that verify the report with `off-core`.
+  - end-to-end tests with the released `ofe` JAR that verify the report with `off-core`:
+    - `ofe checks list --plugin-dir …` reads only the manifest, runs no plug-in code and shows the JAR's SHA-256;
+    - `ofe checks list --verify --plugin-dir …` loads the classes and confirms that they match the manifest;
+    - `ofe assess --plugin-dir … --artifact-dir …`.
 - **Installation in an OFE:**
   - on the CLI;
-  - in `ofe serve` with the check runner: plug-in and artifact directories mounted read-only into **both** the `ofe` and the `runner` container with identical contents, otherwise the runner's `hello` does not match and `/readyz` stays 503;
+  - in `ofe serve` with the check runner: plug-in and artifact directories mounted read-only into **both** the `ofe` and the `runner` container with identical contents (the registry digest covers the JAR's bytes), otherwise the runner's `hello` does not match and `/readyz` stays 503;
   - as a derived image `FROM ghcr.io/open-fitness-framework/off-engine:<version>`.
-- **Trust:** installing a plug-in JAR is a trust decision. Even with the check runner, the OFE process loads plug-in JARs to build its registry. Static initialisers, constructors, the metadata methods and any `DefinitionPlugin` therefore run next to the signing key; only `execute` runs isolated in the runner. (The OFE's `docs/operations.md` currently says that all checks run in the runner; that statement should be made precise in off-engine.)
+- **Trust:** installing a plug-in JAR is a trust decision. In OFE releases without off-engine PROJ-19, 0.1.0 included, the OFE process loads plug-in JARs to build its registry even with the check runner, so static initialisers, constructors, the metadata methods and any `DefinitionPlugin` run next to the signing key; off-engine's `docs/operations.md` and `docs/stack.md` already say so. off-engine PROJ-19 closes this gap: with the runner, the OFE registers plug-in checks from their manifests and runs no plug-in code; `execute` and `DefinitionPlugin`s run only in the runner (runner protocol v3). The CLI and `checks.runner=local` still run all plug-in code in the process that holds the signing key and warn about it once at startup (`checks.plugins_in_process`). The README explains this to operators and authors.
 - **Fixtures:** small synthetic TN Road datasets, each changing exactly one thing:
   - a valid dataset;
   - a schema error;
@@ -118,6 +126,7 @@ The README walks a plug-in author through the project:
 ## 5 Constraints
 
 - **Language and build:** Java 21 and Maven, with the same conventions as off-engine (formatting, Error Prone and NullAway, forbidden-apis rules against network and process APIs, coverage, Javadoc). To be confirmed at `/init`.
+- **OFE version:** the plug-in targets the first OFE release that contains off-engine PROJ-19, not 0.1.0. That release refuses JARs without a plug-in manifest and is the first in which the plug-in runs isolated from the signing key in `ofe serve`.
 - **Dependencies:** the released `org.open-fitness-framework:off-engine-spi` and `off-core` from Maven Central, pinned; `off-engine-core` and the runnable `ofe` JAR only for tests.
 - **License:** Apache 2.0, as the other OFF repositories. The INSPIRE schemas and codelists keep their own terms; their redistribution in this repository is to be confirmed.
 - **Data protection:** TN data is rarely personal data, but evidence follows the OFE's rule anyway: identifiers, positions and counts, never attribute values.
@@ -126,7 +135,7 @@ The README walks a plug-in author through the project:
 
 ## 6 Success criteria
 
-- `ofe checks list --plugin-dir …` with the released OFE lists the four checks with their definitions and digests.
+- `ofe checks list --plugin-dir …` with the first OFE release that contains PROJ-19 lists the four checks with their definitions and digests from the manifest, and `ofe checks list --verify` confirms that the classes match it.
 - `ofe assess` with the example profile on the valid fixture produces a report in which all four statements pass. Each broken fixture changes exactly the record it targets.
 - The reports verify with `off-core` and with the `off-conformance` issuer checks.
 - The same assessment runs through `ofe serve` and `ofe runner` with the plug-in and artifact directories mounted read-only.
@@ -137,7 +146,7 @@ The README walks a plug-in author through the project:
 
 | # | Feature | Depends on |
 | --- | --- | --- |
-| 1 | Plug-in skeleton: Maven build, shaded JAR, SPI wiring, definition digest test, engine integration test harness | off-engine-spi |
+| 1 | Plug-in skeleton: Maven build, shaded JAR, SPI wiring, plug-in manifest, definition digest and manifest consistency tests, engine integration test harness | off-engine-spi, off-engine PROJ-19 |
 | 2 | GML reading: hardened StAX, single file and directory snapshots, object index by `gml:id` and identifier | 1 |
 | 3 | XML schema conformity with a pinned schema bundle, and the TN Road schema bundle | 1 |
 | 4 | Codelist conformance with pinned codelists, and the TN Road codelist snapshots | 2 |
@@ -149,6 +158,7 @@ The README walks a plug-in author through the project:
 
 ## 8 Open questions for `/init`
 
+- **OFE version to pin while PROJ-19 is not released:** the `Check` SPI stays unchanged in PROJ-19, so the code could compile against `off-engine-spi` 0.1.0; but only an `off-engine-core` (integration tests) and an `ofe` JAR (end-to-end tests) with PROJ-19 read and check the manifest. Options: wait for the release, use a snapshot or pre-release of off-engine, or build against 0.1.0 and switch the tests once PROJ-19 is released.
 - **Delivery:** plug-in JAR on GitHub Releases, Maven Central, a derived image, or several of them.
 - **Codelist conformance:** test or measurement; treatment of extensible codelists and void values.
 - **Reference resolution:** which reference forms count as internal; how references outside the snapshot count.
