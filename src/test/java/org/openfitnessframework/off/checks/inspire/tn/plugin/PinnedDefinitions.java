@@ -2,6 +2,7 @@ package org.openfitnessframework.off.checks.inspire.tn.plugin;
 
 import java.util.Set;
 import org.openfitnessframework.off.core.model.ArtifactRef;
+import org.openfitnessframework.off.core.model.Digest;
 
 /**
  * The definition {@code ArtifactRef}s of this plug-in, pinned (PROJ-3 AC-15). A feature that adds a
@@ -13,6 +14,13 @@ final class PinnedDefinitions {
 
   private PinnedDefinitions() {}
 
-  /** The pinned definitions of the main JAR; empty until the first check (PROJ-5). */
-  static final Set<ArtifactRef> MAIN = Set.of();
+  /** XML Schema conformity 1.0 (PROJ-5). */
+  static final ArtifactRef XML_SCHEMA_CONFORMITY_1_0 =
+      new ArtifactRef(
+          "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+          new Digest(
+              "sha-256", "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"));
+
+  /** The pinned definitions of the main JAR. */
+  static final Set<ArtifactRef> MAIN = Set.of(XML_SCHEMA_CONFORMITY_1_0);
 }
