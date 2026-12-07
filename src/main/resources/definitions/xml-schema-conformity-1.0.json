@@ -1,0 +1,47 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "AssertionDefinition",
+  "id": "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+  "version": "1.0",
+  "kind": "test",
+  "name": "XML Schema conformity against a pinned schema bundle",
+  "assessedProperty": "https://open-fitness-framework.org/properties/xml-schema-conformity",
+  "parameterSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["schema", "entrySchemas"],
+    "properties": {
+      "schema": {
+        "type": "object",
+        "required": ["id", "digest"],
+        "properties": {
+          "id": { "type": "string", "format": "uri" },
+          "digest": {
+            "type": "object",
+            "required": ["algorithm", "value"],
+            "properties": {
+              "algorithm": { "const": "sha-256" },
+              "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "entrySchemas": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "type": "string", "format": "uri", "pattern": "^[hH][tT][tT][pP][sS]?://[^\\s]+$" }
+      }
+    },
+    "additionalProperties": false
+  },
+  "interpretation": "Whether every XML file of the snapshot is valid against a pinned set of XML Schema 1.0 schemas. INPUT: a directory snapshot reads exactly its listed files, each once, in ascending order of their snapshot-relative paths by Unicode code points; a single-file snapshot reads that file. Each file is read with a hardened streaming parser: the encoding comes from the byte order mark, else the XML declaration, else UTF-8, and any encoding the platform supports is accepted; a DOCTYPE declaration is refused; nothing external is ever accessed; fixed limits apply: element nesting depth 100, attributes per element 100 (namespace declarations not counted), 1,000 characters per element name, attribute name or prefix, 16,777,216 characters per text node or attribute value. Every well-formed file is validated, whatever its namespaces. SCHEMAS: the parameter schema names a ZIP archive whose entries are schema files at the path of the URL they are published at, without the scheme (<host>/<path>, the host in lower case). Validation starts from the schemas listed in entrySchemas (a set: their order does not matter). Every entry schema and every import and include of every loaded schema is resolved by its URL, a relative location against the URL of the schema that contains it, with http and https leading to the same entry, and is looked up only in the archive. An import without schemaLocation is accepted only if another schema of the set declares that namespace. Schema locations in the data (xsi:schemaLocation, xsi:noNamespaceSchemaLocation) are never read. Entries that no schema needs are ignored. Archive limits: entry names must be relative, without .. and without backslash, each at most once; at most 10,000 entries and 268,435,456 bytes uncompressed in total. The schemas are interpreted as XML Schema 1.0; XML Schema 1.1 constructs make the set invalid. OUTCOME: earl:cantTell (reason EXECUTION_ERROR, limitation SCHEMA_BUNDLE_UNAVAILABLE) if the archive is not available; earl:cantTell (reason EXECUTION_ERROR, limitation SCHEMA_BUNDLE_INVALID) if it is not a ZIP archive, breaks an archive limit, lacks an entry schema, import or include, or the set does not compile within the validator's security limits; in both cases no file is validated. Otherwise, in this order: earl:inapplicable if the snapshot has no files; earl:failed if at least one file has at least one validation error or is not well-formed XML (XML_NOT_WELL_FORMED, ENCODING_ERROR), even if other files could not be assessed; earl:cantTell (reason INCONCLUSIVE, limitation FILE_NOT_ASSESSABLE) if no file failed but at least one could not be assessed (DTD_NOT_ALLOWED, LIMIT_EXCEEDED, FILE_UNREADABLE); earl:passed otherwise. Validation of a file continues to its end and counts every error; only a well-formedness, encoding or reading problem stops it, and the errors found before still count. Invalid or duplicate gml:id values are reported as the validator's own constraints. WARNINGS of the validator are counted and never change the outcome. EVIDENCE: one JSON file (application/json, role LOG) per run, also when the result is earl:cantTell: the definition id; the schema ArtifactRef and entrySchemas as given; the check configuration used; the problem, if any, with its code, a detail and the ZIP entry, URL, namespace or constraint concerned (CHECK_CONFIGURATION_INVALID names the member); counts (files, valid, invalid, notAssessable, errors, warnings, groups, groupsOmitted, truncated); one line per file (snapshot-relative path, outcome valid, invalid or notAssessable, errors, warnings, the reading problem code if reading stopped); a namespaces map from the prefixes used in paths to their namespace URIs; and the error groups. Identical errors form one group, keyed by the constraint and the masked message: a schema error's constraint is the XML Schema constraint identifier (e.g. cvc-complex-type.2.4.a), a reading problem's constraint is its code with a fixed English message. Each group has the constraint, the message, the exact number of occurrences, the number of files and its listed occurrences (file, line and column where the validator noticed the error, path); groups are listed in the order of their first occurrence. Messages are English; every value taken from the data is replaced by {value}, names and values from the schemas stay. A path starts at the nearest enclosing element with a valid gml:id, written prefix:name[@gml:id='id'], followed by the element names down to the element concerned, with a 1-based index only where siblings of the same name exist; without such an element it starts with / at the root. The statement's check configuration may set maxErrorGroups (default 100) and maxOccurrencesPerGroup (default 100), integers from 1 to 10,000: further distinct errors are counted in groupsOmitted, further occurrences only in their group's count, truncated says whether anything was left out, totals stay exact. Another member or an invalid value gives earl:cantTell (reason EXECUTION_ERROR, limitation CHECK_CONFIGURATION_INVALID). The evidence never contains element text, attribute values other than gml:id in paths, an unmasked validator message or any part of a schema. NOT SAID: nothing beyond validity against the pinned XML Schema set; no rule that XML Schema cannot express, no codelist values, no resolution of references, no geometry.",
+  "indeterminateCases": [
+    "SCHEMA_BUNDLE_UNAVAILABLE: the pinned schema archive is not available",
+    "SCHEMA_BUNDLE_INVALID: the pinned schema archive cannot be used",
+    "CHECK_CONFIGURATION_INVALID: the check configuration has another member or an invalid value",
+    "FILE_NOT_ASSESSABLE: no file failed but at least one could not be assessed"
+  ]
+}

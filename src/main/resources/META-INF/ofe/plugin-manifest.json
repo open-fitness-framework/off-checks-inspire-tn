@@ -1,0 +1,22 @@
+{
+  "format": "https://open-fitness-framework.org/ofe/plugin-manifest/v1",
+  "checks": [
+    {
+      "id": "https://open-fitness-framework.org/ofe/checks/xml-schema-conformity",
+      "version": "0.1.0-SNAPSHOT",
+      "definitions": [
+        {
+          "definition": {
+            "id": "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+            "digest": {
+              "algorithm": "sha-256",
+              "value": "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"
+            }
+          },
+          "path": "definitions/xml-schema-conformity-1.0.json",
+          "definitionPlugin": false
+        }
+      ]
+    }
+  ]
+}
