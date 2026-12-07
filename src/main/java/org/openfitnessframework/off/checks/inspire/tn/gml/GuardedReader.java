@@ -225,9 +225,16 @@ final class GuardedReader extends Reader {
     }
   }
 
+  /**
+   * Closes the bytes; the parser calls this at the end of the document, a failure changes nothing.
+   */
   @Override
-  public void close() throws IOException {
-    in.close();
+  public void close() {
+    try {
+      in.close();
+    } catch (IOException e) {
+      // everything has been read
+    }
   }
 
   /** Scans one character; returns the problem it causes, or null. Advances the position. */
