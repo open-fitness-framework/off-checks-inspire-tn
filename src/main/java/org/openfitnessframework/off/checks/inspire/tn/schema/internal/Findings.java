@@ -1,0 +1,188 @@
+package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The grouped findings of a run. Identical findings (same constraint, same masked message) form one
+ * group; groups are kept in the order of their first occurrence. At most {@code maxGroups} groups
+ * and {@code maxOccurrences} occurrences per group are kept; everything beyond is only counted:
+ * distinct further groups in {@link #groupsOmitted()}, further occurrences in their group's count.
+ * Memory stays bounded: an omitted group costs one 64-bit hash.
+ */
+final class Findings {
+
+  /**
+   * One listed occurrence.
+   *
+   * @param file the snapshot-relative path
+   * @param line the 1-based line, or 0 if unknown
+   * @param column the 1-based column, or 0 if unknown
+   * @param path the path, or {@code null} if unknown
+   */
+  record Occurrence(String file, int line, int column, @Nullable ElementPath path) {}
+
+  /** One group. */
+  static final class Group {
+    final String constraint;
+    final String message;
+    long count;
+    int files;
+    private int lastFile = -1;
+    final List<Occurrence> occurrences = new ArrayList<>();
+
+    Group(String constraint, String message) {
+      this.constraint = constraint;
+      this.message = message;
+    }
+  }
+
+  /** Builds the path of an occurrence only if it is listed. */
+  interface PathSource {
+    @Nullable ElementPath path();
+  }
+
+  private final int maxGroups;
+  private final int maxOccurrences;
+  private final Map<String, Group> groups = new LinkedHashMap<>();
+  private final LongSet omitted = new LongSet();
+  private boolean truncated;
+
+  Findings(int maxGroups, int maxOccurrences) {
+    this.maxGroups = maxGroups;
+    this.maxOccurrences = maxOccurrences;
+  }
+
+  /**
+   * Adds one occurrence.
+   *
+   * @param constraint the constraint identifier or file problem code
+   * @param message the masked message
+   * @param fileIndex the number of the file in reading order
+   * @param file the snapshot-relative path
+   * @param line the line, or 0
+   * @param column the column, or 0
+   * @param path builds the path if the occurrence is listed
+   */
+  void add(
+      String constraint,
+      String message,
+      int fileIndex,
+      String file,
+      int line,
+      int column,
+      PathSource path) {
+    String key = constraint + '\u0000' + message;
+    Group group = groups.get(key);
+    if (group == null) {
+      if (groups.size() >= maxGroups) {
+        omitted.add(hash(key));
+        truncated = true;
+        return;
+      }
+      group = new Group(constraint, message);
+      groups.put(key, group);
+    }
+    group.count++;
+    if (group.lastFile != fileIndex) {
+      group.lastFile = fileIndex;
+      group.files++;
+    }
+    if (group.occurrences.size() < maxOccurrences) {
+      group.occurrences.add(new Occurrence(file, line, column, path.path()));
+    } else {
+      truncated = true;
+    }
+  }
+
+  /**
+   * The listed groups, in order of first occurrence.
+   *
+   * @return the groups
+   */
+  Collection<Group> groups() {
+    return groups.values();
+  }
+
+  /**
+   * The number of distinct groups beyond {@code maxGroups}.
+   *
+   * @return the count
+   */
+  long groupsOmitted() {
+    return omitted.size();
+  }
+
+  /**
+   * Whether a group or an occurrence was left out.
+   *
+   * @return {@code true} if anything was left out
+   */
+  boolean truncated() {
+    return truncated;
+  }
+
+  /** FNV-1a, 64 bits, over the UTF-16 code units. */
+  static long hash(String s) {
+    long h = 0xcbf29ce484222325L;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      h ^= c & 0xFF;
+      h *= 0x100000001b3L;
+      h ^= c >>> 8;
+      h *= 0x100000001b3L;
+    }
+    return h;
+  }
+
+  /** A set of longs with open addressing; 0 is stored separately. */
+  static final class LongSet {
+    private long[] table = new long[16];
+    private int size;
+    private boolean zero;
+
+    void add(long value) {
+      if (value == 0) {
+        zero = true;
+        return;
+      }
+      if ((size + 1) * 2 > table.length) {
+        grow();
+      }
+      if (insert(table, value)) {
+        size++;
+      }
+    }
+
+    long size() {
+      return size + (zero ? 1L : 0L);
+    }
+
+    private static boolean insert(long[] table, long value) {
+      int mask = table.length - 1;
+      int i = (int) (value ^ (value >>> 32)) & mask;
+      while (table[i] != 0) {
+        if (table[i] == value) {
+          return false;
+        }
+        i = (i + 1) & mask;
+      }
+      table[i] = value;
+      return true;
+    }
+
+    private void grow() {
+      long[] bigger = new long[table.length * 2];
+      for (long v : table) {
+        if (v != 0) {
+          insert(bigger, v);
+        }
+      }
+      table = bigger;
+    }
+  }
+}

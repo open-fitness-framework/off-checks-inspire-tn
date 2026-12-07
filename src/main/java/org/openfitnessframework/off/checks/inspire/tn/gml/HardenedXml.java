@@ -235,6 +235,26 @@ public final class HardenedXml {
     }
   }
 
+  /**
+   * Whether a {@code gml:id} is valid: an XML NCName, the rule of {@link
+   * ProblemCode#INVALID_GML_ID}.
+   *
+   * @param id the value
+   * @return {@code true} if it is a valid NCName
+   */
+  public static boolean isValidGmlId(String id) {
+    return Xml.isNcName(id);
+  }
+
+  /**
+   * The GML 3.2 namespace URI.
+   *
+   * @return {@code http://www.opengis.net/gml/3.2}
+   */
+  public static String gmlNamespace() {
+    return Xml.GML_32;
+  }
+
   private static boolean usesGml(XMLStreamReader x) {
     if (Xml.GML_32.equals(x.getNamespaceURI())) {
       return true;
