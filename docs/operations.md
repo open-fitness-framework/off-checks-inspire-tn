@@ -28,6 +28,7 @@ No environment runs on the factory server, so no capacity calculation is needed.
 **State:** none. The plug-in has no database, no volumes and no files of its own at runtime.
 
 - At runtime the checks read the snapshot files and the pinned artifacts the OFE hands them and write evidence only into their output directory, which belongs to the OFE's job. Caches (compiled schema set, codelists, object index) live only inside one `execute` call.
+- No temporary files outside the output directory (no `java.io.tmpdir`, no spill files), no static caches and no other global mutable state that carries data from one `execute` call to the next. If a later feature needs to spill the object index to disk for the design target, it writes into the job's output directory and deletes it before returning, and that feature's spec records it here.
 - Build output (`target/`), the generated performance dataset and the local Maven repository are build-time files, not runtime state.
 - **Source of truth:** the GitHub repository. Released artifacts are immutable on Maven Central; GitHub Release assets are not replaced once published.
 - **Offline copy of the release signing key (GPG):** the plug-in is signed with the same OFF release signing subkey as off-core and off-engine. The primary key exists only in the offline copy named in off-core's `docs/operations.md`, section 3; CI only holds the signing subkey.
@@ -61,6 +62,8 @@ No Infisical project: no runtime and no hosts. The only secrets are for releasin
 | `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_TOKEN` | `release` | Central Portal user token for publishing |
 | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | `release` | signing the Maven artifacts with the OFF release signing subkey (subkey only) |
 
+The organisation-managed workflows `.github/workflows/tf-*.yml` (autosquash, conventional commits, secret scan; "do not change manually", rolled out by the organisation's Terraform) use secrets the organisation provides, not this project: `WE_HELPER_GITHUB_APP_ID`, `WE_HELPER_GITHUB_PRIVATE_KEY` (app token for `/autosquash`; the workflow falls back to `GITHUB_TOKEN` without them) and `SLACK_EXPOSED_SECRETS_WEBHOOK` (alert of the secret scan). This project neither sets nor rotates them.
+
 GitHub Release assets and attestations are published with the workflow's `GITHUB_TOKEN`. Publishing to the OFC (PROJ-13) will need a publisher credential; its name is decided in that spec.
 
 Test fixtures contain no secrets; test keys for report verification are generated at test time and never committed as real keys.
@@ -74,11 +77,13 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | Requirement | Decision |
 |---|---|
 | No network, no processes in checks (SPI rules, briefing §3.1) | forbidden-apis rules on the main classes (`src/build/forbidden-apis.txt`) and a test that runs the checks without network; XML parsers hardened (no DTDs, no external entities, no XInclude, no external schema loading) |
+| External references in the data and the artifacts (`xsi:schemaLocation`, schema `import` locations such as `inspire.ec.europa.eu/schemas/…`, codelist registry URIs in `xlink:href`, references to objects outside the snapshot) | never fetched at check time. Schema imports resolve only from the pinned schema bundle (`LSResourceResolver`, `ACCESS_EXTERNAL_*` empty); codelist URIs are compared as identifiers with the pinned codelist snapshots; references outside the snapshot are counted and reported, not resolved (decided per definition in PROJ-5 to PROJ-7). Network access happens only at build and release time (Maven Central, GitHub, the OFC in PROJ-13) |
+| Runtime state (section 3) | none: no files outside the output directory, no caches across `execute` calls; a feature that needs more records it in section 3 in its own PR |
 | Trust model (off-engine PROJ-19) | the JAR carries the plug-in manifest from the start, and a test keeps manifest, service file and classes consistent. The README states that in OFE releases without PROJ-19 the OFE process runs plug-in code next to the signing key, and that with PROJ-19 and the runner plug-in code runs only in the runner |
 | OFE version | built against OFE 0.1.0 until the first OFE release with PROJ-19; PROJ-9 and PROJ-12 switch to that release; no release of the plug-in on 0.1.0 |
-| Limits | design target 1 million road links (about 5 GB of GML, up to 100 files) per check within 10 minutes on 2 CPUs and 2 GiB runner memory; scaled-down run in CI, full run before each release (PROJ-10); measured figures in the README |
-| Data protection (GDPR) | the plug-in stores nothing outside the job; evidence holds identifiers, positions, counts and measured numbers, never attribute values or element text |
-| Third-party files | INSPIRE schemas (EU, CC BY 4.0 under Decision 2011/833/EU), OGC GML 3.2.1 (OGC Software License), W3C `xlink.xsd` (W3C Document License), ISO 19139 schemas and INSPIRE registry codelists vendored unmodified in `artifacts/`, with source, terms and retrieval date in `NOTICE`. The terms of the ISO 19139 schemas and of the codelists are not confirmed yet (section 11); if either is refused, that group is downloaded by a script and checked against its pinned digest instead of being vendored |
+| Limits | design target 1 million road links (about 5 GB of GML, up to 100 files) per check within 10 minutes on 2 CPUs and 2 GiB runner memory; scaled-down run in CI, full run before each release (PROJ-10); measured figures in the README. GitHub's hosted runners have more CPUs and memory than this budget, so PROJ-10 states how the run is held to 2 CPUs and 2 GiB |
+| Data protection (GDPR) | the plug-in stores nothing outside the job; evidence holds identifiers, positions, counts and measured numbers, never attribute values or element text; the same applies to exception messages and test output (the checks do not log) |
+| Third-party files | INSPIRE schemas (EU, CC BY 4.0 under Decision 2011/833/EU), OGC GML 3.2.1 (OGC Software License), W3C `xlink.xsd` (W3C Document License), ISO 19139 schemas and INSPIRE registry codelists vendored unmodified in `artifacts/`, with source, terms and retrieval date in `NOTICE`. The terms of the ISO 19139 schemas and of the codelists are not confirmed yet (section 11); if either is refused, that group is downloaded by a script and checked against its pinned digest instead of being vendored. Such a script runs at build or installation time, never at check time: the OFE still hands the checks only pinned artifacts from its artifact directory |
 | Maven Central publishing rules (sources, javadoc, signatures, complete POM metadata) | POM metadata in `pom.xml` since `/init`; sources and javadoc JARs, signing and the Central Portal bundle come with PROJ-12, following off-core's and off-engine's release setup |
 | Reproducible builds | `project.build.outputTimestamp` in `pom.xml` since `/init`; the shaded JAR is reproducible (PROJ-3) |
 | Supply chain | Dependabot for Maven and Actions (PROJ-2); actions pinned to commit SHAs; one bundled runtime library (JTS), shaded and relocated; `CODEOWNERS` requires owner review for `.github/`, `.factory/`, `.mvn/`, `pom.xml`, `artifacts/` and the plug-in manifest |
@@ -97,6 +102,10 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | Platform specs | only PROJ-1 (conventions check) and PROJ-2 (CI, adapted to Maven); PROJ-3 to PROJ-7 of the platform templates not generated | no health endpoints, deploys, state or runtime to observe | 2026-12-07 |
 | Secrets | GitHub environment secrets (`release`) instead of Infisical | only release credentials, used by one workflow; no hosts | 2026-12-07 |
 | Feature flags | not applicable | no runtime | 2026-12-07 |
+| State, backup and restore | no `state` entries, no backup, no restore test | no runtime state (section 3); the source of truth is the repository, releases are immutable | 2026-12-07 |
+| Health | no `/livez`, `/readyz`, `/health` | no process of its own; health endpoints belong to the OFE (section 4) | 2026-12-07 |
+| Observability and watchdog | no logs, metrics, heartbeats or incident issues from a runtime | no host and no process; CI on `main`, Dependabot and security reports instead (section 5) | 2026-12-07 |
+| Platform checks in `.factory/setup.json` | `format` (Spotless), `build` (`./mvnw -B verify`) and `workflows` (actionlint); no `delivery-config`, `dockerfile`, `compose-test`, `compose` or `helm` | no `.factory/delivery.json`, no image, no Compose file and no Helm chart | 2026-12-07 |
 
 ## 10. Runbooks
 
@@ -120,3 +129,23 @@ Test fixtures contain no secrets; test keys for report verification are generate
 - [ ] Before PROJ-12: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (the release opens the next `-SNAPSHOT` PR)
 - [ ] Before PROJ-12: confirm the reuse terms of the ISO 19139 schemas (ask OGC, which hosts them at `schemas.opengis.net/iso/19139/`) and of the INSPIRE registry codelists (ask the Publications Office, `op-copyright@publications.europa.eu`); record the answers in `NOTICE` and section 8
 - [ ] Add `SECURITY.md` (supported versions, report through GitHub private vulnerability reporting)
+
+## 12. Check by the factory
+
+**Date:** 2026-12-07 · **Spec:** PROJ-1 (issue #1) · **Basis:** the factory's operations conventions (`conventions/README.md`) read together with the deviations in section 9.
+
+**Result:** the decisions from `/init` hold. "Not deployed as a service" is consistent with briefing, PRD, stack and code; no requirement contradicts it or a recorded deviation, and no decision for the human was left open. The check closed documentation gaps only (listed below); no secret value was found in the repository. `./mvnw -B verify` and every check in `.factory/setup.json` (`format`, `build`, `workflows`) were green.
+
+**State of the repository:** only the skeleton (Maven build with its quality gates, `InspireTnChecksInfo`, `package-info`, one unit test, `src/build/forbidden-apis.txt`). There was no check code yet, so state, dependencies and requirements were checked against the briefing, the PRD and `docs/stack.md`; each check feature (PROJ-3 to PROJ-8) keeps sections 3, 6 and 8 current in its own PR.
+
+**Checked items:**
+
+| Item | Result |
+|---|---|
+| State | none at runtime (section 3). Added: no temporary files outside the output directory and no caches across `execute` calls, and how a later feature records a change |
+| External dependencies | Maven Central, GitHub and the OFC are build and release time only. Schema locations, codelist registry URIs and outside references in the data are never fetched at check time; added as a row in section 8. The fallback download script for third-party files is limited to build or installation time |
+| Operational requirements | no network and no processes, trust model (PROJ-19), OFE version, limits, data protection, third-party terms, Maven Central rules, reproducible builds, supply chain, Java versions, quality gates and spec tracking are each mapped in section 8. Added: the limits run is held to the 2 CPU / 2 GiB budget (PROJ-10); data protection also covers exception messages and test output |
+| Deviations | deployment, pipelines, `delivery.json`, platform specs, secrets and flags were recorded. Added explicit rows for state and backup, health, observability and watchdog, and the platform checks used in `.factory/setup.json` |
+| Secrets | release secrets in the GitHub environment `release` (section 6), names only. Added: the organisation-managed `tf-*` workflows and the organisation secrets they use. No secret value, private key or token in the repository; the offline copy of the signing key is named by reference to off-core's `docs/operations.md` |
+| `docs/stack.md` and `.factory/setup.json` | consistent: the stack names `format`, `build` and `workflows`, `setup.json` has exactly these; no change |
+| Open human steps | section 11 unchanged; the ISO 19139 and codelist terms block PROJ-12, not the features before it |
