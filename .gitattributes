@@ -5,3 +5,4 @@ mvnw text eol=lf
 artifacts/** -text
 src/main/resources/definitions/** -text
 src/test/resources/fixtures/** -text
+src/test/sample/plugin/resources/** -text
