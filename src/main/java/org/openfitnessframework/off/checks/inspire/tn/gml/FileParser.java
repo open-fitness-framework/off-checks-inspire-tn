@@ -1,23 +1,16 @@
 package org.openfitnessframework.off.checks.inspire.tn.gml;
 
-import java.io.BufferedInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InterruptedIOException;
-import java.nio.channels.ClosedByInterruptException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
 import javax.xml.stream.Location;
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import org.jspecify.annotations.Nullable;
 
 /** Reads one file of a snapshot into a {@link GmlSnapshot}: one instance per reading pass. */
-final class FileParser {
+final class FileParser implements HardenedXml.Events {
 
   private static final int FRAMES = Limit.ELEMENT_DEPTH.value() + 2;
 
@@ -93,199 +86,63 @@ final class FileParser {
 
   private final GmlSnapshot index;
   private final List<IdentifierRule> rules;
-  private final XMLInputFactory factory;
+  private final HardenedXml xml;
   private final Frame[] frames = new Frame[FRAMES];
   private final List<RuleMatch> active = new ArrayList<>();
   private final List<Pending> pending = new ArrayList<>();
 
   private int file;
   private String path = "";
-  private boolean rootStarted;
   private boolean gmlSeen;
   private int depth;
 
-  FileParser(GmlSnapshot index, List<IdentifierRule> rules, XMLInputFactory factory) {
+  FileParser(GmlSnapshot index, List<IdentifierRule> rules, HardenedXml xml) {
     this.index = index;
     this.rules = rules;
-    this.factory = factory;
+    this.xml = xml;
     for (int i = 0; i < FRAMES; i++) {
       frames[i] = new Frame();
     }
   }
 
   /**
-   * Reads one file and closes the stream.
+   * Reads one file.
    *
    * @param fileIndex the file's number in the snapshot
    * @param filePath its snapshot-relative path
-   * @param raw its bytes
+   * @param files the snapshot's files
    * @return its outcome
    * @throws InterruptedException if the thread was interrupted
    */
-  FileOutcome parse(int fileIndex, String filePath, InputStream raw) throws InterruptedException {
+  FileOutcome parse(int fileIndex, String filePath, SnapshotFiles files)
+      throws InterruptedException {
     file = fileIndex;
     path = filePath;
-    rootStarted = false;
     gmlSeen = false;
     depth = 0;
     frames[0].reset();
     active.clear();
     pending.clear();
-    InputStream in = new BufferedInputStream(raw, 1 << 16);
-    try {
-      return read(in);
-    } finally {
-      try {
-        in.close();
-      } catch (IOException e) {
-        // the file has been read; a failure to close it changes nothing
+    HardenedXml.Result result = xml.read(files, filePath, this);
+    ReadingProblem problem = result.problem();
+    if (problem != null) {
+      index.addProblem(problem);
+      if (result.outcome() == FileOutcome.INCOMPLETE) {
+        flushPending();
+      } else {
+        pending.clear();
       }
+      return result.outcome();
     }
-  }
-
-  private FileOutcome read(InputStream in) throws InterruptedException {
-    byte[] head = new byte[EncodingDetector.HEAD];
-    int length;
-    try {
-      in.mark(EncodingDetector.HEAD);
-      length = in.readNBytes(head, 0, head.length);
-      in.reset();
-    } catch (IOException e) {
-      if (isInterruption(e)) {
-        throw interrupted();
-      }
-      return stop(ProblemCode.FILE_UNREADABLE, null, 0, 0);
-    }
-    EncodingDetector.Detected detected = EncodingDetector.detect(head, length);
-    if (detected == null) {
-      return stop(ProblemCode.ENCODING_ERROR, null, 1, 1);
-    }
-    GuardedReader guard;
-    try {
-      in.skipNBytes(detected.bomLength());
-      guard = new GuardedReader(in, detected.charset());
-    } catch (IOException e) {
-      return stop(ProblemCode.FILE_UNREADABLE, null, 0, 0);
-    }
-    XMLStreamReader x = null;
-    try {
-      x = create(guard);
-      walk(x, guard);
-    } catch (XMLStreamException e) {
-      Throwable cause = cause(e);
-      if (cause instanceof ReadInterrupted) {
-        throw interrupted();
-      }
-      if (cause instanceof StopReading s) {
-        return stop(s.code, s.limit, s.line, s.column);
-      }
-      Location location = e.getLocation();
-      int line = location == null ? 0 : Math.max(0, location.getLineNumber());
-      int column = location == null || line == 0 ? 0 : Math.max(0, location.getColumnNumber());
-      return stop(ProblemCode.XML_NOT_WELL_FORMED, null, line, column);
-    } finally {
-      if (x != null) {
-        try {
-          x.close();
-        } catch (XMLStreamException e) {
-          // nothing to report
-        }
-      }
-    }
-    if (!gmlSeen) {
+    if (result.outcome() == FileOutcome.NOT_GML_32) {
       pending.clear();
       index.addProblem(ReadingProblem.of(ProblemCode.NOT_GML_32, path, 0, 0));
-      return FileOutcome.NOT_GML_32;
     }
-    return FileOutcome.READ;
+    return result.outcome();
   }
 
-  private FileOutcome stop(ProblemCode code, @Nullable Limit limit, int line, int column) {
-    index.addProblem(new ReadingProblem(code, path, line, column, limit, null, 0, 0));
-    if (rootStarted) {
-      flushPending();
-      return FileOutcome.INCOMPLETE;
-    }
-    pending.clear();
-    return FileOutcome.NOT_READ;
-  }
-
-  private static @Nullable Throwable cause(XMLStreamException e) {
-    Throwable t = e;
-    for (int i = 0; i < 16 && t != null; i++) {
-      if (t instanceof StopReading || t instanceof ReadInterrupted) {
-        return t;
-      }
-      if (t instanceof ClosedByInterruptException || t instanceof InterruptedIOException) {
-        return new ReadInterrupted();
-      }
-      t =
-          t instanceof XMLStreamException xse && xse.getNestedException() != null
-              ? xse.getNestedException()
-              : t.getCause();
-    }
-    return null;
-  }
-
-  private static boolean isInterruption(IOException e) {
-    return e instanceof ClosedByInterruptException
-        || e instanceof InterruptedIOException
-        || Thread.currentThread().isInterrupted();
-  }
-
-  private static InterruptedException interrupted() {
-    Thread.interrupted();
-    return new InterruptedException("reading was interrupted");
-  }
-
-  private void walk(XMLStreamReader x, GuardedReader guard)
-      throws XMLStreamException, InterruptedException {
-    while (true) {
-      int event = next(x);
-      if (event < 0) {
-        return;
-      }
-      if (Thread.currentThread().isInterrupted()) {
-        throw interrupted();
-      }
-      switch (event) {
-        case XMLStreamConstants.START_ELEMENT -> startElement(x, guard);
-        case XMLStreamConstants.END_ELEMENT -> endElement();
-        case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA, XMLStreamConstants.SPACE ->
-            text(x);
-        default -> {
-          // comments, processing instructions, document start and end
-        }
-      }
-    }
-  }
-
-  private XMLStreamReader create(GuardedReader guard) throws XMLStreamException {
-    try {
-      return factory.createXMLStreamReader(guard);
-    } catch (RuntimeException e) {
-      throw parserFailure(e);
-    }
-  }
-
-  /** The next event, or -1 at the end. */
-  private static int next(XMLStreamReader x) throws XMLStreamException {
-    try {
-      return x.hasNext() ? x.next() : -1;
-    } catch (RuntimeException e) {
-      throw parserFailure(e);
-    }
-  }
-
-  /** A failure of the parser itself on malformed input; its message is never used. */
-  private static XMLStreamException parserFailure(RuntimeException e) {
-    return new XMLStreamException("parser failure", (Location) null, e);
-  }
-
-  private void startElement(XMLStreamReader x, GuardedReader guard) throws XMLStreamException {
-    guard.takeStartTag();
-    int line = guard.tagLine;
-    int column = guard.tagColumn;
+  @Override
+  public void startElement(XMLStreamReader x, int line, int column) throws XMLStreamException {
     if (depth + 1 >= FRAMES) {
       // the guarded stream stops deeper nesting first; this only protects the frames
       throw new XMLStreamException(
@@ -298,7 +155,6 @@ final class FileParser {
     Frame frame = frames[depth];
     frame.reset();
     parent.hasChild = true;
-    rootStarted = true;
 
     String ns = nonNull(x.getNamespaceURI());
     QName name = new QName(ns, x.getLocalName());
@@ -412,7 +268,8 @@ final class FileParser {
     }
   }
 
-  private void text(XMLStreamReader x) {
+  @Override
+  public void text(XMLStreamReader x) {
     if (depth == 0) {
       return;
     }
@@ -427,7 +284,8 @@ final class FileParser {
     }
   }
 
-  private void endElement() {
+  @Override
+  public void endElement(XMLStreamReader x) {
     Frame frame = frames[depth];
     if (frame.capture) {
       String value = Xml.trim(frame.text.toString());

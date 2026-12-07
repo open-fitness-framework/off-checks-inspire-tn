@@ -2,8 +2,6 @@ package org.openfitnessframework.off.checks.inspire.tn.gml;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InterruptedIOException;
-import java.nio.channels.ClosedByInterruptException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -88,30 +86,13 @@ public final class GmlReader {
    */
   public GmlSnapshot read(SnapshotFiles files) throws InterruptedException {
     GmlSnapshot index = new GmlSnapshot(files, rules);
-    FileParser parser = new FileParser(index, rules, factory());
+    FileParser parser = new FileParser(index, rules, new HardenedXml(opener));
     for (String path : files.paths()) {
       if (Thread.interrupted()) {
         throw new InterruptedException("reading was interrupted");
       }
       int file = index.startFile(path);
-      Path resolved = files.resolve(path);
-      InputStream in = null;
-      if (resolved != null) {
-        try {
-          in = opener.open(files, resolved);
-        } catch (ClosedByInterruptException | InterruptedIOException e) {
-          Thread.interrupted();
-          throw new InterruptedException("reading was interrupted");
-        } catch (IOException e) {
-          in = null;
-        }
-      }
-      if (in == null) {
-        index.addProblem(ReadingProblem.of(ProblemCode.FILE_UNREADABLE, path, 0, 0));
-        index.endFile(file, FileOutcome.NOT_READ);
-        continue;
-      }
-      index.endFile(file, parser.parse(file, path, in));
+      index.endFile(file, parser.parse(file, path, files));
     }
     return index.seal();
   }
