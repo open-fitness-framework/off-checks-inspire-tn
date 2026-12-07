@@ -4,6 +4,11 @@
 #
 # The job names "Checks (Java 21)" and "Checks (Java 25)" are required status checks
 # in the organisation rulesets: do not rename them.
+#
+# A change that touches only docs/**, features/** or root *.md files skips the expensive
+# steps (.github/scripts/docs-only). The jobs still run and report success, because
+# "Checks (Java 21)" and "Checks (Java 25)" are required status checks; a workflow-level
+# path filter would leave them pending and block the merge (docs/operations.md section 1).
 name: CI
 
 on:
@@ -36,7 +41,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Detect a documentation-only change
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: .github/scripts/docs-only "$BASE" "$GITHUB_SHA"
+
+      - name: Documentation-only change, checks skipped
+        if: steps.scope.outputs.docs_only == 'true'
+        run: |
+          echo "Only docs/**, features/** or root *.md files changed: the build and all checks are skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
+
       - name: Set up Java ${{ matrix.java }} (Temurin)
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -47,6 +64,7 @@ jobs:
       # so only changed artifacts are downloaded and Maven Central's rate limit (HTTP 429)
       # is rarely reached. The cache is saved only after a successful job.
       - name: Maven repository and wrapper cache
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -57,10 +75,11 @@ jobs:
             maven-${{ runner.os }}-
 
       - name: Run all checks from .factory/setup.json
+        if: steps.scope.outputs.docs_only != 'true'
         run: .github/scripts/run-checks
 
       - name: Upload JaCoCo report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacoco-report-java-${{ matrix.java }}
