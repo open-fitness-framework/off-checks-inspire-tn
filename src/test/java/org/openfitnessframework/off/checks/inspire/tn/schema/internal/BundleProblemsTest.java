@@ -288,4 +288,41 @@ class BundleProblemsTest {
       Thread.interrupted();
     }
   }
+
+  @Test
+  void importsToLocalFilesOrLiveServersAreNeverFollowed() throws Exception {
+    java.util.concurrent.atomic.AtomicInteger requests =
+        new java.util.concurrent.atomic.AtomicInteger();
+    com.sun.net.httpserver.HttpServer server =
+        com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          requests.incrementAndGet();
+          byte[] body = TestBundles.MINI_GML.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.start();
+    try {
+      Path local = tmp.resolve("mini-gml.xsd");
+      java.nio.file.Files.writeString(local, TestBundles.MINI_GML);
+      String http = "http://127.0.0.1:" + server.getAddress().getPort() + "/mini-gml.xsd";
+      for (String location : new String[] {local.toUri().toString(), http}) {
+        Map<String, String> entries =
+            TestBundles.withImport(
+                "<xs:import namespace=\"http://www.opengis.net/gml/3.2\" schemaLocation=\""
+                    + location
+                    + "\"/>");
+        entries.remove(TestBundles.GML_KEY);
+        Runs.Run run = run(TestBundles.zip(entries), TestBundles.ENTRY);
+        assertInvalid(run, "SCHEMA_MISSING");
+      }
+      assertThat(requests.get()).isZero();
+    } finally {
+      server.stop(0);
+    }
+  }
 }
