@@ -50,7 +50,7 @@
 - `org.open-fitness-framework:off-checks-inspire-tn`, version `0.1.0-SNAPSHOT` until the first release.
 - No JPMS module (the OFE loads plug-ins from the class path); the JAR manifest declares `Automatic-Module-Name: org.openfitnessframework.off.checks.inspire.tn`.
 - Base package `org.openfitnessframework.off.checks.inspire.tn`, one subpackage per concern:
-  - `…tn.gml`: shared GML reading (hardened StAX, snapshot file iteration, compact object index by `gml:id` and identifier, reference parsing), used by the codelist, reference and topology checks;
+  - `…tn.gml`: shared GML reading (hardened StAX, snapshot file iteration, compact object index by `gml:id` and identifier, reference parsing), used by the codelist, reference and topology checks; the schema conformity check reuses its file selection, file outcomes, hardening, limits and reading-problem codes (PROJ-4);
   - `…tn.schema`, `…tn.codelist`, `…tn.reference`, `…tn.topology`: one check each, the public `Check` class at the package root;
   - implementation in `.internal` subpackages; only the `Check` classes and what their Javadoc needs are public API.
 

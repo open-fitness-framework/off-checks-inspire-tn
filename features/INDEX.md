@@ -9,8 +9,8 @@ Next free ID: PROJ-14
 | PROJ-1 | Conventions check | Platform | Done | [PROJ-1-conventions-check](PROJ-1-conventions-check/) |
 | PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Done | [PROJ-2-ci-test](PROJ-2-ci-test/) |
 | PROJ-3 | Plug-in wiring: shaded plug-in JAR with content rules, manifest consistency test (PROJ-19 format v1), definition pins, engine harness (`off-engine-core`), proven with a test-only sample plug-in | Product | Done | [PROJ-3-plugin-wiring](PROJ-3-plugin-wiring/) |
-| PROJ-4 | GML reading: hardened StAX, single-file and manifest snapshots, compact object index by `gml:id` and identifier, reference parsing | Product | Roadmap | – |
-| PROJ-5 | XML schema conformity with a pinned schema bundle, the TN Road schema bundle and `NOTICE` | Product | Roadmap | – |
+| PROJ-4 | GML reading: snapshot files with one outcome each, hardened parsing with fixed limits, object index by `gml:id` and identifiers, references and void properties classified (never resolved), reading problems; shared by all four checks | Product | Planned | [PROJ-4-gml-reading](PROJ-4-gml-reading/) |
+| PROJ-5 | XML schema conformity with a pinned schema bundle, the TN Road schema bundle and `NOTICE`; reuses PROJ-4's file rules | Product | Roadmap | – |
 | PROJ-6 | Codelist conformance with pinned codelists, the TN Road codelist snapshots | Product | Roadmap | – |
 | PROJ-7 | Reference resolution, including the link–node references, across files | Product | Roadmap | – |
 | PROJ-8 | Link–node geometry topology with a configurable tolerance (JTS) | Product | Roadmap | – |
@@ -22,12 +22,12 @@ Next free ID: PROJ-14
 
 **Build order:**
 ```
-P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 ∥ PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
+P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 → PROJ-5 ∥ PROJ-6 ∥ PROJ-7 → PROJ-8
 P1: PROJ-10 (after PROJ-5 to PROJ-8) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 → PROJ-12 → PROJ-13
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3 · PROJ-6 ← 4 · PROJ-7 ← 4 · PROJ-8 ← 4, 7 · PROJ-9 ← 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4 · PROJ-7 ← 4 · PROJ-8 ← 4, 7 · PROJ-9 ← 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
