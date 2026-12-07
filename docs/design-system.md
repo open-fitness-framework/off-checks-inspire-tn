@@ -29,6 +29,7 @@
 
 - Profiles pass exactly the parameters the `parameterSchema` allows; an invalid parameter object is rejected by the OFE before the check runs.
 - Pinned artifacts are named only by `ArtifactRef`; the check reads them only through `CheckContext.artifact(ref)`.
+- Settings that change only the evidence (the caps of the evidence rule) belong in the statement's check configuration, not in the parameters.
 
 ## Results
 
@@ -38,11 +39,16 @@
 
 ## Evidence
 
-- One JSON evidence file per check and statement (`application/json`, role `LOG`), as off-engine's schema conformity check does.
-- Members: the definition id, the counts (assessed, failed, not assessable, totals per code) and a list of findings.
-- **A finding** has a stable `code` (`UPPER_SNAKE_CASE`, documented in the definition's `interpretation`), the snapshot-relative `file`, `line` and `column` where known, the `gmlId` where there is one, and measured numbers where they apply (for example `distance` with its unit). Never element text, attribute values or the content of a referenced object.
-- Findings are sorted by file, line, column and code. The number of listed findings is capped at a value stated in the definition; the totals per code are always exact.
-- Paths use `/` and are relative to the snapshot root. Numbers are JSON numbers with a documented precision.
+Decided with PROJ-5 (2026-12-07) for all four checks:
+
+- One JSON evidence file per check and statement (`application/json`, role `LOG`), also when the check cannot tell (for example an unusable pinned artifact), so that the report says why.
+- Members: the definition id; the pinned inputs used (`ArtifactRef`s and the parameters that select from them); the counts (assessed, failed, not assessable, totals, `groups`, `groupsOmitted`, `truncated`); one line per file where files matter (snapshot-relative path, outcome, counts); a `namespaces` map for the prefixes used in paths; and the groups of findings.
+- **Findings are grouped.** Identical findings form one group, keyed by a stable code and the masked message. A group has the code (a check's own `UPPER_SNAKE_CASE` code, PROJ-4's reading-problem code, or a validator's constraint identifier such as `cvc-complex-type.2.4.a`), the masked message, the exact number of occurrences, the number of files it occurs in, and its listed occurrences. Groups are listed in the order of their first occurrence (file, line, column).
+- **An occurrence** has the snapshot-relative `file`, `line` and `column` where known, a `path`, and measured numbers where they apply (for example `distance` with its unit). The path starts at the nearest enclosing element with a valid `gml:id` (`<prefix:name>[@gml:id='<id>']`) and names the elements down to the one concerned, with a 1-based position index only where siblings of the same name exist; without such an element it is positional from the root. Prefixes are those of the document. The path survives reordered members, reformatting and added members, where line and column do not.
+- **Messages are English and masked.** Every value taken from the data (element text, attribute value) is replaced by `{value}`; element, attribute and type names and values from the pinned artifacts (schema facets, codelist entries) stay. Messages do not depend on the JVM's locale. A check's spec may name further values that stay unmasked, with the reason.
+- **Caps are check configuration, not parameters**, because they change only the evidence, never the outcome: `maxErrorGroups` (default 100) and `maxOccurrencesPerGroup` (default 100), integers from 1 to 10,000, the same names in every check. Groups beyond the cap are counted in `groupsOmitted`, occurrences beyond it only in their group's count; `truncated` says whether anything was left out; totals are always exact. Groups are kept in order of first occurrence so that memory stays bounded even for hostile data. An invalid check configuration gives `earl:cantTell` with `CHECK_CONFIGURATION_INVALID`. The definition states the defaults.
+- Never element text, attribute values, an unmasked validator message, part of a pinned artifact or the content of a referenced object.
+- Paths in `file` use `/` and are relative to the snapshot root. Numbers are JSON numbers with a documented precision. The same inputs and check configuration give identical evidence bytes.
 
 ## Plug-in manifest and service file
 
