@@ -22,7 +22,8 @@
 - **OFE version:** builds against 0.1.0 until the first OFE release with PROJ-19; PROJ-9 (end-to-end) and PROJ-12 (release) switch the pin to that release. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
 - **Tests:**
   - JUnit 5 + AssertJ for unit tests;
-  - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI);
+  - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI): the engine harness (`src/test/java/…/tn/plugin/EngineHarness`, PROJ-3) loads the packaged JAR from a plug-in directory and runs a full, signed `assess`; harness tests are failsafe `*IT` tests after `package`, never against `target/classes`;
+  - plug-in JAR tests (PROJ-3, `PluginJarIT`): entry-by-entry content rules, the manifest consistency test (off-engine PROJ-19 format v1 plus our own rules) and the definition pin list `PinnedDefinitions` (every definition `ArtifactRef` of the main JAR); a sample plug-in built from `src/test/sample/` at test time proves them, including one broken sample per consistency rule;
   - end-to-end tests (failsafe, `*IT`) that start the runnable `ofe` JAR (`org.open-fitness-framework:off-engine-cli:<version>:jar:all` from Maven Central) as a separate process with `--plugin-dir` and `--artifact-dir`, and verify the reports with off-core (PROJ-9);
   - a performance test with a synthetic dataset generator: a scaled-down run (about 100,000 links) in every `verify`, the full design target as a manual workflow (PROJ-10);
   - small synthetic GML fixtures in `src/test/resources/fixtures/`, each changing exactly one thing.
@@ -63,6 +64,7 @@ src/main/resources/definitions/                 the AssertionDefinition document
 src/build/forbidden-apis.txt                    no network, no processes
 src/test/java/…                                 unit, integration (off-engine-core) and *IT end-to-end tests
 src/test/resources/fixtures/                    synthetic TN Road datasets
+src/test/sample/                                sample plug-in of the tests (library, checks, definitions); built into a JAR at test time, never on the test class path
 artifacts/                                      pinned artifacts with artifacts.json (OFE format): schema bundle, codelist snapshots, example profile
 NOTICE                                          sources and terms of the vendored third-party files
 ```
