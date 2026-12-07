@@ -68,3 +68,12 @@ No. This is a library inside the plug-in JAR.
 - **Decision:** materialised, compact result | **Alternative:** streaming callbacks to each check | **Trade-off:** one simple result that every check can query; memory stays bounded by compact columns, and a streaming variant can still be added for PROJ-10 if the full-size run needs it (2026-12-07)
 - **Decision:** own RFC 3986 reader | **Alternative:** `java.net.URI` | **Trade-off:** `java.net` is forbidden in the main code; the reader is small and fully tested (2026-12-07)
 - **Decision:** comments and processing instructions under the 16 MiB text limit | **Alternative:** no limit for them | **Trade-off:** otherwise a single huge comment could exhaust memory; real data never comes near it (2026-12-07)
+
+## Implementation
+- **Built as planned:** `GmlReader` (entry point), `SnapshotFiles`, `GmlSnapshot` (result and lookups), the records `FileResult`, `ReadingProblem`, `GmlObject`, `Identifier`, `Reference`, `VoidProperty`, the enums `FileOutcome`, `ProblemCode`, `Limit`, `ReferenceForm` and `IdentifierRule`, all in `…tn.gml`. Package-private: `EncodingDetector`, `GuardedReader` (strict decoding, DOCTYPE refusal, limits, start-tag positions, interruption), `FileParser` (StAX walker), `UriReferences` (RFC 3986), and the compact storage `IntArray`, `StringStore`, `KeyIndex`, `Interner`.
+- **Storage, refined after measuring:** the first version kept strings as Java strings and large growing arrays; in a 256 MiB heap these became G1 "humongous" objects and the 100,000-link run retained 217 MiB. Now ids, identifier values and reference values live as UTF-8 in 256 KiB chunks, numbers in 256 KiB pages, files are found by ranges, and code spaces and nil reasons are numbered once: 129 MiB for the same run.
+- **Encoding detection** follows XML 1.0 appendix F: UTF-16 without byte order mark is only recognised with an XML declaration; UTF-32 is supported as well.
+- **Namespace declarations** do not count towards the 100 attributes; the root element of real GML usually declares many namespaces.
+- **A failure to close a file** after reading changes nothing (the JDK parser closes the stream itself at the end of the document).
+- **Rule children** are searched anywhere inside the property (the INSPIRE structure is `inspireId/Identifier/localId`), first occurrence wins, a present but empty child gives an empty value.
+- **A directory reference** (`sub/`, `.`) is `FILE` with a path ending in `/`; the snapshot root itself is `./`.
