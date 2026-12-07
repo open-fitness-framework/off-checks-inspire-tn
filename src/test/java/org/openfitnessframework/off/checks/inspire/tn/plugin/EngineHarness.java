@@ -66,6 +66,7 @@ import org.openfitnessframework.off.engine.registry.RegisteredCheck;
 import org.openfitnessframework.off.engine.report.ArtifactDirectories;
 import org.openfitnessframework.off.engine.report.AssessmentResult;
 import org.openfitnessframework.off.engine.report.AssessmentSetup;
+import org.openfitnessframework.off.engine.report.CheckConfiguration;
 
 /**
  * Runs checks from a packaged plug-in JAR through the real engine (PROJ-3 AC-16, AC-17), the way an
@@ -256,7 +257,7 @@ public final class EngineHarness implements AutoCloseable {
               new IssuerConfig(
                   ISSUER, IssuerConfig.defaultReportIdBase(ISSUER), ISSUER, null, key.file(), null),
               key,
-              null,
+              checkConfiguration(assessment, job),
               artifacts,
               clock,
               ids,
@@ -290,6 +291,37 @@ public final class EngineHarness implements AutoCloseable {
     } finally {
       Files2.deleteRecursively(job);
     }
+  }
+
+  /**
+   * The OFE's check configuration file ({@code id} and {@code checks} by check id), written from
+   * the assessment's entries and loaded as an OFE does.
+   */
+  private @Nullable CheckConfiguration checkConfiguration(Assessment assessment, Path job)
+      throws IOException {
+    if (assessment.checkConfiguration().isEmpty()) {
+      return null;
+    }
+    StringBuilder json = new StringBuilder("{\"id\": \"" + ISSUER + "/check-configuration\",");
+    json.append(" \"checks\": {");
+    int i = 0;
+    for (Map.Entry<String, String> e :
+        new java.util.TreeMap<>(assessment.checkConfiguration()).entrySet()) {
+      json.append(i++ == 0 ? "" : ", ")
+          .append('"')
+          .append(e.getKey())
+          .append("\": ")
+          .append(e.getValue());
+    }
+    json.append("}}");
+    Path file = job.resolve("check-configuration.json");
+    Files.writeString(file, json, StandardCharsets.UTF_8);
+    Checked<CheckConfiguration> loaded = CheckConfiguration.load(file, "harness", registry);
+    if (!loaded.isOk()) {
+      throw new AssertionError(
+          "the check configuration is refused: " + describe(loaded.problems()));
+    }
+    return loaded.value();
   }
 
   private static ArtifactDirectories artifacts(Assessment assessment, Path directory)
@@ -594,18 +626,22 @@ public final class EngineHarness implements AutoCloseable {
    * @param artifactDirectory an existing artifact directory with {@code artifacts.json}, or {@code
    *     null}
    * @param checkTimeout the check timeout, or {@code null} for {@link #DEFAULT_TIMEOUT}
+   * @param checkConfiguration the OFE's check configuration: per check id a JSON object text; empty
+   *     for none
    */
   public record Assessment(
       Snapshot snapshot,
       List<Statement> statements,
       List<Artifact> artifacts,
       @Nullable Path artifactDirectory,
-      @Nullable Duration checkTimeout) {
+      @Nullable Duration checkTimeout,
+      Map<String, String> checkConfiguration) {
 
     /** Copies the lists. */
     public Assessment {
       statements = List.copyOf(statements);
       artifacts = List.copyOf(artifacts);
+      checkConfiguration = Map.copyOf(checkConfiguration);
     }
 
     /**
@@ -616,7 +652,7 @@ public final class EngineHarness implements AutoCloseable {
      * @return the assessment
      */
     public static Assessment of(Snapshot snapshot, Statement... statements) {
-      return new Assessment(snapshot, List.of(statements), List.of(), null, null);
+      return new Assessment(snapshot, List.of(statements), List.of(), null, null, Map.of());
     }
 
     /**
@@ -626,7 +662,8 @@ public final class EngineHarness implements AutoCloseable {
      * @return the assessment
      */
     public Assessment withArtifacts(Artifact... list) {
-      return new Assessment(snapshot, statements, List.of(list), artifactDirectory, checkTimeout);
+      return new Assessment(
+          snapshot, statements, List.of(list), artifactDirectory, checkTimeout, checkConfiguration);
     }
 
     /**
@@ -636,7 +673,8 @@ public final class EngineHarness implements AutoCloseable {
      * @return the assessment
      */
     public Assessment withArtifactDirectory(Path directory) {
-      return new Assessment(snapshot, statements, artifacts, directory, checkTimeout);
+      return new Assessment(
+          snapshot, statements, artifacts, directory, checkTimeout, checkConfiguration);
     }
 
     /**
@@ -646,7 +684,22 @@ public final class EngineHarness implements AutoCloseable {
      * @return the assessment
      */
     public Assessment withCheckTimeout(Duration timeout) {
-      return new Assessment(snapshot, statements, artifacts, artifactDirectory, timeout);
+      return new Assessment(
+          snapshot, statements, artifacts, artifactDirectory, timeout, checkConfiguration);
+    }
+
+    /**
+     * The same assessment with a check configuration entry for one check.
+     *
+     * @param checkId the check id
+     * @param json the entry, a JSON object text
+     * @return the assessment
+     */
+    public Assessment withCheckConfiguration(String checkId, String json) {
+      Map<String, String> entries = new LinkedHashMap<>(checkConfiguration);
+      entries.put(checkId, json);
+      return new Assessment(
+          snapshot, statements, artifacts, artifactDirectory, checkTimeout, entries);
     }
   }
 
