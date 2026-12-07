@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Proves that the plug-in JAR is reproducible (PROJ-2 AC-7): the committed sources
+# (HEAD) are exported into two separate temporary folders, the JAR is packaged in
+# each, and the two JARs must be byte-identical (same SHA-256). Relies on
+# project.build.outputTimestamp in pom.xml.
+#
+#   .github/scripts/check-reproducible
+set -euo pipefail
+
+ROOT=$(git rev-parse --show-toplevel)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+build() {
+  local dir="$WORK/$1"
+  mkdir -p "$dir"
+  git -C "$ROOT" archive --format=tar HEAD | tar -x -C "$dir"
+  (cd "$dir" && ./mvnw -B -q -DskipTests -Djacoco.skip=true package)
+}
+
+build a
+# Different wall-clock time for the second build: timestamps must not leak into the JAR.
+sleep 2
+build b
+
+shopt -s nullglob
+jars_a=("$WORK"/a/target/off-checks-inspire-tn-*.jar)
+if [ ${#jars_a[@]} -eq 0 ]; then
+  echo "check-reproducible: no plug-in JAR was built" >&2
+  exit 1
+fi
+
+failed=0
+for jar_a in "${jars_a[@]}"; do
+  name=$(basename "$jar_a")
+  jar_b="$WORK/b/target/$name"
+  sha_a=$(sha256sum "$jar_a" | cut -d' ' -f1)
+  if [ -f "$jar_b" ]; then
+    sha_b=$(sha256sum "$jar_b" | cut -d' ' -f1)
+  else
+    sha_b=missing
+  fi
+  if [ "$sha_a" = "$sha_b" ]; then
+    echo "reproducible: $name $sha_a"
+  else
+    echo "NOT reproducible: $name build 1 $sha_a, build 2 $sha_b" >&2
+    failed=1
+  fi
+done
+exit $failed
