@@ -63,6 +63,8 @@
     <!-- Test dependencies -->
     <junit.version>6.1.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
+    <!-- Relocates the sample plug-in's library when the tests build the sample JAR (PROJ-3) -->
+    <asm.version>9.9.1</asm.version>
 
     <!-- Quality tooling: same versions as off-engine -->
     <errorprone.version>2.53.0</errorprone.version>
@@ -120,6 +122,19 @@
       <scope>provided</scope>
     </dependency>
 
+    <!-- Registry and assess for the engine harness (PROJ-3); same version as off-engine-spi -->
+    <dependency>
+      <groupId>org.open-fitness-framework</groupId>
+      <artifactId>off-engine-core</artifactId>
+      <version>${off-engine.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.ow2.asm</groupId>
+      <artifactId>asm-commons</artifactId>
+      <version>${asm.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
@@ -267,6 +282,89 @@
               <Automatic-Module-Name>org.openfitnessframework.off.checks.inspire.tn</Automatic-Module-Name>
             </manifestEntries>
           </archive>
+        </configuration>
+      </plugin>
+
+      <!--
+        The plug-in JAR (PROJ-3): the shaded JAR replaces the main artifact. Only own classes, own
+        resources and relocated libraries go in; provided dependencies (off-core, off-engine-spi,
+        JSpecify, Jackson) never do. PluginJarIT checks the result entry by entry.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>plugin-jar</id>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <phase>package</phase>
+            <configuration>
+              <createDependencyReducedPom>true</createDependencyReducedPom>
+              <dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
+              <relocations>
+                <!-- JTS arrives with PROJ-8 -->
+                <relocation>
+                  <pattern>org.locationtech.jts</pattern>
+                  <shadedPattern>org.openfitnessframework.off.checks.inspire.tn.shaded.org.locationtech.jts</shadedPattern>
+                </relocation>
+              </relocations>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>module-info.class</exclude>
+                    <exclude>META-INF/versions/**</exclude>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.EC</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!--
+        Integration tests (*IT) run after package against the packaged plug-in JAR (PROJ-3 AC-24).
+        The main classes stay off their class path: the engine must load the plug-in's classes from
+        the JAR in the plug-in directory, not from the class path.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <classesDirectory>${project.build.testOutputDirectory}</classesDirectory>
+          <systemPropertyVariables>
+            <plugin.jar>${project.build.directory}/${project.build.finalName}.jar</plugin.jar>
+            <plugin.version>${project.version}</plugin.version>
+            <sample.sources>${project.basedir}/src/test/sample</sample.sources>
+            <plugin.dependencyReducedPom>${project.build.directory}/dependency-reduced-pom.xml</plugin.dependencyReducedPom>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <id>integration-tests</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- The sample plug-in of the tests needs the project version (PROJ-3) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <plugin.version>${project.version}</plugin.version>
+            <sample.sources>${project.basedir}/src/test/sample</sample.sources>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
 
