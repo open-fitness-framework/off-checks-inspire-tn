@@ -46,12 +46,12 @@
 
 **Value and indeterminate cases**
 - [ ] AC-13: Given the counted coded values of all bindings of the statement, then the result has `executionStatus` `completed`, the details `countedValues` (denominator) and `validValues` (numerator) as integer strings, and the value `validValues / countedValues` truncated downward to 12 decimal places, written without trailing zeros (e.g. 987 of 1000 give `0.987`, 2 of 3 give `0.666666666666`, all give `1`, none give `0`).
-- [ ] AC-14: Given the indeterminate cases, then the result is:
-  - `inapplicable`, no value, if no coded value is counted (no bound property in the data, or all were excluded);
-  - `error`, no value, with `FILE_NOT_ASSESSABLE` if any file has the PROJ-4 outcome `NOT_READ` or `INCOMPLETE`; files with `NOT_GML_32` are only counted in the evidence;
-  - `error`, no value, with `CODELIST_UNAVAILABLE` if a binding's snapshot is not available, or `CODELIST_INVALID` if it is not valid JSON or lacks the members of AC-10;
-  - `error`, no value, with `CHECK_PARAMETERS_INVALID` if two bindings of the statement name the same property with overlapping `featureTypes` (or both without), so that no value is counted twice;
-  - `error`, no value, with `CHECK_CONFIGURATION_INVALID` for an invalid check configuration (design system).
+- [ ] AC-14: Given the indeterminate cases, then the result has no value and is, following the rule "Why a check cannot tell" in `docs/design-system.md` (the code is the record's single limitation line and is in the evidence):
+  - `inapplicable` if no coded value is counted (no bound property in the data, or all were excluded), without a limitation;
+  - `inconclusive` with `FILE_NOT_ASSESSABLE` if any file has the PROJ-4 outcome `NOT_READ` or `INCOMPLETE`; files with `NOT_GML_32` are only counted in the evidence;
+  - `error` with `CODELIST_UNAVAILABLE` if a binding's snapshot is not available, or `CODELIST_INVALID` if it is not valid JSON or lacks the members of AC-10;
+  - `error` with `CHECK_PARAMETERS_INVALID` if two bindings of the statement name the same property with overlapping `featureTypes` (or both without), so that no value is counted twice;
+  - `error` with `CHECK_CONFIGURATION_INVALID` for an invalid check configuration (design system).
 
   The evidence is still written and lists everything that was read.
 
@@ -76,7 +76,7 @@
   - a fixture with a `formOfWay` code from the RoadSurfaceCategoryValue list gives `CODE_NOT_IN_CODELIST`;
   - a binding to a feature type that does not occur gives `inapplicable`;
   - an artifact directory without a bound snapshot gives `error` with `CODELIST_UNAVAILABLE`;
-  - a data snapshot with a malformed GML file gives `error` with `FILE_NOT_ASSESSABLE`.
+  - a data snapshot with a malformed GML file gives `inconclusive` with the limitation `FILE_NOT_ASSESSABLE`.
 - [ ] AC-25: Given PROJ-4's generated dataset of 100,000 road links, with coded properties added to the generator where it lacks them, when the check measures it with five bindings in a separate JVM with a maximum heap of 256 MiB, then it completes, and the test report records the heap used and the time taken (scaled proof; PROJ-10 proves the design target).
 - [ ] AC-26: Given `./mvnw -B verify` on Java 21 and 25, then all tests of this feature run in it, every check in `.factory/setup.json` is green, the coverage gates hold and forbidden-apis finds no network or process API in the main code.
 
@@ -106,6 +106,6 @@
 - Snapshots are the registry's own Re3gistry JSON exports, unchanged; statuses and extensibility are read from the last path segment; only `valid` items count as valid, `retired` and `superseded` codes are invalid but grouped separately (2026-12-07).
 - Extensible codelists: `extensionValues` (`invalid` by default, `valid` or `excluded`), `narrower` treated like `open` (2026-12-07).
 - Void values: `voidValues` (`excluded` by default, `invalid` or `valid`), always reported under `CODE_VOID` with the `nilReason` (2026-12-07).
-- Any file not read completely gives `error` without a value, because the codes in the unread part are unknown; files without GML 3.2 content are only counted (2026-12-07).
+- Any file not read completely gives no value (`inconclusive`), because the codes in the unread part are unknown; files without GML 3.2 content are only counted (2026-12-07). Statuses and limitations follow the design system's rule "Why a check cannot tell", decided on PROJ-5 (#14): `error` when the check could not run, `inconclusive` when it ran but could not decide, the code as the single limitation line (2026-12-07).
 - Exception to the masking rule of the design system: an offending code stays unmasked when it is a plain absolute `http`, `https` or `urn` URI of at most 256 characters without whitespace, user information, query or fragment, because a code is a reference to a public vocabulary and the most useful information for the producer; all other values stay masked (2026-12-07).
 - Vendored snapshots: all eleven codelists referenced by TN Road 4.0 and TN common 4.0 properties. TN Road 4.0's functional road class is an XSD enumeration, not a codelist, and is covered by PROJ-5; the briefing's example list is corrected (2026-12-07).

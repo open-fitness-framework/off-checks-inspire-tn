@@ -33,8 +33,12 @@
 
 ## Results
 
-- **Tests:** EARL outcome `earl:passed` or `earl:failed` for what was assessable; a check that cannot do its job (missing artifact, unreadable snapshot, deadline) reports `earl:cantTell` with the SPI's error handling, never `earl:failed`.
-- **Measurements:** the value with its numerator and denominator (for example valid coded values / all coded values), never a threshold.
+- **Tests:** EARL outcome `earl:passed` or `earl:failed` for what was assessable, `earl:inapplicable` when there is nothing to assess. A check that cannot do its job reports `earl:cantTell`, never `earl:failed`.
+- **Measurements:** `executionStatus` `completed` with the value and its numerator and denominator (for example valid coded values / all coded values), never a threshold; `inapplicable` without a value when there is nothing to measure.
+- **Why a check cannot tell** (decided 2026-12-07 on PROJ-5, issue #14, for all checks). OFF 0.3 §6.3 allows only two reasons, so a check's own code never is the reason:
+  - the check **could not run** (a pinned artifact is unavailable or unusable, the parameters break a rule the `parameterSchema` cannot express, the check configuration is invalid): `earl:cantTell` with reason `EXECUTION_ERROR`, or for a measurement `executionStatus` `error`;
+  - the check **ran but could not decide** (input it had to read could not be assessed): `earl:cantTell` with reason `INCONCLUSIVE`, or for a measurement `executionStatus` `inconclusive`;
+  - in both cases the check's own code (`UPPER_SNAKE_CASE`, e.g. `SCHEMA_BUNDLE_INVALID`, `FILE_NOT_ASSESSABLE`) is the record's single limitation line, exactly the code, as the OFE writes `CHECK_FAILED` and `CHECK_TIMEOUT`, and it is in the evidence. Neither case ever carries a value.
 - **Not assessable:** objects a check cannot judge (for example links with unresolved node references in the topology check) are counted and reported as limitations, never as failures.
 
 ## Evidence
