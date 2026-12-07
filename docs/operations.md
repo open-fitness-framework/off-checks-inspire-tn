@@ -13,6 +13,10 @@
 | staging | – (none) | – | – |
 | production | – (none). Releases go to **GitHub Releases** and **Maven Central** | release tag `v*` with approval on the GitHub environment `release` (PROJ-12) | – |
 
+**Documentation-only changes** (every changed file is in `docs/**`, `features/**` or a `*.md` file in the repository root) skip the expensive work, decided 2026-12-07, as in off-core:
+- `ci.yml` still starts both `Checks (Java …)` jobs, because they are required status checks; a workflow-level path filter would leave them pending and block the merge. Their first step (`.github/scripts/docs-only`) compares the change with the PR's base or the previous commit on `main`; for a documentation-only change, Java setup, cache, all checks and the JaCoCo upload are skipped and the jobs report success after a few seconds. Anything else in the diff, or a case the script cannot decide (new branch, missing base), runs everything.
+- Safe because no build step or test reads these files: the build copies `LICENSE` (and later `NOTICE`) into the JAR, which are not Markdown and not filtered, and `artifacts/` is not filtered either. A later feature whose tests read a filtered file (for example README snippets in PROJ-11) narrows the patterns in the same PR. `release.yml` (tags, PROJ-12) is not filtered.
+
 Server provisioning: none. No domain of its own.
 
 ## 2. Orchestration tier

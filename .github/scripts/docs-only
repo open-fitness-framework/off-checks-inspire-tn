@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Decides whether a change touches only documentation: docs/**, features/** or Markdown
+# files in the repository root (README.md, CHANGELOG.md, CLAUDE.md, ...). None of these
+# is read by the build or the tests, so CI can skip the expensive steps for them.
+#
+# Prints "docs_only=true" or "docs_only=false" and appends the same line to
+# $GITHUB_OUTPUT when set. Anything it cannot decide counts as "false", so in doubt
+# every check runs:
+#   - no base commit (first push of a branch, all-zero "before", empty argument);
+#   - a base commit that cannot be found after fetching;
+#   - no changed file at all;
+#   - any changed file outside the three patterns.
+#
+#   .github/scripts/docs-only <base-sha> <head-sha>
+set -uo pipefail
+
+BASE=${1:-}
+HEAD=${2:-}
+
+result() {
+  echo "docs_only=$1"
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "docs_only=$1" >>"$GITHUB_OUTPUT"
+  fi
+  exit 0
+}
+
+if [ -z "$BASE" ] || [ -z "$HEAD" ] || [ -z "${BASE//0/}" ]; then
+  echo "docs-only: no base commit, every check runs" >&2
+  result false
+fi
+
+cd "$(git rev-parse --show-toplevel)" || result false
+
+# A shallow checkout may not contain the base commit: fetch just that commit.
+if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+  git fetch --quiet --depth=1 origin "$BASE" 2>/dev/null || true
+fi
+if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+  echo "docs-only: base commit $BASE not found, every check runs" >&2
+  result false
+fi
+
+if ! CHANGED=$(git diff --name-only "$BASE" "$HEAD" --); then
+  echo "docs-only: git diff failed, every check runs" >&2
+  result false
+fi
+if [ -z "$CHANGED" ]; then
+  echo "docs-only: no changed files, every check runs" >&2
+  result false
+fi
+
+while IFS= read -r path; do
+  case "$path" in
+    docs/* | features/*) ;;
+    */*) echo "docs-only: $path is not documentation, every check runs" >&2; result false ;;
+    *.md) ;;
+    *) echo "docs-only: $path is not documentation, every check runs" >&2; result false ;;
+  esac
+done <<<"$CHANGED"
+
+echo "docs-only: every changed file is documentation, the expensive checks are skipped" >&2
+result true
