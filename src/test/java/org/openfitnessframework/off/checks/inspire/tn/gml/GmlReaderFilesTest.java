@@ -202,6 +202,27 @@ class GmlReaderFilesTest {
   }
 
   @Test
+  void aFailureToCloseAFileKeepsItsOutcome() throws Exception {
+    Snapshots.in(dir).file("a.xml", "<plain/>").directory();
+    GmlReader reader =
+        new GmlReader(
+            List.of(),
+            (files, file) ->
+                new FilterInputStream(Files.newInputStream(file)) {
+                  @Override
+                  public void close() throws IOException {
+                    super.close();
+                    throw new IOException("close failed");
+                  }
+                });
+    GmlSnapshot result = reader.read(SnapshotFiles.of(dir, List.of("a.xml")));
+    assertThat(result.files()).containsExactly(new FileResult("a.xml", FileOutcome.NOT_GML_32));
+    assertThat(result.problems())
+        .extracting(ReadingProblem::code)
+        .containsExactly(ProblemCode.NOT_GML_32);
+  }
+
+  @Test
   void anIoErrorAtTheStartMakesItNotRead() throws Exception {
     Snapshots.in(dir).file("a.gml", "<a/>").directory();
     GmlReader reader =

@@ -131,11 +131,15 @@ final class FileParser {
     frames[0].reset();
     active.clear();
     pending.clear();
-    try (InputStream in = new BufferedInputStream(raw, 1 << 16)) {
+    InputStream in = new BufferedInputStream(raw, 1 << 16);
+    try {
       return read(in);
-    } catch (IOException e) {
-      // closing failed after the file was read: nothing to report
-      return rootStarted ? FileOutcome.READ : FileOutcome.NOT_READ;
+    } finally {
+      try {
+        in.close();
+      } catch (IOException e) {
+        // the file has been read; a failure to close it changes nothing
+      }
     }
   }
 
@@ -278,10 +282,17 @@ final class FileParser {
     return new XMLStreamException("parser failure", (Location) null, e);
   }
 
-  private void startElement(XMLStreamReader x, GuardedReader guard) {
+  private void startElement(XMLStreamReader x, GuardedReader guard) throws XMLStreamException {
     guard.takeStartTag();
     int line = guard.tagLine;
     int column = guard.tagColumn;
+    if (depth + 1 >= FRAMES) {
+      // the guarded stream stops deeper nesting first; this only protects the frames
+      throw new XMLStreamException(
+          "depth",
+          (Location) null,
+          new StopReading(ProblemCode.LIMIT_EXCEEDED, Limit.ELEMENT_DEPTH, line, column));
+    }
     Frame parent = frames[depth];
     depth++;
     Frame frame = frames[depth];
