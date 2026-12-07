@@ -79,7 +79,7 @@ Reading GML, indexing objects by `gml:id` and identifier, and resolving referenc
 
 - **Artifact directory** (`artifacts/`, with an `artifacts.json` index in the OFE's format):
   - the TN Road schema bundle;
-  - snapshots of the codelists the example profile binds (for example form of way, functional road class, road surface category);
+  - snapshots of the codelists the example profile binds (for example form of way, form of road node, road surface category, link direction, access restriction); functional road class is an XSD enumeration in TN Road 4.0 and is covered by the XML schema conformity check;
   - an example fitness profile.
 - **Example fitness profile** for a purpose such as "routing on the national road network": it pins the four definitions and the artifacts, with example conditions. The OFE never reads the conditions; evaluators do.
 - **Publishing:** the OFE publishes only the definitions it ships itself (off-engine PROJ-18). This project publishes its own definitions to the OFC ([off-catalogue](https://github.com/open-fitness-framework/off-catalogue)), so that profiles and consumers can resolve them.
