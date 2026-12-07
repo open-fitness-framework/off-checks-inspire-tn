@@ -14,7 +14,7 @@ import java.util.Locale;
  * with theirs, one form-of-way property per link and one road network, split over several files.
  * Five objects per link.
  */
-final class RoadDatasetGenerator {
+public final class RoadDatasetGenerator {
 
   private static final String HEAD =
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -37,8 +37,9 @@ final class RoadDatasetGenerator {
    * @param links the number of road links
    * @param filesPerKind how many files the links, the nodes and the properties are each split into
    * @return the snapshot-relative paths written
+   * @throws IOException if a file cannot be written
    */
-  static List<String> generate(Path dir, int links, int filesPerKind) throws IOException {
+  public static List<String> generate(Path dir, int links, int filesPerKind) throws IOException {
     List<String> paths = new ArrayList<>();
     int perFile = (links + filesPerKind - 1) / filesPerKind;
     for (int f = 0; f < filesPerKind; f++) {

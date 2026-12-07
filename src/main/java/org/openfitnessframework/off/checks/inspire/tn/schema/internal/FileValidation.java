@@ -119,6 +119,15 @@ final class FileValidation implements HardenedXml.Events {
   }
 
   /**
+   * The handler the validator reports to; visible for tests of the warning count.
+   *
+   * @return the error handler
+   */
+  ErrorHandler errorHandler() {
+    return validator.getErrorHandler();
+  }
+
+  /**
    * The number of validator warnings.
    *
    * @return the count
