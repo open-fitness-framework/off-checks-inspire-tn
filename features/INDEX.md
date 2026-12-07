@@ -9,7 +9,7 @@ Next free ID: PROJ-14
 | PROJ-1 | Conventions check | Platform | Done | [PROJ-1-conventions-check](PROJ-1-conventions-check/) |
 | PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Done | [PROJ-2-ci-test](PROJ-2-ci-test/) |
 | PROJ-3 | Plug-in wiring: shaded plug-in JAR with content rules, manifest consistency test (PROJ-19 format v1), definition pins, engine harness (`off-engine-core`), proven with a test-only sample plug-in | Product | Done | [PROJ-3-plugin-wiring](PROJ-3-plugin-wiring/) |
-| PROJ-4 | GML reading: snapshot files with one outcome each, hardened parsing with fixed limits, object index by `gml:id` and identifiers, references and void properties classified (never resolved), reading problems; shared by all four checks | Product | Planned | [PROJ-4-gml-reading](PROJ-4-gml-reading/) |
+| PROJ-4 | GML reading: snapshot files with one outcome each, hardened parsing with fixed limits, object index by `gml:id` and identifiers, references and void properties classified (never resolved), reading problems; shared by all four checks | Product | Done | [PROJ-4-gml-reading](PROJ-4-gml-reading/) |
 | PROJ-5 | XML schema conformity with a pinned schema bundle (URL-mirrored ZIP, `entrySchemas`), grouped evidence with masked messages and `gml:id`-anchored paths, the TN Road schema bundle and `NOTICE`; reuses PROJ-4's file rules | Product | Planned | [PROJ-5-xml-schema-conformity](PROJ-5-xml-schema-conformity/) |
 | PROJ-6 | Codelist conformance with pinned codelists, the TN Road codelist snapshots | Product | Roadmap | – |
 | PROJ-7 | Reference resolution, including the link–node references, across files | Product | Roadmap | – |
