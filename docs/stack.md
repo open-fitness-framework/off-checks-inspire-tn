@@ -34,8 +34,8 @@
   - javadoc with doclint;
   - forbidden-apis on the main classes: no `java.net`, sockets, `HttpClient`, `ProcessBuilder`, `ProcessHandle` or `Runtime.exec` (`src/build/forbidden-apis.txt`); test code may start `ofe`;
   - enforcer: Java ≥ 21, Maven ≥ 3.9, `.java-version` equals `maven.compiler.release`, dependency convergence, OFF artifacts only as released versions;
-  - reproducible JARs (`project.build.outputTimestamp`);
-  - actionlint for workflows.
+  - reproducible JARs (`project.build.outputTimestamp`), checked by building twice (`.github/scripts/check-reproducible`, outside `verify`);
+  - actionlint for the project-owned workflows and shellcheck for `.github/scripts` (outside `verify`).
 - **Package manager / build:** Maven via the Maven Wrapper (`./mvnw`, Maven 3.10.2), versions of all libraries and plugins as properties in `pom.xml`. `.java-version` (`21`) tells CI which JDK to set up.
 - **Packaging:** the main artifact is the shaded plug-in JAR (PROJ-3): own classes, definition documents, the plug-in manifest, the service file, relocated JTS, `META-INF/LICENSE` and `META-INF/NOTICE`; no `provided` classes. Built reproducibly.
 - **Dependency updates:** Dependabot (Maven, GitHub Actions), weekly (PROJ-2).
@@ -81,4 +81,4 @@ NOTICE                                          sources and terms of the vendore
 
 ## Commands
 
-Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows`). `dev` is not used and `preview` is `false` (no service).
+Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows` = `.github/scripts/actionlint` with pinned actionlint and shellcheck, `reproducible` = `.github/scripts/check-reproducible`). CI (`.github/workflows/ci.yml`) runs exactly these checks on Java 21 and 25 through `.github/scripts/run-checks`. `dev` is not used and `preview` is `false` (no service).

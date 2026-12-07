@@ -105,11 +105,11 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | State, backup and restore | no `state` entries, no backup, no restore test | no runtime state (section 3); the source of truth is the repository, releases are immutable | 2026-12-07 |
 | Health | no `/livez`, `/readyz`, `/health` | no process of its own; health endpoints belong to the OFE (section 4) | 2026-12-07 |
 | Observability and watchdog | no logs, metrics, heartbeats or incident issues from a runtime | no host and no process; CI on `main`, Dependabot and security reports instead (section 5) | 2026-12-07 |
-| Platform checks in `.factory/setup.json` | `format` (Spotless), `build` (`./mvnw -B verify`) and `workflows` (actionlint); no `delivery-config`, `dockerfile`, `compose-test`, `compose` or `helm` | no `.factory/delivery.json`, no image, no Compose file and no Helm chart | 2026-12-07 |
+| Platform checks in `.factory/setup.json` | `format` (Spotless), `build` (`./mvnw -B verify`), `workflows` (actionlint, without the organisation-managed `tf-*.yml`) and `reproducible` (two builds, identical JAR, PROJ-2); no `delivery-config`, `dockerfile`, `compose-test`, `compose` or `helm` | no `.factory/delivery.json`, no image, no Compose file and no Helm chart | 2026-12-07 |
 
 ## 10. Runbooks
 
-- **CI red on `main`:** read the failing check in the Actions summary and fix it in a PR. Nothing is deployed, so there is nothing to roll back.
+- **CI red on `main`:** read the failing check in the job summary of `Checks (Java 21)` / `Checks (Java 25)` (table of all checks with the failing gate) and fix it in a PR. Locally the same table comes from `.github/scripts/run-checks`. Nothing is deployed, so there is nothing to roll back.
 - **Check red with `HTTP Status: 429` from `repo.maven.apache.org`:** Maven Central rate-limited the runner; re-run the failed job. Maven retries such requests (`.mvn/maven.config`).
 - **PR behind `main`:** the `main` ruleset allows only rebase merges. Update a PR branch with rebase (`gh pr update-branch <n> --rebase`, or "Update with rebase" in the web UI), never with a merge commit. On a factory branch do this only while the factory is not working on it.
 - **New OFE release:** in a PR, raise the OFE version property in `pom.xml` (SPI, core and the `ofe` JAR together), run `./mvnw -B verify` and the end-to-end tests, and note the supported OFE versions in the README and `CHANGELOG.md`.
