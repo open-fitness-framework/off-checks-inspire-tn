@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "id": "https://open-fitness-framework.org/artifacts/inspire-tn-ro-4.0-schemas/2026-12-07",
-      "digest": {"algorithm": "sha-256", "value": "095f302dc9ddf15db785ab3699fb30ddf6a511acfbe1f89f5dea01306a3bfc60"},
+      "digest": {"algorithm": "sha-256", "value": "a30c047b8de3baaad29c2e644e15b6cc0becb720e0238d3af0bd2cd5d408e582"},
       "path": "inspire-tn-ro-4.0-schemas-2026-12-07.zip"
     }
   ]

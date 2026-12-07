@@ -58,8 +58,11 @@ class BuildSchemaBundle {
           "https://inspire.ec.europa.eu/schemas/tn-ro/4.0/RoadTransportNetwork.xsd",
           "http://schemas.opengis.net/wfs/2.0/wfs.xsd");
   static final String XSD = XMLConstants.W3C_XML_SCHEMA_NS_URI;
-  /** DOS time of every entry: the ZIP format's earliest date, no time zone involved. */
-  static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 1, 1, 0, 0);
+  /**
+   * DOS time of every entry: the ZIP format's earliest representable time. At 00:00:00 exactly the
+   * JDK adds an extended timestamp in the local time zone; two seconds later it adds nothing.
+   */
+  static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 1, 1, 0, 0, 2);
 
   record Fetched(String url, String entry, byte[] bytes, String sha256) {}
 

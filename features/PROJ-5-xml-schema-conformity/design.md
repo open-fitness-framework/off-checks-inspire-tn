@@ -54,7 +54,7 @@ Nothing is stored beyond one `execute` call; nothing is written except the evide
 - **Outcome and reason (answer A in the issue):** `EXECUTION_ERROR` for `SCHEMA_BUNDLE_UNAVAILABLE`, `SCHEMA_BUNDLE_INVALID` and `CHECK_CONFIGURATION_INVALID`; `INCONCLUSIVE` for `FILE_NOT_ASSESSABLE`. The code is the record's only limitation line and is also in the evidence.
 - **Check configuration** comes from `CheckContext.checkConfiguration()` (the OFE's check configuration file, entry by check id). The engine harness gets an option to pass one.
 - **Version** of the check is a constant next to `SPEC_VERSION`; PROJ-3's consistency test already compares it with the POM and the manifest.
-- **Reproducible bundle:** entries sorted by name, stored uncompressed (compression output can differ between zlib versions), fixed DOS time 1980-01-01 00:00 without time zone. The script and a test rebuild the same bytes from the entries.
+- **Reproducible bundle:** entries sorted by name, stored uncompressed (compression output can differ between zlib versions), fixed DOS time 1980-01-01 00:00:02 without time zone (the earliest DOS time; for 00:00:00 the JDK adds an extended timestamp in the local time zone, which would make the digest depend on the machine). The script and a test rebuild the same bytes from the entries.
 
 ## D) Dependencies
 - No new packages. JDK `java.xml` (StAX, `javax.xml.validation`), `java.util.zip`; `off-engine-spi` and `off-core` (provided).
