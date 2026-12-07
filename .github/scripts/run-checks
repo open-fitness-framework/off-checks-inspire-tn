@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Runs every check from .factory/setup.json (the same list factory-verify uses),
+# keeps going after a failing check, names the failing quality gate and writes a
+# Markdown summary to $GITHUB_STEP_SUMMARY (or stdout outside GitHub Actions).
+# Exits non-zero if at least one check failed.
+#
+#   .github/scripts/run-checks
+set -uo pipefail
+
+cd "$(git rev-parse --show-toplevel)" || exit 2
+
+if ! CHECKS=$(jq -er '.checks | to_entries | map(select((.value | type) == "string" and (.value | length) > 0)) | select(length > 0) | .[] | [.key, .value] | @tsv' .factory/setup.json); then
+  echo "run-checks: .factory/setup.json has no checks" >&2
+  exit 2
+fi
+
+LOGS=$(mktemp -d)
+trap 'rm -rf "$LOGS"' EXIT
+SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+IN_ACTIONS="${GITHUB_ACTIONS:-false}"
+
+# Maps a failed check log to the quality gate(s) that failed.
+#   gates <log file> <check name>
+gates() {
+  local log=$1 found=()
+  if grep -q 'Failed to execute goal com.diffplug.spotless:' "$log"; then
+    found+=("Formatting (Spotless / google-java-format)")
+  fi
+  if grep -q 'Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:' "$log"; then
+    # Compiler findings look like "[ERROR] /path/File.java:[12,5] [Tag] message".
+    # NullAway and Error Prone tag their findings (Error Prone checks are CamelCase);
+    # javac lint warnings carry no tag. With -q, warnings are not printed at all.
+    local before=${#found[@]} findings tags
+    findings=$(grep -E '^\[(ERROR|WARNING)\] .*\.java:\[[0-9]+,[0-9]+\] ' "$log" || true)
+    tags=$(grep -Eo '\.java:\[[0-9]+,[0-9]+\] \[[A-Za-z]+\]' <<<"$findings" | grep -Eo '\[[A-Za-z]+\]$' || true)
+    if grep -qx '\[NullAway\]' <<<"$tags"; then found+=("NullAway"); fi
+    if grep -v -x '\[NullAway\]' <<<"$tags" | grep -Eq '^\[[A-Z][A-Za-z]*\]$'; then found+=("Error Prone"); fi
+    if grep -E '^\[WARNING\]' <<<"$findings" | grep -Evq '\.java:\[[0-9]+,[0-9]+\] \[[A-Za-z]+\]'; then
+      found+=("javac lint (-Xlint:all -Werror)")
+    fi
+    if [ ${#found[@]} -eq "$before" ]; then
+      if grep -q 'warnings found and -Werror specified' "$log"; then
+        found+=("Error Prone or javac lint warning (-Werror)")
+      else
+        found+=("Compilation")
+      fi
+    fi
+  fi
+  if grep -q 'Failed to execute goal de.thetaphi:forbiddenapis:' "$log"; then
+    found+=("Forbidden APIs (no network, no processes in main code)")
+  fi
+  if grep -q 'Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:' "$log"; then
+    found+=("Tests")
+  fi
+  if grep -q 'Failed to execute goal org.apache.maven.plugins:maven-failsafe-plugin:' "$log"; then
+    found+=("Integration tests")
+  fi
+  if grep -q 'Failed to execute goal org.jacoco:jacoco-maven-plugin:[^ ]*:check' "$log"; then
+    found+=("Coverage (JaCoCo: needs >= 90 % lines, >= 85 % branches)")
+  fi
+  if grep -q 'Failed to execute goal org.apache.maven.plugins:maven-javadoc-plugin:' "$log"; then
+    found+=("Javadoc (doclint)")
+  fi
+  if grep -q 'Failed to execute goal org.apache.maven.plugins:maven-enforcer-plugin:' "$log"; then
+    found+=("Enforcer (Java/Maven version, .java-version, dependency convergence, released OFF versions)")
+  fi
+  if [ ${#found[@]} -eq 0 ]; then
+    case "$2" in
+      workflows) found+=("Workflow lint (actionlint / shellcheck)") ;;
+      reproducible) found+=("Reproducible build") ;;
+      *) found+=("see log") ;;
+    esac
+  fi
+  local joined
+  joined=$(printf '%s, ' "${found[@]}")
+  echo "${joined%, }"
+}
+
+# The lines that explain a failure, without the full build log.
+details() {
+  local log=$1 lines
+  lines=$(grep -E '^\[ERROR\]|^\[WARNING\] .*\.java:(\[[0-9]+,[0-9]+\]|[0-9]+: (warning|error):)|Rule violated|Forbidden (method|class|field)|NOT reproducible|checksum mismatch|\.ya?ml:[0-9]+:[0-9]+:|^In \.github/scripts/' "$log" \
+    | grep -Ev '^\[ERROR\] *$|^\[ERROR\] \[Help 1\]|^\[ERROR\] (To see the full stack trace|Re-run Maven using|For more information about|After correcting the problems|  mvn <args>)' \
+    | head -n 40)
+  [ -n "$lines" ] || lines=$(tail -n 25 "$log")
+  printf '%s\n' "$lines"
+}
+
+ROWS="" DETAILS="" FAILED=0
+while IFS=$'\t' read -r NAME CMD; do
+  [ -z "$NAME" ] && continue
+  LOG="$LOGS/$NAME.log"
+  if [ "$IN_ACTIONS" = true ]; then echo "::group::$NAME: $CMD"; else echo "▶ $NAME: $CMD"; fi
+  bash -c "$CMD" </dev/null 2>&1 | tee "$LOG"
+  CODE=${PIPESTATUS[0]}
+  if [ "$IN_ACTIONS" = true ]; then echo "::endgroup::"; fi
+  if [ "$CODE" -eq 0 ]; then
+    ROWS+="| \`$NAME\` | \`$CMD\` | ✅ passed | |"$'\n'
+  else
+    FAILED=1
+    GATE=$(gates "$LOG" "$NAME")
+    ROWS+="| \`$NAME\` | \`$CMD\` | ❌ failed (exit $CODE) | $GATE |"$'\n'
+    DETAILS+=$'\n'"<details><summary>❌ <code>$NAME</code>: $GATE</summary>"$'\n\n```text\n'"$(details "$LOG")"$'\n```\n</details>\n'
+    if [ "$IN_ACTIONS" = true ]; then echo "::error title=Check $NAME failed::Failing gate: $GATE"; fi
+  fi
+done <<<"$CHECKS"
+
+{
+  echo "### Checks on Java $(java -version 2>&1 | head -n 1 | sed -E 's/.*version "([^"]+)".*/\1/')"
+  echo
+  echo "| Check | Command | Result | Failing gate |"
+  echo "|---|---|---|---|"
+  printf '%s' "$ROWS"
+  printf '%s' "$DETAILS"
+  echo
+  if [ "$FAILED" -eq 0 ]; then echo "All checks passed."; else echo "At least one check failed."; fi
+} >>"$SUMMARY"
+
+exit $FAILED

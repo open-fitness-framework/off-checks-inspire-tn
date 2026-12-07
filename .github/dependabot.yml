@@ -1,0 +1,38 @@
+# Weekly version update PRs (PROJ-2). Security updates are switched on in the
+# repository settings. Dependabot PRs run the full CI and are never merged automatically.
+version: 2
+updates:
+  # Maven: all library and plugin versions are properties in pom.xml; the Maven
+  # wrapper (.mvn/wrapper/maven-wrapper.properties) is updated by the same entry.
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    # One PR for all minor and patch updates: the versions sit on neighbouring lines
+    # of pom.xml, so separate PRs conflict with each other after every merge.
+    # Major updates still come as separate PRs, to be reviewed one by one.
+    groups:
+      maven:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    # The tf-*.yml workflows are managed by the organisation (Terraform), not here.
+    exclude-paths:
+      - .github/workflows/tf-*.yml
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"

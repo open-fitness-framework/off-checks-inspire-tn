@@ -5,6 +5,7 @@
   "checks": {
     "format": "./mvnw -B -q spotless:check",
     "build": "./mvnw -B verify",
-    "workflows": "actionlint"
+    "workflows": ".github/scripts/actionlint",
+    "reproducible": ".github/scripts/check-reproducible"
   }
 }
