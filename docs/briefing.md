@@ -70,7 +70,7 @@ Three definitions are **generic**: they say nothing about INSPIRE, and the INSPI
 4. **Network geometry topology** (TN-specific, test; proposed `…/defs/inspire-tn/link-node-geometry/1.0`)
    - For every road link with resolved start and end node, the first and last point of the link's centreline geometry coincide with the referenced node's point geometry **within a configurable tolerance** (parameter `tolerance`, with its unit).
    - Links whose node references do not resolve are not judged here: that is the reference resolution check's job; they are counted as not assessable.
-   - Geometry with JTS. Evidence: the offending links by `gml:id` with the measured distance, never attribute values.
+   - Geometry without a geometry library: only end points and distances are needed (the PROJ-8 spec dropped JTS). Evidence: the offending links by `gml:id` with the measured distance, never attribute values.
    - The definition states how coordinate reference systems are handled (a tolerance in metres on geographic coordinates such as ETRS89), how multi-part link geometries and 3D coordinates count.
 
 Reading GML, indexing objects by `gml:id` and identifier, and resolving references is shared code, used by checks 3 and 4.

@@ -54,7 +54,7 @@ The equivalent of a health check for this project is the CI run on `main` (all c
 
 Instead:
 - **CI failures on `main`** notify the maintainers through GitHub (PROJ-2).
-- **Dependabot alerts and security updates:** vulnerable dependencies (for example JTS) appear as alerts and PRs; version update PRs come from `.github/dependabot.yml` (PROJ-2).
+- **Dependabot alerts and security updates:** vulnerable dependencies appear as alerts and PRs; version update PRs come from `.github/dependabot.yml` (PROJ-2).
 - **Security reports** through GitHub private vulnerability reporting (section 11).
 
 ## 6. Secrets
@@ -90,7 +90,7 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | Third-party files | INSPIRE schemas (EU, CC BY 4.0 under Decision 2011/833/EU), OGC GML 3.2.1 (OGC Software License), W3C `xlink.xsd` (W3C Document License), ISO 19139 schemas and INSPIRE registry codelists vendored unmodified in `artifacts/`, with source, terms and retrieval date in `NOTICE`. The terms of the ISO 19139 schemas and of the codelists are not confirmed yet (section 11); if either is refused, that group is downloaded by a script and checked against its pinned digest instead of being vendored. Such a script runs at build or installation time, never at check time: the OFE still hands the checks only pinned artifacts from its artifact directory |
 | Maven Central publishing rules (sources, javadoc, signatures, complete POM metadata) | POM metadata in `pom.xml` since `/init`; sources and javadoc JARs, signing and the Central Portal bundle come with PROJ-12, following off-core's and off-engine's release setup |
 | Reproducible builds | `project.build.outputTimestamp` in `pom.xml` since `/init`; the shaded JAR is reproducible (PROJ-3) |
-| Supply chain | Dependabot for Maven and Actions (PROJ-2); actions pinned to commit SHAs; one bundled runtime library (JTS), shaded and relocated; `CODEOWNERS` requires owner review for `.github/`, `.factory/`, `.mvn/`, `pom.xml`, `artifacts/` and the plug-in manifest |
+| Supply chain | Dependabot for Maven and Actions (PROJ-2); actions pinned to commit SHAs; no bundled runtime library (a later one is shaded and relocated); `CODEOWNERS` requires owner review for `.github/`, `.factory/`, `.mvn/`, `pom.xml`, `artifacts/` and the plug-in manifest |
 | Java versions | minimum Java 21 (`maven.compiler.release`, enforcer), tested on 21 and 25 in CI (PROJ-2) |
 | Quality gates | `./mvnw -B verify`: Spotless, Error Prone + NullAway, `-Xlint:all -Werror`, tests, JaCoCo (≥ 90 % line, ≥ 85 % branch), javadoc with doclint, forbidden-apis, enforcer. The same checks run in `factory-verify` (`.factory/setup.json`) and in CI (PROJ-2) |
 | Spec tracking | tracks OFF `0.3-draft` like off-core and off-engine; ambiguities go as issues to `open-fitness-framework/off-specification`, SPI gaps to `open-fitness-framework/off-engine` |

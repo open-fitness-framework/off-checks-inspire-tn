@@ -14,8 +14,7 @@
     - `org.open-fitness-framework:off-core` (0.1.0 at `/init`): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
     - `org.jspecify:jspecify` (`@NullMarked`, `@Nullable`);
     - Jackson 3, only through off-core and the SPI; never used directly.
-  - bundled, shaded and relocated under `org.openfitnessframework.off.checks.inspire.tn.shaded`:
-    - JTS (`org.locationtech.jts:jts-core` 1.20.0) for the topology check (PROJ-8).
+  - bundled: none. A runtime library a later feature needs is shaded and relocated under `org.openfitnessframework.off.checks.inspire.tn.shaded` (PROJ-3's test sample proves the mechanism). JTS was planned for the topology check and dropped with the PROJ-8 spec (2026-12-07): the check needs only end points, a planar and a geodesic distance.
   - from the JDK (`java.xml`): StAX for streaming reads, `javax.xml.validation` for XML Schema validation. Hardened: no DTDs, no external entities, no XInclude, no external schema or DTD loading (`ACCESS_EXTERNAL_*` empty), secure processing on; imports are resolved only from the pinned schema bundle through an `LSResourceResolver`; `xsi:schemaLocation` in the data is ignored.
   - No logging library: checks report only through their results, limitations and evidence.
   - A new runtime library needs a decision in a spec and an entry here; every bundled library is shaded and relocated.
@@ -38,7 +37,7 @@
   - reproducible JARs (`project.build.outputTimestamp`), checked by building twice (`.github/scripts/check-reproducible`, outside `verify`);
   - actionlint for the project-owned workflows and shellcheck for `.github/scripts` (outside `verify`).
 - **Package manager / build:** Maven via the Maven Wrapper (`./mvnw`, Maven 3.10.2), versions of all libraries and plugins as properties in `pom.xml`. `.java-version` (`21`) tells CI which JDK to set up.
-- **Packaging:** the main artifact is the shaded plug-in JAR (PROJ-3): own classes, definition documents, the plug-in manifest, the service file, relocated JTS, `META-INF/LICENSE` and `META-INF/NOTICE`; no `provided` classes. Built reproducibly.
+- **Packaging:** the main artifact is the shaded plug-in JAR (PROJ-3): own classes, definition documents, the plug-in manifest, the service file, relocated libraries if a feature adds one (none today), `META-INF/LICENSE` and `META-INF/NOTICE`; no `provided` classes. Built reproducibly.
 - **Dependency updates:** Dependabot (Maven, GitHub Actions), weekly (PROJ-2).
 - **Hosting:** none (`docs/operations.md`). Delivered on GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, build provenance attestations) and Maven Central (JAR, sources, javadoc, signatures), released with PROJ-12.
 - **License:** Apache License 2.0; vendored third-party schemas and codelists keep their own terms (`NOTICE`).
