@@ -1,0 +1,36 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "AssertionDefinition",
+  "id": "https://example.org/defs/sample/contains-listed-words/1.0",
+  "version": "1.0",
+  "kind": "test",
+  "name": "Sample: snapshot contains every word of a pinned list",
+  "assessedProperty": "https://example.org/properties/sample/contains-listed-words",
+  "parameterSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["wordList"],
+    "properties": {
+      "wordList": {
+        "type": "object",
+        "required": ["id", "digest"],
+        "properties": {
+          "id": { "type": "string", "format": "uri" },
+          "digest": {
+            "type": "object",
+            "required": ["algorithm", "value"],
+            "properties": {
+              "algorithm": { "const": "sha-256" },
+              "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "interpretation": "Test sample of the OFE plug-in template, not an OFF definition. Input: the snapshot files, read as UTF-8 text and split into words (letters and digits, compared without case), and the pinned word list named by the parameter wordList, split the same way. Passed when every word of the list is a word of the snapshot, failed otherwise. A word list that is not available makes the result earl:cantTell. Evidence: a JSON file with the number of files, words, listed words and missing listed words.",
+  "indeterminateCases": []
+}
