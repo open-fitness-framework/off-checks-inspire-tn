@@ -47,7 +47,14 @@ final class Masking {
       while (m.find()) {
         regex.append(Pattern.quote(text.substring(last, m.start())));
         Arg arg = args.get(Integer.parseInt(m.group(1)));
-        regex.append(arg == Arg.NAME ? "([^']*?)" : "(.*?)");
+        // a data value takes as much as it can: a value that imitates the template's text stays
+        // in its argument, and the split is then proven against the element's values
+        regex.append(
+            switch (arg) {
+              case NAME -> "([^']*?)";
+              case DATA -> "(.*)";
+              case SCHEMA -> "(.*?)";
+            });
         last = m.end();
       }
       regex.append(Pattern.quote(text.substring(last))).append('$');
