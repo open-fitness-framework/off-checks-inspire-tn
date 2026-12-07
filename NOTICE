@@ -1,0 +1,57 @@
+off-checks-inspire-tn
+Copyright 2026 the off-checks-inspire-tn contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The repository vendors third-party files in artifacts/. They are not part of the plug-in JAR, are
+never modified and keep their own terms. Each group below names its source, its terms and the date
+on which the files were retrieved. Every file, with its URL and SHA-256, is listed in the file list
+next to its archive.
+
+-------------------------------------------------------------------------------------------------
+TN Road schema bundle (PROJ-5)
+  artifacts/inspire-tn-ro-4.0-schemas-2026-12-07.zip
+  file list: artifacts/inspire-tn-ro-4.0-schemas-2026-12-07.files.json
+  The transitive closure of the imports and includes of
+    https://inspire.ec.europa.eu/schemas/tn-ro/4.0/RoadTransportNetwork.xsd
+    http://schemas.opengis.net/wfs/2.0/wfs.xsd
+  retrieved unmodified on 2026-12-07 with scripts/build-schema-bundle.
+-------------------------------------------------------------------------------------------------
+
+1. INSPIRE schemas
+   Files:     inspire.ec.europa.eu/schemas/** (base 3.3, gn 4.0, net 4.0, tn 4.0, tn-ro 4.0)
+   Source:    https://inspire.ec.europa.eu/schemas/
+   Owner:     European Union
+   Terms:     Creative Commons Attribution 4.0 International (CC BY 4.0), under Commission
+              Decision 2011/833/EU on the reuse of Commission documents.
+              https://creativecommons.org/licenses/by/4.0/
+              Attribution: © European Union, https://inspire.ec.europa.eu/schemas/
+   Retrieved: 2026-12-07
+
+2. OGC schemas: GML 3.2.1, WFS 2.0, FES 2.0 (filter), OWS 1.1.0
+   Files:     schemas.opengis.net/gml/3.2.1/**, schemas.opengis.net/wfs/2.0/**,
+              schemas.opengis.net/filter/2.0/**, schemas.opengis.net/ows/1.1.0/**
+   Source:    https://schemas.opengis.net/
+   Owner:     Open Geospatial Consortium (OGC)
+   Terms:     OGC Software License, https://www.ogc.org/ogc/software (the schema documents state
+              "Copyright (c) ... Open Geospatial Consortium. To obtain additional rights of use,
+              visit http://www.opengeospatial.org/legal/").
+   Retrieved: 2026-12-07
+   Note:      On the retrieval date the GML 3.2.1 location (schemas.opengis.net/gml/3.2.1/) served
+              the GML 3.2.2 corrigendum: gml.xsd carries version="3.2.2". The namespace
+              (http://www.opengis.net/gml/3.2) is the same; the files are vendored as served.
+
+3. ISO 19139 schemas (gmd, gco, gss, gts, gsr)
+   Files:     schemas.opengis.net/iso/19139/20070417/**
+   Source:    https://schemas.opengis.net/iso/19139/ (hosted by OGC; ISO/TS 19139:2007)
+   Terms:     NOT YET CONFIRMED. The reuse terms of these schema documents are being asked for
+              (docs/operations.md, section 11); they must be confirmed and recorded here before
+              the bundle is released in the artifacts archive (PROJ-12).
+   Retrieved: 2026-12-07
+
+4. W3C schemas: XLink (xlink.xsd) and the XML namespace (xml.xsd)
+   Files:     www.w3.org/1999/xlink.xsd, www.w3.org/2001/xml.xsd
+   Source:    https://www.w3.org/1999/xlink.xsd, https://www.w3.org/2001/xml.xsd
+   Owner:     World Wide Web Consortium (W3C)
+   Terms:     W3C Document License, https://www.w3.org/copyright/document-license/
+   Retrieved: 2026-12-07

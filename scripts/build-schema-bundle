@@ -1,0 +1,319 @@
+#!/usr/bin/env -S java --source 21
+// Builds the TN Road schema bundle (PROJ-5 AC-21, AC-26): downloads the transitive closure of the
+// imports and includes of the entry schemas, unmodified, and writes a reproducible ZIP laid out by
+// URL without the scheme (<host>/<path>), entries sorted, stored uncompressed, fixed timestamps.
+//
+// Run by hand only, never by `verify` or CI (it uses the network):
+//
+//   scripts/build-schema-bundle                   compare a fresh download with the committed bundle
+//   scripts/build-schema-bundle --write           write a new bundle for today's retrieval date
+//   scripts/build-schema-bundle --date 2026-12-07 --write
+//
+// Compare mode prints the digest of the fresh ZIP and of the committed one and names every file
+// whose bytes changed, appeared or disappeared, by URL. Exit code 0: identical; 1: different;
+// 2: error. Write mode writes artifacts/<name>-<date>.zip, its file list <name>-<date>.files.json
+// and adds or replaces the bundle's entry in artifacts/artifacts.json. A changed bundle is a new
+// artifact with a new id; the committed files of earlier dates are never modified.
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.SAXParserFactory;
+import org.xml.sax.Attributes;
+import org.xml.sax.InputSource;
+import org.xml.sax.helpers.DefaultHandler;
+
+class BuildSchemaBundle {
+
+  static final String NAME = "inspire-tn-ro-4.0-schemas";
+  static final String ID_BASE = "https://open-fitness-framework.org/artifacts/" + NAME + "/";
+  static final List<String> ENTRY_SCHEMAS =
+      List.of(
+          "https://inspire.ec.europa.eu/schemas/tn-ro/4.0/RoadTransportNetwork.xsd",
+          "http://schemas.opengis.net/wfs/2.0/wfs.xsd");
+  static final String XSD = XMLConstants.W3C_XML_SCHEMA_NS_URI;
+  /** DOS time of every entry: the ZIP format's earliest date, no time zone involved. */
+  static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 1, 1, 0, 0);
+
+  record Fetched(String url, String entry, byte[] bytes, String sha256) {}
+
+  public static void main(String[] args) throws Exception {
+    LocalDate date = LocalDate.now(ZoneOffset.UTC);
+    boolean write = false;
+    for (int i = 0; i < args.length; i++) {
+      switch (args[i]) {
+        case "--write" -> write = true;
+        case "--date" -> date = LocalDate.parse(args[++i]);
+        default -> {
+          System.err.println("usage: build-schema-bundle [--date YYYY-MM-DD] [--write]");
+          System.exit(2);
+        }
+      }
+    }
+    Path artifacts = Path.of(System.getProperty("user.dir")).resolve("artifacts");
+    Map<String, Fetched> closure = download();
+    byte[] zip = zip(closure);
+    String digest = sha256(zip);
+    System.out.println("downloaded " + closure.size() + " schema files, ZIP sha-256 " + digest);
+    int status = compare(artifacts, closure, digest);
+    if (write) {
+      write(artifacts, date, closure, zip, digest);
+    }
+    System.exit(write ? 0 : status);
+  }
+
+  /** The closure of the entry schemas by entry name, in the order they were found. */
+  static Map<String, Fetched> download() throws Exception {
+    HttpClient client =
+        HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(30))
+            .build();
+    Map<String, Fetched> found = new LinkedHashMap<>();
+    Deque<String> queue = new ArrayDeque<>(ENTRY_SCHEMAS);
+    while (!queue.isEmpty()) {
+      String url = queue.removeFirst();
+      String entry = entry(url);
+      if (found.containsKey(entry)) {
+        continue;
+      }
+      byte[] bytes = fetch(client, url);
+      found.put(entry, new Fetched(url, entry, bytes, sha256(bytes)));
+      for (String location : locations(bytes)) {
+        queue.addLast(URI.create(url).resolve(location).normalize().toString());
+      }
+    }
+    return found;
+  }
+
+  static byte[] fetch(HttpClient client, String url) throws Exception {
+    for (int attempt = 1; ; attempt++) {
+      HttpRequest request =
+          HttpRequest.newBuilder(URI.create(url))
+              .timeout(Duration.ofMinutes(2))
+              .header("User-Agent", "schema-bundle-builder")
+              .GET()
+              .build();
+      HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+      if (response.statusCode() == 200) {
+        return response.body();
+      }
+      if (attempt >= 3) {
+        throw new IOException(url + ": HTTP " + response.statusCode());
+      }
+      Thread.sleep(5000L * attempt);
+    }
+  }
+
+  /** The entry name of a URL: host and path, without scheme, query or fragment. */
+  static String entry(String url) {
+    URI uri = URI.create(url).normalize();
+    String scheme = uri.getScheme();
+    if (!"http".equals(scheme) && !"https".equals(scheme)) {
+      throw new IllegalArgumentException("not an http or https URL: " + url);
+    }
+    String authority = uri.getRawAuthority().toLowerCase(java.util.Locale.ROOT);
+    return authority + uri.getRawPath();
+  }
+
+  /** The schemaLocation of every import, include and redefine of a schema. */
+  static List<String> locations(byte[] schema) throws Exception {
+    SAXParserFactory factory = SAXParserFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+    List<String> result = new ArrayList<>();
+    factory
+        .newSAXParser()
+        .parse(
+            new InputSource(new ByteArrayInputStream(schema)),
+            new DefaultHandler() {
+              @Override
+              public void startElement(String uri, String local, String qName, Attributes atts) {
+                if (XSD.equals(uri)
+                    && (local.equals("import")
+                        || local.equals("include")
+                        || local.equals("redefine")
+                        || local.equals("override"))) {
+                  String location = atts.getValue("", "schemaLocation");
+                  if (location != null && !location.isBlank()) {
+                    result.add(location.strip());
+                  }
+                }
+              }
+            });
+    return result;
+  }
+
+  /** The reproducible ZIP: entries sorted by name, stored, fixed time, no extra fields. */
+  static byte[] zip(Map<String, Fetched> closure) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+      for (Fetched f : new TreeMap<>(closure).values()) {
+        ZipEntry e = new ZipEntry(f.entry());
+        e.setMethod(ZipEntry.STORED);
+        e.setSize(f.bytes().length);
+        e.setCompressedSize(f.bytes().length);
+        CRC32 crc = new CRC32();
+        crc.update(f.bytes());
+        e.setCrc(crc.getValue());
+        e.setTimeLocal(ENTRY_TIME);
+        zip.putNextEntry(e);
+        zip.write(f.bytes());
+        zip.closeEntry();
+      }
+    }
+    return out.toByteArray();
+  }
+
+  /** Compares with the committed bundle; prints the differences by URL. */
+  static int compare(Path artifacts, Map<String, Fetched> closure, String digest)
+      throws IOException {
+    Path index = artifacts.resolve("artifacts.json");
+    if (!Files.isRegularFile(index)) {
+      System.out.println("no committed bundle (" + index + " missing)");
+      return 1;
+    }
+    String json = Files.readString(index, StandardCharsets.UTF_8);
+    Matcher m =
+        Pattern.compile(
+                "\"id\"\\s*:\\s*\"("
+                    + Pattern.quote(ID_BASE)
+                    + "[0-9-]+)\"\\s*,\\s*\"digest\"\\s*:\\s*\\{[^}]*\"value\"\\s*:\\s*\"([0-9a-f]{64})\"[^}]*\\}\\s*,\\s*\"path\"\\s*:\\s*\"([^\"]+)\"")
+            .matcher(json);
+    String committedId = null;
+    String committedDigest = null;
+    String committedPath = null;
+    while (m.find()) {
+      if (committedId == null || m.group(1).compareTo(committedId) > 0) {
+        committedId = m.group(1);
+        committedDigest = m.group(2);
+        committedPath = m.group(3);
+      }
+    }
+    if (committedId == null) {
+      System.out.println("no committed bundle in " + index);
+      return 1;
+    }
+    System.out.println("committed " + committedId + " sha-256 " + committedDigest);
+    Path list =
+        artifacts.resolve(committedPath.replaceFirst("\\.zip$", ".files.json"));
+    Map<String, String[]> committed = new TreeMap<>();
+    Matcher f =
+        Pattern.compile(
+                "\\{\\s*\"url\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"entry\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"retrieved\"\\s*:\\s*\"[^\"]+\"\\s*,\\s*\"sha256\"\\s*:\\s*\"([0-9a-f]{64})\"")
+            .matcher(Files.readString(list, StandardCharsets.UTF_8));
+    while (f.find()) {
+      committed.put(f.group(2), new String[] {f.group(1), f.group(3)});
+    }
+    int changes = 0;
+    for (Fetched now : new TreeMap<>(closure).values()) {
+      String[] then = committed.get(now.entry());
+      if (then == null) {
+        System.out.println("  added:   " + now.url());
+        changes++;
+      } else if (!then[1].equals(now.sha256())) {
+        System.out.println("  changed: " + now.url());
+        changes++;
+      }
+    }
+    for (Map.Entry<String, String[]> then : committed.entrySet()) {
+      if (!closure.containsKey(then.getKey())) {
+        System.out.println("  removed: " + then.getValue()[0]);
+        changes++;
+      }
+    }
+    boolean same = digest.equals(committedDigest);
+    System.out.println(
+        same
+            ? "the fresh bundle is identical to the committed one"
+            : "the fresh bundle differs from the committed one (" + changes + " files)");
+    return same ? 0 : 1;
+  }
+
+  static void write(
+      Path artifacts, LocalDate date, Map<String, Fetched> closure, byte[] zip, String digest)
+      throws IOException {
+    Files.createDirectories(artifacts);
+    String base = NAME + "-" + date;
+    Files.write(artifacts.resolve(base + ".zip"), zip);
+    StringBuilder list = new StringBuilder();
+    list.append("{\n  \"bundle\": \"").append(base).append(".zip\",\n");
+    list.append("  \"id\": \"").append(ID_BASE).append(date).append("\",\n");
+    list.append("  \"entrySchemas\": [");
+    for (int i = 0; i < ENTRY_SCHEMAS.size(); i++) {
+      list.append(i == 0 ? "\n" : ",\n").append("    \"").append(ENTRY_SCHEMAS.get(i)).append('"');
+    }
+    list.append("\n  ],\n  \"files\": [");
+    boolean first = true;
+    for (Fetched f : new TreeMap<>(closure).values()) {
+      list.append(first ? "\n" : ",\n");
+      first = false;
+      list.append("    {\"url\": \"").append(f.url());
+      list.append("\", \"entry\": \"").append(f.entry());
+      list.append("\", \"retrieved\": \"").append(date);
+      list.append("\", \"sha256\": \"").append(f.sha256()).append("\"}");
+    }
+    list.append("\n  ]\n}\n");
+    Files.writeString(artifacts.resolve(base + ".files.json"), list, StandardCharsets.UTF_8);
+    String entry =
+        "    {\n      \"id\": \""
+            + ID_BASE
+            + date
+            + "\",\n      \"digest\": {\"algorithm\": \"sha-256\", \"value\": \""
+            + digest
+            + "\"},\n      \"path\": \""
+            + base
+            + ".zip\"\n    }";
+    Path index = artifacts.resolve("artifacts.json");
+    List<String> entries = new ArrayList<>();
+    if (Files.isRegularFile(index)) {
+      Matcher m =
+          Pattern.compile("(?s)\\{\\s*\"id\"\\s*:\\s*\"([^\"]+)\".*?\"path\"\\s*:\\s*\"[^\"]+\"\\s*\\}")
+              .matcher(Files.readString(index, StandardCharsets.UTF_8));
+      while (m.find()) {
+        if (!m.group(1).equals(ID_BASE + date)) {
+          entries.add("    " + m.group().strip());
+        }
+      }
+    }
+    entries.add(entry);
+    Files.writeString(
+        index,
+        "{\n  \"artifacts\": [\n" + String.join(",\n", entries) + "\n  ]\n}\n",
+        StandardCharsets.UTF_8);
+    System.out.println("wrote " + artifacts.resolve(base + ".zip") + " (" + zip.length + " bytes)");
+  }
+
+  static String sha256(byte[] bytes) throws Exception {
+    return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+  }
+}
