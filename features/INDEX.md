@@ -8,7 +8,7 @@ Next free ID: PROJ-14
 |----|---------|------|--------|--------|
 | PROJ-1 | Conventions check | Platform | Done | [PROJ-1-conventions-check](PROJ-1-conventions-check/) |
 | PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Done | [PROJ-2-ci-test](PROJ-2-ci-test/) |
-| PROJ-3 | Plug-in wiring: shaded plug-in JAR with content rules, manifest consistency test (PROJ-19 format v1), definition pins, engine harness (`off-engine-core`), proven with a test-only sample plug-in | Product | Planned | [PROJ-3-plugin-wiring](PROJ-3-plugin-wiring/) |
+| PROJ-3 | Plug-in wiring: shaded plug-in JAR with content rules, manifest consistency test (PROJ-19 format v1), definition pins, engine harness (`off-engine-core`), proven with a test-only sample plug-in | Product | Done | [PROJ-3-plugin-wiring](PROJ-3-plugin-wiring/) |
 | PROJ-4 | GML reading: hardened StAX, single-file and manifest snapshots, compact object index by `gml:id` and identifier, reference parsing | Product | Roadmap | – |
 | PROJ-5 | XML schema conformity with a pinned schema bundle, the TN Road schema bundle and `NOTICE` | Product | Roadmap | – |
 | PROJ-6 | Codelist conformance with pinned codelists, the TN Road codelist snapshots | Product | Roadmap | – |
