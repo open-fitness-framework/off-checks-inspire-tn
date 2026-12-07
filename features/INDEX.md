@@ -7,7 +7,7 @@ Next free ID: PROJ-14
 | ID | Feature | Type | Status | Folder |
 |----|---------|------|--------|--------|
 | PROJ-1 | Conventions check | Platform | Done | [PROJ-1-conventions-check](PROJ-1-conventions-check/) |
-| PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Planned | [PROJ-2-ci-test](PROJ-2-ci-test/) |
+| PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Done | [PROJ-2-ci-test](PROJ-2-ci-test/) |
 | PROJ-3 | Plug-in wiring: SPI registration, plug-in manifest (PROJ-19 format v1), shaded and relocated JAR, definition digest and manifest consistency tests, engine integration test harness (`off-engine-core`) | Product | Roadmap | – |
 | PROJ-4 | GML reading: hardened StAX, single-file and manifest snapshots, compact object index by `gml:id` and identifier, reference parsing | Product | Roadmap | – |
 | PROJ-5 | XML schema conformity with a pinned schema bundle, the TN Road schema bundle and `NOTICE` | Product | Roadmap | – |
