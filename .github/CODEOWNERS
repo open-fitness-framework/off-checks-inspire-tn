@@ -1,0 +1,7 @@
+# Changes to pipelines, build, factory configuration, pinned artifacts and the plug-in manifest need review by the project owner.
+/.github/                                @thorsten-reitz
+/.factory/                               @thorsten-reitz
+/.mvn/                                   @thorsten-reitz
+/pom.xml                                 @thorsten-reitz
+/artifacts/                              @thorsten-reitz
+/src/main/resources/META-INF/ofe/        @thorsten-reitz

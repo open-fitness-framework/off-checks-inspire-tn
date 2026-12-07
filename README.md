@@ -4,6 +4,6 @@ Check plug-in for the [OFF Engine](https://github.com/open-fitness-framework/off
 
 It is also the reference template for writing your own OFE check plug-ins.
 
-**Status:** briefing only, see [docs/briefing.md](docs/briefing.md). Part of the [Open Fitness Framework](https://github.com/open-fitness-framework/off-specification).
+**Status:** project initialized (skeleton, no checks yet); see [docs/PRD.md](docs/PRD.md) and the [feature map](features/INDEX.md). Part of the [Open Fitness Framework](https://github.com/open-fitness-framework/off-specification).
 
 Licensed under the [Apache License 2.0](LICENSE).

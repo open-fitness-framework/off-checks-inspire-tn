@@ -1,7 +1,10 @@
 {
-  "_hinweis": "Wird mit /init passend zum Stack ausgefüllt. Die Factory nutzt diese Befehle in jedem Job.",
-  "install": "",
-  "dev": "",
-  "preview": "",
-  "checks": {}
+  "language": "en",
+  "install": "./mvnw -B -q -DskipTests install",
+  "preview": false,
+  "checks": {
+    "format": "./mvnw -B -q spotless:check",
+    "build": "./mvnw -B verify",
+    "workflows": "actionlint"
+  }
 }

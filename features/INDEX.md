@@ -1,12 +1,39 @@
 # Features
 
-> Zentrale Übersicht. `/init` legt die Feature-Karte an, `/write-spec` die Specs, die Factory pflegt den Status.
+> Central overview. `/init` created the feature map, `/write-spec` writes the specs, the factory maintains the status.
 
-Nächste freie ID: PROJ-1
+Next free ID: PROJ-14
 
-| ID | Feature | Status | Ordner |
-|----|---------|--------|--------|
+| ID | Feature | Type | Status | Folder |
+|----|---------|------|--------|--------|
+| PROJ-1 | Conventions check | Platform | Planned | [PROJ-1-conventions-check](PROJ-1-conventions-check/) |
+| PROJ-2 | CI (Maven, Java 21 and 25, Dependabot) | Platform | Planned | [PROJ-2-ci-test](PROJ-2-ci-test/) |
+| PROJ-3 | Plug-in wiring: SPI registration, plug-in manifest (PROJ-19 format v1), shaded and relocated JAR, definition digest and manifest consistency tests, engine integration test harness (`off-engine-core`) | Product | Roadmap | – |
+| PROJ-4 | GML reading: hardened StAX, single-file and manifest snapshots, compact object index by `gml:id` and identifier, reference parsing | Product | Roadmap | – |
+| PROJ-5 | XML schema conformity with a pinned schema bundle, the TN Road schema bundle and `NOTICE` | Product | Roadmap | – |
+| PROJ-6 | Codelist conformance with pinned codelists, the TN Road codelist snapshots | Product | Roadmap | – |
+| PROJ-7 | Reference resolution, including the link–node references, across files | Product | Roadmap | – |
+| PROJ-8 | Link–node geometry topology with a configurable tolerance (JTS) | Product | Roadmap | – |
+| PROJ-9 | Example profile, fixtures and end-to-end tests with the released `ofe` JAR (`checks list`, `checks list --verify`, `assess`, `serve` with the runner) | Product | Roadmap | – |
+| PROJ-10 | Performance: synthetic dataset generator, scaled-down run in `verify`, full design-target run as a manual workflow | Product | Roadmap | – |
+| PROJ-11 | Template documentation and installation examples (CLI, Compose with the runner, derived image) | Product | Roadmap | – |
+| PROJ-12 | Release: GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, attestations) and Maven Central | Product | Roadmap | – |
+| PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
 
-**Bau-Reihenfolge:** _wird mit `/init` festgelegt_
+**Build order:**
+```
+P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 ∥ PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
+P1: PROJ-10 (after PROJ-5 to PROJ-8) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 → PROJ-12 → PROJ-13
+Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
+```
 
-**Status:** Roadmap (geplant) → Planned (Spec fertig) → Architected → In Progress → In Review → Approved (QA bestanden) → Deployed
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3 · PROJ-6 ← 4 · PROJ-7 ← 4 · PROJ-8 ← 4, 7 · PROJ-9 ← 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
+
+Questions left to each feature's `/write-spec` (briefing §8):
+- PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
+- PROJ-6: test or measurement; how extensible codelists and void values (`nilReason`) count; the codelist snapshot format (the registry's own JSON export).
+- PROJ-7: which reference forms count as internal (local `#id`, the dataset's identifier URIs); how references outside the snapshot count (proposal: counted and reported, never a failure).
+- PROJ-8: CRS handling and the unit of the tolerance (metres on geographic coordinates such as ETRS89); multi-part and 3D geometries.
+- PROJ-9 and PROJ-12: the OFE version to pin, once off-engine PROJ-19 is released.
+
+**Status:** Roadmap (no spec yet) → Planned (spec written) → Done (merged; the factory sets it on the default branch). The progress in between is shown on the board.

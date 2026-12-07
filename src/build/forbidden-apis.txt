@@ -1,0 +1,16 @@
+# Checks must not use the network or start processes (docs/stack.md, SPI rules).
+# Checked by de.thetaphi:forbiddenapis on the main classes; test code may start the ofe JAR.
+
+@defaultMessage Checks must not use the network (docs/stack.md)
+java.net.**
+java.nio.channels.SocketChannel
+java.nio.channels.ServerSocketChannel
+java.nio.channels.DatagramChannel
+java.nio.channels.AsynchronousSocketChannel
+java.nio.channels.AsynchronousServerSocketChannel
+java.nio.channels.spi.SelectorProvider
+
+@defaultMessage Checks must not start processes (docs/stack.md)
+java.lang.ProcessBuilder
+java.lang.ProcessHandle
+java.lang.Runtime#exec(**)

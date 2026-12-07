@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+mvnw text eol=lf
+# Pinned artifacts, definition documents and fixtures keep their exact bytes on every checkout (their digests are recorded)
+artifacts/** -text
+src/main/resources/definitions/** -text
+src/test/resources/fixtures/** -text

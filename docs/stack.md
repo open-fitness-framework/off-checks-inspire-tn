@@ -1,19 +1,84 @@
 # Stack
 
-> Wird mit `/init` festgelegt. Die Software Factory liest diese Datei vor jeder Architektur-, Build- und QA-Phase und hält sich daran.
+> Decided with `/init` on 2026-12-07. The Software Factory reads this file before every architecture, build and QA phase and follows it. Conventions follow off-engine's `docs/stack.md` wherever this file says nothing else.
 
-- **Sprache / Laufzeit:** _z. B. TypeScript / Node 24_
-- **Framework:** _z. B. Next.js (App Router)_
-- **Oberfläche:** _z. B. Tailwind CSS + shadcn/ui_
-- **Datenhaltung:** _z. B. Supabase (Postgres) oder localStorage_
-- **Login:** _z. B. Supabase Auth oder keins_
-- **Tests:** _z. B. Vitest + Playwright_
-- **Paketmanager:** _z. B. npm_
-- **Hosting:** _z. B. Hostinger VPS_
-- **Stack-Packs:** _Factory-Hinweise für diesen Stack, z. B. `nextjs`, `supabase` (siehe Factory-Repo `workflows/starter-kit/stacks/`)_
+- **Language / runtime:** Java, minimum version 21 (`maven.compiler.release=21`, `.java-version` `21`); CI tests on Java 21 and 25. The plug-in runs inside the OFE's JVM (CLI, `checks.runner=local`) or the check runner's JVM.
+- **Framework:** none. One Maven module that implements the OFE check SPI (`org.openfitnessframework.off.engine.spi.Check`), registered through `META-INF/services` and declared in the plug-in manifest `META-INF/ofe/plugin-manifest.json` (off-engine PROJ-19, format `https://open-fitness-framework.org/ofe/plugin-manifest/v1`).
+- **UI:** none. The public surface is the four checks, their `AssertionDefinition` documents, their parameters and their evidence (`docs/design-system.md`).
+- **Data storage:** none. Checks read the snapshot files and the pinned artifacts the OFE hands them and write evidence only into their output directory. Caches (compiled schema set, loaded codelists, object index) live only inside one `execute` call.
+- **Migration tool:** none (no database).
+- **Login:** none.
+- **Libraries:**
+  - `provided` (supplied by the OFE at runtime, never bundled):
+    - `org.open-fitness-framework:off-engine-spi` (0.1.0 at `/init`): the check SPI;
+    - `org.open-fitness-framework:off-core` (0.1.0 at `/init`): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
+    - `org.jspecify:jspecify` (`@NullMarked`, `@Nullable`);
+    - Jackson 3, only through off-core and the SPI; never used directly.
+  - bundled, shaded and relocated under `org.openfitnessframework.off.checks.inspire.tn.shaded`:
+    - JTS (`org.locationtech.jts:jts-core` 1.20.0) for the topology check (PROJ-8).
+  - from the JDK (`java.xml`): StAX for streaming reads, `javax.xml.validation` for XML Schema validation. Hardened: no DTDs, no external entities, no XInclude, no external schema or DTD loading (`ACCESS_EXTERNAL_*` empty), secure processing on; imports are resolved only from the pinned schema bundle through an `LSResourceResolver`; `xsi:schemaLocation` in the data is ignored.
+  - No logging library: checks report only through their results, limitations and evidence.
+  - A new runtime library needs a decision in a spec and an entry here; every bundled library is shaded and relocated.
+- **OFE version:** builds against 0.1.0 until the first OFE release with PROJ-19; PROJ-9 (end-to-end) and PROJ-12 (release) switch the pin to that release. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
+- **Tests:**
+  - JUnit 5 + AssertJ for unit tests;
+  - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI);
+  - end-to-end tests (failsafe, `*IT`) that start the runnable `ofe` JAR (`org.open-fitness-framework:off-engine-cli:<version>:jar:all` from Maven Central) as a separate process with `--plugin-dir` and `--artifact-dir`, and verify the reports with off-core (PROJ-9);
+  - a performance test with a synthetic dataset generator: a scaled-down run (about 100,000 links) in every `verify`, the full design target as a manual workflow (PROJ-10);
+  - small synthetic GML fixtures in `src/test/resources/fixtures/`, each changing exactly one thing.
+- **Quality** (all in `./mvnw -B verify`):
+  - Spotless with google-java-format (same version as off-engine) and sortPom;
+  - Error Prone + NullAway (JSpecify mode);
+  - `-Xlint:all -Werror`;
+  - JaCoCo ≥ 90 % line and ≥ 85 % branch for the module;
+  - javadoc with doclint;
+  - forbidden-apis on the main classes: no `java.net`, sockets, `HttpClient`, `ProcessBuilder`, `ProcessHandle` or `Runtime.exec` (`src/build/forbidden-apis.txt`); test code may start `ofe`;
+  - enforcer: Java ≥ 21, Maven ≥ 3.9, `.java-version` equals `maven.compiler.release`, dependency convergence, OFF artifacts only as released versions;
+  - reproducible JARs (`project.build.outputTimestamp`);
+  - actionlint for workflows.
+- **Package manager / build:** Maven via the Maven Wrapper (`./mvnw`, Maven 3.10.2), versions of all libraries and plugins as properties in `pom.xml`. `.java-version` (`21`) tells CI which JDK to set up.
+- **Packaging:** the main artifact is the shaded plug-in JAR (PROJ-3): own classes, definition documents, the plug-in manifest, the service file, relocated JTS, `META-INF/LICENSE` and `META-INF/NOTICE`; no `provided` classes. Built reproducibly.
+- **Dependency updates:** Dependabot (Maven, GitHub Actions), weekly (PROJ-2).
+- **Hosting:** none (`docs/operations.md`). Delivered on GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, build provenance attestations) and Maven Central (JAR, sources, javadoc, signatures), released with PROJ-12.
+- **License:** Apache License 2.0; vendored third-party schemas and codelists keep their own terms (`NOTICE`).
+- **Stack packs:** none (no Java pack exists in the factory). The key conventions are below.
 
-## Konventionen
-_Ordnerstruktur, Namensregeln, Besonderheiten. Was die Factory wissen muss, um sich in den Code einzufügen._
+## Conventions
 
-## Befehle
-_Stehen in `.factory/setup.json` (install, dev, preview, checks)._
+**Coordinates and packages**
+- `org.open-fitness-framework:off-checks-inspire-tn`, version `0.1.0-SNAPSHOT` until the first release.
+- No JPMS module (the OFE loads plug-ins from the class path); the JAR manifest declares `Automatic-Module-Name: org.openfitnessframework.off.checks.inspire.tn`.
+- Base package `org.openfitnessframework.off.checks.inspire.tn`, one subpackage per concern:
+  - `…tn.gml`: shared GML reading (hardened StAX, snapshot file iteration, compact object index by `gml:id` and identifier, reference parsing), used by the codelist, reference and topology checks;
+  - `…tn.schema`, `…tn.codelist`, `…tn.reference`, `…tn.topology`: one check each, the public `Check` class at the package root;
+  - implementation in `.internal` subpackages; only the `Check` classes and what their Javadoc needs are public API.
+
+**Layout**
+```
+pom.xml                                         build, versions, quality gates, shading
+src/main/java/…/inspire/tn/                     checks and shared GML code
+src/main/resources/META-INF/ofe/plugin-manifest.json   plug-in manifest (PROJ-19 format v1)
+src/main/resources/META-INF/services/…spi.Check        service file
+src/main/resources/definitions/                 the AssertionDefinition documents, at the manifest's paths
+src/build/forbidden-apis.txt                    no network, no processes
+src/test/java/…                                 unit, integration (off-engine-core) and *IT end-to-end tests
+src/test/resources/fixtures/                    synthetic TN Road datasets
+artifacts/                                      pinned artifacts with artifacts.json (OFE format): schema bundle, codelist snapshots, example profile
+NOTICE                                          sources and terms of the vendored third-party files
+```
+
+**Rules**
+- The plug-in produces evidence and never decides fitness: no thresholds, no "fit"/"unfit" anywhere.
+- Each check implements exactly the definitions it declares; the manifest, the service file and the classes always agree (a test checks it, as `ofe checks list --verify` does).
+- Every definition document is pinned by its digest in a test; changing a definition's bytes is a new definition version.
+- Generic definitions (schema conformity, codelist conformance, reference resolution) contain nothing INSPIRE-specific; INSPIRE comes in only through parameters and pinned artifacts.
+- Constructors and metadata methods are cheap and side-effect free; expensive setup (compiling the schema set, loading codelists) happens inside `execute`, keyed by the pinned artifact.
+- Checks are thread-safe, keep no global mutable state, use no network and start no processes, respect the deadline and thread interruption, and write only into their output directory.
+- Streaming in bounded memory: no check builds a document tree of the data. Object indexes are compact (for example hashed ids with collision handling) so that the design target fits into 2 GiB.
+- Vendored third-party files in `artifacts/` are never modified; each group has its source, terms and retrieval date in `NOTICE`.
+- No attribute values, element text or record contents in evidence, exception messages or test output.
+- Spec ambiguities become issues on the specification repository; SPI gaps become issues in off-engine.
+
+## Commands
+
+Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows`). `dev` is not used and `preview` is `false` (no service).
