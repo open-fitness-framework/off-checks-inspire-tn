@@ -28,6 +28,14 @@ final class PinnedDefinitions {
           new Digest(
               "sha-256", "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"));
 
+  /** XML reference resolution 1.0 (PROJ-7). */
+  static final ArtifactRef XML_REFERENCE_RESOLUTION_1_0 =
+      new ArtifactRef(
+          "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+          new Digest(
+              "sha-256", "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70"));
+
   /** The pinned definitions of the main JAR. */
-  static final Set<ArtifactRef> MAIN = Set.of(XML_SCHEMA_CONFORMITY_1_0, CODELIST_CONFORMANCE_1_0);
+  static final Set<ArtifactRef> MAIN =
+      Set.of(XML_SCHEMA_CONFORMITY_1_0, CODELIST_CONFORMANCE_1_0, XML_REFERENCE_RESOLUTION_1_0);
 }

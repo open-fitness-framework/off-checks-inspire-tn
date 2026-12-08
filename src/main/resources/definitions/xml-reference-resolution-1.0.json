@@ -1,0 +1,179 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "AssertionDefinition",
+  "id": "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+  "version": "1.0",
+  "kind": "test",
+  "name": "Resolution of references across the files of a snapshot",
+  "assessedProperty": "https://open-fitness-framework.org/properties/xml-reference-resolution",
+  "parameterSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": [
+      "properties"
+    ],
+    "properties": {
+      "properties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "property"
+          ],
+          "properties": {
+            "property": {
+              "type": "object",
+              "required": [
+                "namespace",
+                "localName"
+              ],
+              "properties": {
+                "namespace": {
+                  "type": "string"
+                },
+                "localName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\s:]+$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "featureTypes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "namespace",
+                  "localName"
+                ],
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "localName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s:]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "targetTypes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "namespace",
+                  "localName"
+                ],
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "localName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s:]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "fragmentScope": {
+        "enum": [
+          "file",
+          "snapshot"
+        ],
+        "default": "file"
+      },
+      "internalUriPrefixes": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^([hH][tT][tT][pP][sS]?://|[uU][rR][nN]:)\\S+$"
+        }
+      },
+      "identifierRules": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "property",
+            "parts",
+            "template"
+          ],
+          "properties": {
+            "property": {
+              "type": "object",
+              "required": [
+                "namespace",
+                "localName"
+              ],
+              "properties": {
+                "namespace": {
+                  "type": "string"
+                },
+                "localName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\s:]+$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "namespace",
+                  "localName"
+                ],
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "localName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s:]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "interpretation": "Whether every reference of the listed properties that points into a snapshot resolves to exactly one object of an allowed type, also across the files of the snapshot. INPUT: a directory snapshot reads exactly its listed files, each once, in ascending order of their snapshot-relative paths by Unicode code points; a single-file snapshot reads that file. Each file is read in one pass with a hardened streaming XML parser: the encoding comes from the byte order mark, else the XML declaration, else UTF-8, and any encoding the platform supports is accepted; a DOCTYPE declaration is refused; nothing external is ever accessed and no reference is followed; fixed limits apply: element nesting depth 100, attributes per element 100 (namespace declarations not counted), 1,000 characters per element name, attribute name or prefix, 16,777,216 characters per text node or attribute value. Each file has one outcome: READ (well-formed XML that uses the GML 3.2 namespace http://www.opengis.net/gml/3.2, read to its end), INCOMPLETE (reading stopped at a problem after the root element started; what was read before it counts), NOT_GML_32 (well-formed XML without any element or attribute in the GML 3.2 namespace; nothing in it counts) or NOT_READ (the file could not be read at all). A file is read completely if its outcome is READ or NOT_GML_32. An object is an element that carries a gml:id; an object whose gml:id is not a valid NCName is never a target. CHECKED REFERENCES: the parameter properties is a non-empty list of entries; each entry names a property by namespace and local name, optionally featureTypes and optionally targetTypes. Every xlink:href attribute (namespace http://www.w3.org/1999/xlink) on an element with the property's name is checked; with featureTypes, only those whose nearest enclosing object (the nearest ancestor that carries a gml:id) has one of these names. Every other xlink:href is ignored. A void property (an element with xsi:nil=\"true\" or \"1\", or an element without child elements and with only whitespace text that has a nilReason attribute) with the property's name is not a reference, even if it also has an xlink:href; it is only counted as void. Two entries that name the same property must not be able to select the same element: an entry without featureTypes overlaps every other entry of the same property, and two entries with featureTypes overlap if they share a name. Otherwise each reference is checked by at most one entry. CLASSES: a checked reference is exactly one of: resolved (it points into the snapshot and reaches exactly one object of an allowed type), unresolved (it points into the snapshot and does not), external (it points outside the snapshot) or invalid (empty, only whitespace, a lone #, or not a URI reference by RFC 3986; code INVALID_REFERENCE). Leading and trailing XML whitespace of a value is removed before it is classified and resolved. RESOLUTION: a reference #id (only a fragment) looks for objects with that gml:id: with fragmentScope file (the default) only in the referencing file; with fragmentScope snapshot in the referencing file first and, if the id is not there, in every file of the snapshot. A relative reference path#id resolves the path against the referencing file's snapshot-relative path; if the resolved file is not one of the snapshot's listed files, the reference is unresolved with TARGET_FILE_NOT_IN_SNAPSHOT, otherwise only objects in that file count. A relative reference without fragment (or with an empty one) is unresolved with NO_FRAGMENT. A relative reference that leaves the snapshot root (also an absolute path /x or a network path //host/x) is external. An absolute reference (with a scheme, including URNs) is internal only if its value starts with one of internalUriPrefixes (exact string comparison; prefixes may be prefixes of one another), and external otherwise; without internalUriPrefixes every absolute reference is external. An internal absolute reference looks up its whole value among the identifiers of the objects; if no object has it and the reference has a fragment, its fragment is then looked up as a gml:id in every file of the snapshot. Fragments are compared as written, without percent-decoding. All comparisons are exact, code point by code point: no case folding, no equivalence of http and https, no tolerance of a trailing slash, no URI normalization, no xml:base. The lookup gives: no object found, TARGET_NOT_FOUND; more than one object found, AMBIGUOUS_TARGET; one object found whose element name is not one of the entry's targetTypes, WRONG_TARGET_TYPE; otherwise resolved. Without targetTypes any object counts, also a nested one (for example a geometry with a gml:id). IDENTIFIERS: the identifiers of an object are the values of its gml:identifier children (trimmed, any codeSpace), and the identifiers formed by identifierRules. An identifier rule names a property, its parts (element names) and a template with {localName} placeholders: for every object with the property as a direct child, the identifier is the template with each placeholder replaced by the trimmed text of the first element inside the property whose local name it names; an object whose property lacks a part the template needs gets no identifier from the rule. For example property ex:id with parts ex:namespace and ex:localId and template {namespace}/{localId} gives https://data.example.org/roads/Link_1 for namespace https://data.example.org/roads and localId Link_1. A rule whose template has a placeholder that names no part, an unmatched brace or no placeholder, or whose parts share a local name, is invalid. If an identifier is held by more than one object, a reference to it is AMBIGUOUS_TARGET; an identifier match decides over a gml:id match of the fragment. NOT ASSESSABLE: a TARGET_NOT_FOUND is definite only if the target could not lie in a file that was not read completely: a reference path#id to a completely read file, a reference #id with fragmentScope file in a completely read file, or any reference when every file was read completely. Any other TARGET_NOT_FOUND is counted as TARGET_NOT_ASSESSABLE and is not a failure. AMBIGUOUS_TARGET, WRONG_TARGET_TYPE, TARGET_FILE_NOT_IN_SNAPSHOT, NO_FRAGMENT and INVALID_REFERENCE are always definite; an object found in the part of a file that was read counts. OUTCOME, in this order: earl:cantTell with reason EXECUTION_ERROR and the limitation CHECK_CONFIGURATION_INVALID if the check configuration is invalid, or CHECK_PARAMETERS_INVALID if two entries overlap or an identifier rule is invalid (the data is not read); earl:failed if at least one checked reference is definitely unresolved or invalid; earl:cantTell with reason INCONCLUSIVE and the limitation FILE_NOT_ASSESSABLE if some file was not read completely (NOT_READ or INCOMPLETE); earl:inapplicable if there is no checked reference (void properties are not checked references); earl:passed otherwise, when every checked reference is resolved or external. The limitation code is the record's single limitation line and is also in the evidence. The details give the totals checked, resolved, unresolved, notAssessable, external, invalid and void. A deadline that passes stops reading; the engine records the timeout. EVIDENCE: one JSON file (application/json, role LOG) per run, also for cantTell results: the definition id; the check configuration used; the limitation and the problem, if any, with its code, the member of the check configuration, the indexes (0-based) of the overlapping entries or of the invalid identifier rule; the effective parameters fragmentScope, internalUriPrefixes and identifierRules (empty lists when absent); per entry the property, featureTypes, targetTypes and the counts checked, resolved, unresolved, unresolvedByCode (TARGET_NOT_FOUND, AMBIGUOUS_TARGET, WRONG_TARGET_TYPE, TARGET_FILE_NOT_IN_SNAPSHOT, NO_FRAGMENT), notAssessable, external, externalByForm (OUTSIDE_SNAPSHOT for relative references leaving the snapshot, ABSOLUTE and ABSOLUTE_FRAGMENT for absolute ones without and with fragment), invalid and void; the identifier counts (objectsWithIdentifiers, identifiersHeldBySeveralObjects, and per identifier rule the objects matched and those with a part missing); totals (files, read, incomplete, notRead, notGml32, checked, resolved, unresolved, notAssessable, external, invalid, void, groups, groupsOmitted, truncated); one line per file (snapshot-relative path, outcome, checked references found in it, the reading problem code if reading stopped); a namespaces map from the prefixes used in paths and messages to their namespace URIs; and the groups of findings. Every definitely unresolved or invalid reference and every reading problem that stopped a file is a finding; external and not assessable references are only counted. Identical findings form one group, keyed by the code and an English message that names the property and, for WRONG_TARGET_TYPE, the target's element name and the allowed ones, never the target itself, for example 'ex:startNode: target not found' or 'ex:endNode: target is a ex:Link, expected ex:Node'; element names are written with the prefixes of the namespaces map (the document's prefixes, or ns if a namespace has none there). A reading problem's group has its code (XML_NOT_WELL_FORMED, ENCODING_ERROR, DTD_NOT_ALLOWED, LIMIT_EXCEEDED, FILE_UNREADABLE) and a fixed English message. Each group has the code, the message, the exact number of occurrences, the number of files and its listed occurrences; groups are listed in the order of their first occurrence. A reference occurrence has the file, line and column of the start tag of the element carrying the xlink:href, its path and target. A path starts at the nearest enclosing element with a valid gml:id, written prefix:name[@gml:id='id'], followed by the element names down to the referencing element, with a 1-based index only where siblings of the same name exist; without such an element it starts with / at the root. target is the reference exactly as written if, without surrounding whitespace, it has at most 256 characters and is either a fragment reference (# and a valid NCName, optionally after a relative path of ASCII letters, digits, '.', '-', '_' and '/') or a plain absolute URI (scheme http or https with an authority, or urn:<nid>:<nss>; only RFC 3986 characters with valid percent escapes; no whitespace, no user information (@) and no query (?)) optionally followed by # and a valid NCName; otherwise target is {value}. The statement's check configuration may set maxErrorGroups (default 100) and maxOccurrencesPerGroup (default 100), integers from 1 to 10,000: further distinct groups are counted in groupsOmitted, further occurrences only in their group's count, truncated says whether anything was left out, totals stay exact. Another member or an invalid value gives CHECK_CONFIGURATION_INVALID. The evidence never contains element text, attribute values other than gml:id in paths and the unmasked targets above, or the content of a referenced object. The same snapshot, parameters and check configuration give identical evidence bytes. NOT SAID: nothing about references outside the snapshot beyond counting them (they are never fetched or followed), references in attributes other than xlink:href or in element text, reverse relations or multiplicities (for example whether every object is referenced), whether a referenced object is otherwise valid, or URI equivalence beyond exact comparison; no threshold.",
+  "indeterminateCases": [
+    "inapplicable: there is no checked reference (no listed property with an xlink:href in the data); no limitation",
+    "FILE_NOT_ASSESSABLE: no reference failed but at least one file could not be read completely (NOT_READ or INCOMPLETE)",
+    "CHECK_PARAMETERS_INVALID: two entries name the same property with overlapping featureTypes (or one or both without), or an identifier rule is invalid",
+    "CHECK_CONFIGURATION_INVALID: the check configuration has another member or an invalid value"
+  ]
+}
