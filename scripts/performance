@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# The PROJ-10 performance run: the four checks in one assessment on the design target
+# (1 million road links, about 5 GB of GML) in a container of 2 CPUs and 2 GiB. This script is
+# the one implementation of a run: .github/workflows/performance.yml calls it on a GitHub-hosted
+# runner, and it runs the same way on any machine with Docker (Docker Desktop included).
+#
+#   scripts/performance [--size full|scaled|small] [--out DIR] [--keep-image]
+#
+#   --size        full (default, the design target and the only budget check), scaled
+#                 (100,000 links) or small (1,000 links) for quick checks; every size has
+#                 recorded digests in src/test/resources/performance/datasets.json
+#   --out         where summary.md, results.json and the step files go
+#                 (default: target/performance/results)
+#   --keep-image  keep the measuring image afterwards (default: removed)
+#
+# Steps: check Docker, CPUs and memory -> build the plug-in JAR of the working copy (./mvnw)
+# -> build the measuring image (scripts/performance-image/Dockerfile) -> per variant (valid,
+# then defects): generate into a Docker volume, compare every file's SHA-256 with the record,
+# assess in a container limited to 2 CPUs and 2 GiB (no swap), delete the dataset -> write the
+# summary and the JSON results. Exit code 0 if the run passed, 1 if it failed, 2 on a usage or
+# environment problem. Needs: Docker, a JDK 21+ for ./mvnw, at least 2 CPUs and 3 GiB memory
+# for Docker, and free disk for the dataset (docs/operations.md, "Performance job").
+set -euo pipefail
+
+SIZE=full
+OUT=
+KEEP_IMAGE=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --size)
+      SIZE=${2:?--size needs a value}
+      shift 2
+      ;;
+    --out)
+      OUT=${2:?--out needs a value}
+      shift 2
+      ;;
+    --keep-image)
+      KEEP_IMAGE=true
+      shift
+      ;;
+    -h | --help)
+      sed -n '2,24p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "performance: unknown argument $1 (see --help)" >&2
+      exit 2
+      ;;
+  esac
+done
+case "$SIZE" in
+  full | scaled | small) ;;
+  *)
+    echo "performance: --size must be full, scaled or small" >&2
+    exit 2
+    ;;
+esac
+
+cd "$(git rev-parse --show-toplevel)"
+ROOT=$(pwd)
+OUT=${OUT:-$ROOT/target/performance/results}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+
+KIND=local
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+  KIND=github
+fi
+
+# The limits of the assessment container (spec AC-4) and the OFE's JVM options. Never changed
+# to make a run pass (spec AC-16): if it does not fit, the figures go into the issue.
+LIMIT_CPUS=2
+LIMIT_MEMORY=2g
+JVM_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+MIN_DOCKER_CPUS=2
+MIN_DOCKER_MEMORY=$((3 * 1024 * 1024 * 1024))
+
+fail() {
+  echo "performance: $*" >&2
+  exit 2
+}
+
+# ---- Docker and the machine (EC-5) ---------------------------------------------------------
+command -v docker >/dev/null 2>&1 || fail "Docker is required (docs/operations.md, \"Performance job\")"
+docker info >/dev/null 2>&1 || fail "the Docker daemon is not reachable; start Docker (Desktop) first"
+DOCKER_CPUS=$(docker info --format '{{.NCPU}}')
+DOCKER_MEMORY=$(docker info --format '{{.MemTotal}}')
+DOCKER_OS=$(docker info --format '{{.OperatingSystem}}')
+if [ "$DOCKER_CPUS" -lt "$MIN_DOCKER_CPUS" ] || [ "$DOCKER_MEMORY" -lt "$MIN_DOCKER_MEMORY" ]; then
+  fail "Docker has $DOCKER_CPUS CPUs and $((DOCKER_MEMORY / 1024 / 1024)) MiB memory; the run needs at least $MIN_DOCKER_CPUS CPUs and 3 GiB (2 GiB for the container plus room for Docker), otherwise its figures would mislead. Give Docker more resources (Docker Desktop: Settings > Resources) and try again."
+fi
+
+# ---- build the plug-in JAR and the image content -------------------------------------------
+echo "performance: building the plug-in JAR of the working copy"
+./mvnw -B -q -DskipTests -Djacoco.skip=true package
+IMAGE_DIR=$ROOT/target/performance/image
+rm -rf "$IMAGE_DIR"
+mkdir -p "$IMAGE_DIR"
+# The engine harness and its libraries (off-engine-core and what it needs); JUnit, AssertJ and
+# ASM are only for the test runner and stay out.
+./mvnw -B -q dependency:copy-dependencies -DincludeScope=test -DoutputDirectory="$IMAGE_DIR/lib" \
+  -DexcludeGroupIds=org.junit,org.junit.jupiter,org.junit.platform,org.assertj,org.opentest4j,org.apiguardian,org.ow2.asm
+JAR=$(find target -maxdepth 1 -name 'off-checks-inspire-tn-*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+[ -n "$JAR" ] || fail "the plug-in JAR was not built"
+cp "$JAR" "$IMAGE_DIR/plugin.jar"
+cp -R target/test-classes "$IMAGE_DIR/test-classes"
+cp -R artifacts "$IMAGE_DIR/artifacts"
+cp .github/workflows/performance-statements.json "$IMAGE_DIR/performance-statements.json"
+
+TAG=$(date +%s)-$$
+IMAGE=off-checks-inspire-tn-performance:$TAG
+VOLUME=off-checks-inspire-tn-performance-$TAG
+CONTAINER=off-checks-inspire-tn-performance-$TAG
+
+cleanup() {
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
+  if [ "$KEEP_IMAGE" != "true" ]; then
+    docker image rm -f "$IMAGE" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+echo "performance: building the measuring image"
+docker build -q -f scripts/performance-image/Dockerfile -t "$IMAGE" "$IMAGE_DIR" >/dev/null
+docker volume create "$VOLUME" >/dev/null
+
+# ---- the run --------------------------------------------------------------------------------
+rm -f "$OUT"/*.json "$OUT"/summary.md
+COMMIT=$(git rev-parse HEAD)
+REF=${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}
+if [ "$KIND" = "local" ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  COMMIT="$COMMIT + uncommitted changes"
+fi
+cat >"$OUT/run.json" <<JSON
+{
+  "kind": "$KIND",
+  "commit": "$COMMIT",
+  "ref": "$REF",
+  "size": "$SIZE",
+  "startedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "runner": {"cpus": $DOCKER_CPUS, "memoryBytes": $DOCKER_MEMORY, "os": "$DOCKER_OS"},
+  "limits": {"cpus": "$LIMIT_CPUS", "memory": "$LIMIT_MEMORY", "jvm": "$JVM_OPTIONS"}
+}
+JSON
+
+for VARIANT in valid defects; do
+  # Generation clears the volume first, so the valid dataset is gone before the defect
+  # variant is written (AC-10). Its own exit code stops the run: a full disk (EC-1) or a
+  # digest that differs from the record (AC-8) leaves nothing worth measuring.
+  echo "performance: $VARIANT dataset"
+  if ! docker run --rm -v "$VOLUME:/data" -v "$OUT:/out" "$IMAGE" \
+    generate "$SIZE" "$VARIANT" /data/snapshot /out; then
+    echo "performance: generating the $VARIANT dataset failed; nothing is measured" >&2
+    break
+  fi
+  START=$(date +%s)
+  set +e
+  docker run --name "$CONTAINER" --cpus "$LIMIT_CPUS" --memory "$LIMIT_MEMORY" \
+    --memory-swap "$LIMIT_MEMORY" --network none \
+    -v "$VOLUME:/data:ro" -v "$OUT:/out" "$IMAGE" \
+    assess "$SIZE" "$VARIANT" /data/snapshot /out /opt/performance/plugin.jar \
+    /opt/performance/artifacts /opt/performance/performance-statements.json
+  set -e
+  SECONDS_TAKEN=$(($(date +%s) - START))
+  EXIT_CODE=$(docker inspect --format '{{.State.ExitCode}}' "$CONTAINER")
+  OOM_KILLED=$(docker inspect --format '{{.State.OOMKilled}}' "$CONTAINER")
+  docker rm "$CONTAINER" >/dev/null
+  cat >"$OUT/$VARIANT-container.json" <<JSON
+{"exitCode": $EXIT_CODE, "oomKilled": $OOM_KILLED, "seconds": $SECONDS_TAKEN}
+JSON
+done
+
+# Delete the last dataset now rather than at exit; the volume itself goes in cleanup.
+docker run --rm -v "$VOLUME:/data" --entrypoint rm "$IMAGE" -rf /data/snapshot
+
+set +e
+docker run --rm -v "$OUT:/out" "$IMAGE" report /out
+VERDICT=$?
+set -e
+# Files written in the containers belong to root on Linux; hand them back to the caller.
+docker run --rm -v "$OUT:/out" --entrypoint chown "$IMAGE" -R "$(id -u):$(id -g)" /out
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  cat "$OUT/summary.md" >>"$GITHUB_STEP_SUMMARY"
+fi
+echo "performance: summary in $OUT/summary.md, results in $OUT/results.json"
+if [ "$VERDICT" -ne 0 ]; then
+  echo "performance: the run failed (see the summary)" >&2
+  exit 1
+fi
+echo "performance: the run passed"

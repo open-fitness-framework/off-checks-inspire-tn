@@ -1,0 +1,171 @@
+{
+  "description": "The four statements of the PROJ-10 performance run (spec AC-5): one assessment, one statement per check. Read by scripts/performance (through the measuring image) and by PerformanceScaledIT. The definition and artifact references must match the plug-in's pinned definitions and artifacts/artifacts.json; a test checks it.",
+  "artifactDirectory": "artifacts",
+  "statements": [
+    {
+      "name": "schema",
+      "title": "XML schema conformity",
+      "definition": {
+        "id": "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+        "digest": {
+          "algorithm": "sha-256",
+          "value": "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"
+        }
+      },
+      "parameters": {
+        "schema": {
+          "id": "https://open-fitness-framework.org/artifacts/inspire-tn-ro-4.0-schemas/2026-12-07",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "a30c047b8de3baaad29c2e644e15b6cc0becb720e0238d3af0bd2cd5d408e582"
+          }
+        },
+        "entrySchemas": [
+          "https://inspire.ec.europa.eu/schemas/tn-ro/4.0/RoadTransportNetwork.xsd",
+          "http://schemas.opengis.net/wfs/2.0/wfs.xsd"
+        ]
+      }
+    },
+    {
+      "name": "codelist",
+      "title": "Codelist conformance",
+      "definition": {
+        "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+        "digest": {
+          "algorithm": "sha-256",
+          "value": "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"
+        }
+      },
+      "parameters": {
+        "bindings": [
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+              "localName": "formOfWay"
+            },
+            "codelist": {
+              "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/FormOfWayValue/2026-12-08",
+              "digest": {
+                "algorithm": "sha-256",
+                "value": "d5b0ffdc4629f72639436082ad5a0b3624fdbda0600ee51fa8da8ab0a7b07db4"
+              }
+            }
+          },
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+              "localName": "surfaceCategory"
+            },
+            "codelist": {
+              "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RoadSurfaceCategoryValue/2026-12-08",
+              "digest": {
+                "algorithm": "sha-256",
+                "value": "d1788636f66a7c2525f3dbf143d9d726be1fe2db24c757899d081726a70e9ba6"
+              }
+            }
+          },
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn/4.0",
+              "localName": "direction"
+            },
+            "codelist": {
+              "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/LinkDirectionValue/2026-12-08",
+              "digest": {
+                "algorithm": "sha-256",
+                "value": "eab4fb79a926d54b3b6cbe18abd67addb8d663f4cbf3ef6bf46ff43c47d98db2"
+              }
+            }
+          },
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn/4.0",
+              "localName": "restriction"
+            },
+            "codelist": {
+              "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/AccessRestrictionValue/2026-12-08",
+              "digest": {
+                "algorithm": "sha-256",
+                "value": "c489d25ee995dd572900850957a32ad89a9b9a5aff338aad7beb36f513dc7c28"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reference",
+      "title": "Reference resolution",
+      "definition": {
+        "id": "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+        "digest": {
+          "algorithm": "sha-256",
+          "value": "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70"
+        }
+      },
+      "parameters": {
+        "properties": [
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+              "localName": "startNode"
+            },
+            "targetTypes": [
+              {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                "localName": "RoadNode"
+              }
+            ]
+          },
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+              "localName": "endNode"
+            },
+            "targetTypes": [
+              {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                "localName": "RoadNode"
+              }
+            ]
+          },
+          {
+            "property": {
+              "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+              "localName": "element"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "topology",
+      "title": "Link-node geometry",
+      "definition": {
+        "id": "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+        "digest": {
+          "algorithm": "sha-256",
+          "value": "14812a3e33367fc9a8f00243550a9d62440d99607efcb64ae2110f602ac652e8"
+        }
+      },
+      "parameters": {
+        "linkTypes": [
+          {
+            "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+            "localName": "RoadLink"
+          }
+        ],
+        "nodeTypes": [
+          {
+            "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+            "localName": "RoadNode"
+          }
+        ],
+        "tolerance": {
+          "value": "0.5",
+          "unit": "http://qudt.org/vocab/unit/M"
+        }
+      }
+    }
+  ]
+}

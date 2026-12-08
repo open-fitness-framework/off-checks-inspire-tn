@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Writes a JSON tree of maps, lists, strings, numbers and booleans with two-space indentation. */
-final class Json {
+public final class Json {
 
   private Json() {}
 
@@ -14,7 +14,7 @@ final class Json {
    * @param value the root
    * @return the text with a final newline
    */
-  static String write(Object value) {
+  public static String write(Object value) {
     StringBuilder out = new StringBuilder();
     write(value, "", out);
     return out.append('\n').toString();

@@ -1,0 +1,1530 @@
+{
+  "description": "Recorded PROJ-10 datasets of RoadDatasetGenerator's design-target layout: per size and variant the SHA-256 and size of every file, the objects per feature type and the planted defects. Written by PerformanceMain record; changes only together with the generator, in the same pull request.",
+  "seed": 20261208,
+  "sizes": {
+    "small": {
+      "links": 1000,
+      "regions": 2,
+      "variants": {
+        "valid": {
+          "bytes": 5013583,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 388514,
+              "sha256": "70e2d1dd731b4860b01d3733aed97d6b4a272a14ee1e48104394a71e8fd4fa55"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 388498,
+              "sha256": "c27c027dd2db4a65b319ec70f2a63f1e27ed81354d8362f413bb175634f9e929"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 373897,
+              "sha256": "6a0013a4234300cb811b27966a5fb274bbfb86e884914b9c2571fc6f91c3cf21"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 373946,
+              "sha256": "b7452783a3f2b75032e4587c04f1fa2217402a16965c4a414af9214de47fd7f4"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 592726,
+              "sha256": "ee8f8b349f9bb543628bcfdde220a6d7becea6c7619748445566c65759d1de7b"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 591940,
+              "sha256": "a1160ece5f90bf1b89134d30001615a43450e9fd4f15e33a7631047f5fe0b4db"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 359583,
+              "sha256": "5fec1f8e4c9e48db992084d4420116a6a421b8312a7270d1e68be9fbc7c05f9b"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 359551,
+              "sha256": "faf39c9a463c010e077cc4a3c107a23045fef70a6be5199828db0927cc36714a"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 398009,
+              "sha256": "91420838786fee27a48bf3d7209f48c00480bd17cf90786867c75a83f518f8f1"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 397991,
+              "sha256": "eb428adb4eb8c1b9e01341e45a50769dbc8a41943b72a7a394e524e93233a8ba"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 393969,
+              "sha256": "044ef4ea86b42d4c951cab4bec5df06209f8c7254afc79bf510140c5fae425d7"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 394011,
+              "sha256": "bee76f44827971c19a037d3b19225cca1aafaf07bbbc389c12b5fd87b751c851"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 1000,
+            "tn-ro:RoadNode": 850,
+            "tn-ro:FormOfWay": 1000,
+            "tn-ro:RoadSurfaceCategory": 1000,
+            "tn:TrafficFlowDirection": 1000,
+            "tn:AccessRestriction": 1000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 0,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 0,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 0,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 0
+            },
+            "danglingStartNodes": 0,
+            "danglingEndNodes": 0,
+            "movedEnds": 0,
+            "schemaErrors": 0
+          }
+        },
+        "defects": {
+          "bytes": 5014788,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 388514,
+              "sha256": "5697b8941dfa2116db4892e472fe549736e2ff16d56f163384d496f4a3439fcb"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 388498,
+              "sha256": "c27c027dd2db4a65b319ec70f2a63f1e27ed81354d8362f413bb175634f9e929"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 373906,
+              "sha256": "2364a4174ac77b112189388d45086df039d4ad77893df201b9bd9bdd07c64541"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 373946,
+              "sha256": "b7452783a3f2b75032e4587c04f1fa2217402a16965c4a414af9214de47fd7f4"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 593326,
+              "sha256": "5c9c1b648cc7729f7311bc7ceb5a50882498082d330c145de76d8bb58c1ff26c"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 592540,
+              "sha256": "cfe04a28ea6c810b3bb8650f01dd7e0921bfe8a04a61bddadd5d9d61804e8e68"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 359583,
+              "sha256": "5fec1f8e4c9e48db992084d4420116a6a421b8312a7270d1e68be9fbc7c05f9b"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 359551,
+              "sha256": "faf39c9a463c010e077cc4a3c107a23045fef70a6be5199828db0927cc36714a"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 398011,
+              "sha256": "8e68272dfe7615ff8b818a92db5782185dfaaad36165315b21f9d06703a6844e"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 397991,
+              "sha256": "eb428adb4eb8c1b9e01341e45a50769dbc8a41943b72a7a394e524e93233a8ba"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 393963,
+              "sha256": "92292e165b70ac00937b4453f6a67629eb31e2c4b220d38ebc97ecf7937a927e"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 394011,
+              "sha256": "bee76f44827971c19a037d3b19225cca1aafaf07bbbc389c12b5fd87b751c851"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 1000,
+            "tn-ro:RoadNode": 850,
+            "tn-ro:FormOfWay": 1000,
+            "tn-ro:RoadSurfaceCategory": 1000,
+            "tn:TrafficFlowDirection": 1000,
+            "tn:AccessRestriction": 1000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 1,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 1,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 1,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 1
+            },
+            "danglingStartNodes": 1,
+            "danglingEndNodes": 0,
+            "movedEnds": 1,
+            "schemaErrors": 100
+          }
+        }
+      }
+    },
+    "scaled": {
+      "links": 100000,
+      "regions": 4,
+      "variants": {
+        "valid": {
+          "bytes": 503817725,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 19527046,
+              "sha256": "44d2d652cd569a80e66d869e73ebb3c6faa6c46c4bd29867c5063734313ddae0"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 19527516,
+              "sha256": "2a56453fad93c19b218d8763d657d9747f3aea578f655d18f9ea39c98ca79350"
+            },
+            {
+              "name": "access-restriction-r02.gml",
+              "bytes": 19527335,
+              "sha256": "ad8d1d87b87b7c4c8560add21d25a8fef453ee6a51d307d86bdbac934b3882ef"
+            },
+            {
+              "name": "access-restriction-r03.gml",
+              "bytes": 19527220,
+              "sha256": "be4495f8e55a2c14fb3c665e6f8ce1fa3ce4db55195f7f17bd1427efad9029b6"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 18799422,
+              "sha256": "403b32b62e8d81575ac6a6c9b69335f9555dd5948ba0e81e45b2e8099e7e39c3"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 18799500,
+              "sha256": "329ba66d06baa93e58c1b65f3933b042aa630b3d6fe86465cc6d501e7bc9e3ad"
+            },
+            {
+              "name": "form-of-way-r02.gml",
+              "bytes": 18799841,
+              "sha256": "2b55a09b2dda05fdebe11743a2b0d00c2f1d084a14626ad25ca13a7eae9d252c"
+            },
+            {
+              "name": "form-of-way-r03.gml",
+              "bytes": 18799356,
+              "sha256": "446d900b39927e56e05835a9f7c76a0a04c7e17b5328967fbef60e674b1897be"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 29746477,
+              "sha256": "8da27f085e01376b1cf45fa0739e01bcb7ba27249ade5f86ede553375f77c5ca"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 29747693,
+              "sha256": "8185508cb8d6a971da5a6352021e288d304df1bf787ecabfd2bcf67e3feb16b9"
+            },
+            {
+              "name": "road-links-r02.gml",
+              "bytes": 29769127,
+              "sha256": "fb2814c603ae850328612b48d97051bc7338bcf30a2e75802ba7a7919a139b45"
+            },
+            {
+              "name": "road-links-r03.gml",
+              "bytes": 29763445,
+              "sha256": "8e83f0c1982d9f73441ac79cbf14c00af70d50d3f82b13b15f5cb800579d32a9"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 18061649,
+              "sha256": "b9e6ebabca28cfbf4ff4ff4d2d2c6f66a7824dd12442c0c081b99d273d41b5e8"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 18061448,
+              "sha256": "5c30316459de543ee91352603570b68b827695b0c05af08aa623cfe9e2859628"
+            },
+            {
+              "name": "road-nodes-r02.gml",
+              "bytes": 18061693,
+              "sha256": "0ecd3291041ec5feb7f22b879c95e9292e088e3ccae175cfb60ad2f8cd29f951"
+            },
+            {
+              "name": "road-nodes-r03.gml",
+              "bytes": 18061618,
+              "sha256": "a6eae9ca560d51e27d8a338f11d851118bf7c74d7fcde59275652cad5a820633"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 20004505,
+              "sha256": "fbf134cecbd2753168883d7504611d9fc2b6d1552e730bff413e166346d28c1f"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 20004869,
+              "sha256": "d2c41cffdc1be497fcdd9a695dc880ea86ebce751a45e458f104d0b4824545f5"
+            },
+            {
+              "name": "road-surface-category-r02.gml",
+              "bytes": 20004813,
+              "sha256": "b0761560e42c5a47d4d094afbaa414c9dccce50dfde9fa15ae17c8efcbe68f5a"
+            },
+            {
+              "name": "road-surface-category-r03.gml",
+              "bytes": 20004729,
+              "sha256": "f294c76a8226be3e3adff90fda0c18cfb2b5c1c191a1d8257acf680ebe6c7eff"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 19803804,
+              "sha256": "cbb7560febf4417bcef63c92e3e3470f41140b9be78d62b8e779b8b48f2ef1b1"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 19803901,
+              "sha256": "eff2c6f963bfc1754eee34bd209ae476b0bf44fab85a253ff968766aa20cfe9f"
+            },
+            {
+              "name": "traffic-flow-direction-r02.gml",
+              "bytes": 19805179,
+              "sha256": "a1bf3e332dbda92fefc7606717d7c0bbd541ee871d23dc43b185e6234bfd9d95"
+            },
+            {
+              "name": "traffic-flow-direction-r03.gml",
+              "bytes": 19804591,
+              "sha256": "30f1ae9dad9d0fadf0a5d7ef43f3747ce25fdec0a7d118d91ab67002aa766de3"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 100000,
+            "tn-ro:RoadNode": 85000,
+            "tn-ro:FormOfWay": 100000,
+            "tn-ro:RoadSurfaceCategory": 100000,
+            "tn:TrafficFlowDirection": 100000,
+            "tn:AccessRestriction": 100000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 0,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 0,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 0,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 0
+            },
+            "danglingStartNodes": 0,
+            "danglingEndNodes": 0,
+            "movedEnds": 0,
+            "schemaErrors": 0
+          }
+        },
+        "defects": {
+          "bytes": 503819603,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 19527121,
+              "sha256": "1960e7aece0a5f51b7f9d25330918934347e8c6386f0ccb54026db09e997dcd3"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 19527547,
+              "sha256": "6e453b2cb6eeb341d1b1ea7d0156c661f9b41f260d1bea97e11440ddf6e944b6"
+            },
+            {
+              "name": "access-restriction-r02.gml",
+              "bytes": 19527408,
+              "sha256": "10f3289f0f298011191147cdb4f36b866ac0475d576579e4681a9a7e487e0fed"
+            },
+            {
+              "name": "access-restriction-r03.gml",
+              "bytes": 19527285,
+              "sha256": "9ef9d56c007285b3cf5f6173b3a67529da9caf81c3f96a8fb04efb0dc21fa474"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 18799544,
+              "sha256": "df346d1770d80feefd4f9a738545ab52ad8f2f202ae09ec0784bada4a29cdfc1"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 18799566,
+              "sha256": "09284bbf1aa66c843a8cfa064d6f346fbac06fc55857a8b01ca4d724acf4ea12"
+            },
+            {
+              "name": "form-of-way-r02.gml",
+              "bytes": 18799965,
+              "sha256": "c6b60dd2235bf8939c1091d65aaf02c9eaa998defc336af0b4e68e8a1d6480fc"
+            },
+            {
+              "name": "form-of-way-r03.gml",
+              "bytes": 18799420,
+              "sha256": "8fccf78325ead6b58292354824754a1bc789f470c1b037c7e79a45c256aa9c61"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 29746792,
+              "sha256": "4842c91e492bf7b072ba6a219173518c548c77c511912d716e6a005d2d88e092"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 29748008,
+              "sha256": "845fc966671b78904894ed699e488462657d7fe419cfc5fa70a9982eded93087"
+            },
+            {
+              "name": "road-links-r02.gml",
+              "bytes": 29769438,
+              "sha256": "4428993a0c4505cb9e8ed2bdddb91b0e72307c14e74a7480c080b45d89be3116"
+            },
+            {
+              "name": "road-links-r03.gml",
+              "bytes": 29763764,
+              "sha256": "04efe27db78e5916802c592a48053d32f7c0ed1832b9358a844e47cdd3797bd4"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 18061649,
+              "sha256": "b9e6ebabca28cfbf4ff4ff4d2d2c6f66a7824dd12442c0c081b99d273d41b5e8"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 18061448,
+              "sha256": "5c30316459de543ee91352603570b68b827695b0c05af08aa623cfe9e2859628"
+            },
+            {
+              "name": "road-nodes-r02.gml",
+              "bytes": 18061693,
+              "sha256": "0ecd3291041ec5feb7f22b879c95e9292e088e3ccae175cfb60ad2f8cd29f951"
+            },
+            {
+              "name": "road-nodes-r03.gml",
+              "bytes": 18061618,
+              "sha256": "a6eae9ca560d51e27d8a338f11d851118bf7c74d7fcde59275652cad5a820633"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 20004539,
+              "sha256": "18546ff214d4de7e36f16ea6a6333631f0fd4e0fb54342f722e26ce4ad6660d6"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 20004909,
+              "sha256": "abd3a0aeb305eddf83a7a446cdf631e4ddc6b638f9f65e0959a9dad9181530bd"
+            },
+            {
+              "name": "road-surface-category-r02.gml",
+              "bytes": 20004847,
+              "sha256": "3e14e7536d7e4719be43dc651d3f6245f1d083a80eb868fb178454318ef5b2b6"
+            },
+            {
+              "name": "road-surface-category-r03.gml",
+              "bytes": 20004763,
+              "sha256": "ffb84634addded5f9014570525feb8548d3c0e77405ecb34c93705c9b54334dd"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 19803799,
+              "sha256": "04bd65d6efd1da1cedfcf76712c9f5b2e19c761fedb90b6e8af300f2f6531de5"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 19803846,
+              "sha256": "af1e7e72affebf539ad18b37d25964bb7b1b3b2de8b93ae643a53906e239ee51"
+            },
+            {
+              "name": "traffic-flow-direction-r02.gml",
+              "bytes": 19805134,
+              "sha256": "2289439310eb19d77c8c27d0d70cc6b71c3a407d7b368dc3ff35a4475c28a933"
+            },
+            {
+              "name": "traffic-flow-direction-r03.gml",
+              "bytes": 19804552,
+              "sha256": "c25f4773a1e95e7023677c24e90d7eea7f85a04e68704422905bcee2fed8554e"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 100000,
+            "tn-ro:RoadNode": 85000,
+            "tn-ro:FormOfWay": 100000,
+            "tn-ro:RoadSurfaceCategory": 100000,
+            "tn:TrafficFlowDirection": 100000,
+            "tn:AccessRestriction": 100000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 100,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 100,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 100,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 100
+            },
+            "danglingStartNodes": 50,
+            "danglingEndNodes": 50,
+            "movedEnds": 100,
+            "schemaErrors": 100
+          }
+        }
+      }
+    },
+    "full": {
+      "links": 1000000,
+      "regions": 16,
+      "variants": {
+        "valid": {
+          "bytes": 5050915483,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 48866567,
+              "sha256": "28211f0b4348cface460d5c7410ec53ff3618667b121abce558debb994d1114e"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 48866218,
+              "sha256": "b4cb8ca21ae3aa52b2b525a2bd51c2a7cb6ee6c48055d68c9b4f55741c874457"
+            },
+            {
+              "name": "access-restriction-r02.gml",
+              "bytes": 48867430,
+              "sha256": "ecc77e3a38fafdfe9fde694007f88d08efa4d15e0bea0a8755b57f398cc6be2b"
+            },
+            {
+              "name": "access-restriction-r03.gml",
+              "bytes": 48867489,
+              "sha256": "423f71defbf43a0f9997313c5a4dba7788197659596439752573a4c87f702c1d"
+            },
+            {
+              "name": "access-restriction-r04.gml",
+              "bytes": 48866166,
+              "sha256": "65ba155fba12ba83d54d03b9795f15ed4168caca30701ba53bb45c338d437219"
+            },
+            {
+              "name": "access-restriction-r05.gml",
+              "bytes": 48867333,
+              "sha256": "c434306dce800e9e941606e6435639a4e73734a9eded61dad3fb3916049ed9d2"
+            },
+            {
+              "name": "access-restriction-r06.gml",
+              "bytes": 48866665,
+              "sha256": "16307f2120153e7089a51058b1aba2165e7d4e050f2e5be2edbb5463b6c7f096"
+            },
+            {
+              "name": "access-restriction-r07.gml",
+              "bytes": 48867594,
+              "sha256": "0218698e261bdda9814877605a82e471a1f2fcc167a1c21dc5cb15bc52826f4e"
+            },
+            {
+              "name": "access-restriction-r08.gml",
+              "bytes": 48867934,
+              "sha256": "80519f18739406b2f740cdff406fd68ba5bf56865d84c00dfed7df51248aa179"
+            },
+            {
+              "name": "access-restriction-r09.gml",
+              "bytes": 48867098,
+              "sha256": "cc46ce42e91ce0dcd2d290d5586fe70bd63f1d17f03f367ef48ccdaba770fa0b"
+            },
+            {
+              "name": "access-restriction-r10.gml",
+              "bytes": 49055258,
+              "sha256": "c1b1a355e5aa4bd5830e57dca3ec3dd5252f401af63dda8831745768580c314e"
+            },
+            {
+              "name": "access-restriction-r11.gml",
+              "bytes": 49055070,
+              "sha256": "da4322c4a8c4817851e70187b8c0ca7172b32326a101042194b0a6fcf0b78a01"
+            },
+            {
+              "name": "access-restriction-r12.gml",
+              "bytes": 49055631,
+              "sha256": "6d17ad72abd0f5e326dcf8789f2f54a34fab2412daf78c571bf05c51e589fa6e"
+            },
+            {
+              "name": "access-restriction-r13.gml",
+              "bytes": 49054756,
+              "sha256": "ccecd617ac5793d22aded493375b2b789492e5ca09a42ba97d16d850227e0711"
+            },
+            {
+              "name": "access-restriction-r14.gml",
+              "bytes": 49053420,
+              "sha256": "822bdbbe70df8098142daed762a619a22530428fb19feeb5d03b3dd8bcf49339"
+            },
+            {
+              "name": "access-restriction-r15.gml",
+              "bytes": 49056160,
+              "sha256": "a04df679204d51499f9fc9186731a59cd9e132931dc5b1f0f63904de2b73882b"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 47046366,
+              "sha256": "3a201831d8ea782a9bb00dcd618475a744d4b30927b1be73a0993dc132889b97"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 47048182,
+              "sha256": "4002c08f5c84b6f3f0e84833498a9f04b2f004f6f2c4aa0b43406009621d1c64"
+            },
+            {
+              "name": "form-of-way-r02.gml",
+              "bytes": 47047218,
+              "sha256": "8039a3ec8e4e03e8f189c6b5a350c1701aa0760938e39fb0199e18dcbf43baae"
+            },
+            {
+              "name": "form-of-way-r03.gml",
+              "bytes": 47048407,
+              "sha256": "26bd66ced3ca5e90949c6c4eade5fe715560f41efe20c67deba67301fa24c45f"
+            },
+            {
+              "name": "form-of-way-r04.gml",
+              "bytes": 47047737,
+              "sha256": "14ecee308bc749b3a535ae989e606642c516d3f1904b345e065df94b638f6652"
+            },
+            {
+              "name": "form-of-way-r05.gml",
+              "bytes": 47044848,
+              "sha256": "5d03d2649af4d87e9b150b35f0f0f3ccb8216333c0c4bc395b2dd758970a2e04"
+            },
+            {
+              "name": "form-of-way-r06.gml",
+              "bytes": 47047362,
+              "sha256": "2d2dd57b462e99e39d9691e449a5ed50ed61fcdeaf3beb627e68c59af945197a"
+            },
+            {
+              "name": "form-of-way-r07.gml",
+              "bytes": 47046243,
+              "sha256": "febe7889de46f333459c890ea58ded6144aa5d9904e2d5278ef99704cea5058d"
+            },
+            {
+              "name": "form-of-way-r08.gml",
+              "bytes": 47047649,
+              "sha256": "55c8ece2d3a15a47bd4ce4850f8ad3623b1123df29da6b696834e74f95145242"
+            },
+            {
+              "name": "form-of-way-r09.gml",
+              "bytes": 47046203,
+              "sha256": "f7f77c6f60c1f0a5005ffc09b0e01fbd20725e8624c6e00f4636c95705f07e76"
+            },
+            {
+              "name": "form-of-way-r10.gml",
+              "bytes": 47233965,
+              "sha256": "7642ebe46c53fe1d587f8b23c2219272d76de9dcc3669f663080baed031c52c3"
+            },
+            {
+              "name": "form-of-way-r11.gml",
+              "bytes": 47235454,
+              "sha256": "95e9de62d23ebb2d11b3d9df8bab8ece03f5599fa893b5972c1dca2a9560017c"
+            },
+            {
+              "name": "form-of-way-r12.gml",
+              "bytes": 47234273,
+              "sha256": "207c63623c16f3179850af5e88e94e8b529c0e6208aca478e4f743271157ed45"
+            },
+            {
+              "name": "form-of-way-r13.gml",
+              "bytes": 47234668,
+              "sha256": "9dab5bdfc35c3cb2688b58c132da3b64c2744c17c7dd2677309f473279aaace3"
+            },
+            {
+              "name": "form-of-way-r14.gml",
+              "bytes": 47236251,
+              "sha256": "da62db958d9f10d489e22a85017075909d339ec848bbe9af6115afbf13f7d5c4"
+            },
+            {
+              "name": "form-of-way-r15.gml",
+              "bytes": 47234840,
+              "sha256": "2d6cb90b65e20f617ff0f2727f4c36d424e9b3139751db27bd7054cbcadf951c"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 74485465,
+              "sha256": "f14d27f2175796c7a6507af9b4a87f2d526fad113fae709d60a93d8717e28902"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 74495574,
+              "sha256": "f77e4cc7dc41f99a38ed3a1798e0c57a89f709fb6643735277ee6f3f99f6e1c5"
+            },
+            {
+              "name": "road-links-r02.gml",
+              "bytes": 74466875,
+              "sha256": "d2db6b2c4cbe7bf8154a57dc3da5757ebbab65049784936282edfedd96a7ed93"
+            },
+            {
+              "name": "road-links-r03.gml",
+              "bytes": 74474101,
+              "sha256": "44370e8932a85088e040644ead5fe3ef03789915b47a1d368f4a90639fdc3cbb"
+            },
+            {
+              "name": "road-links-r04.gml",
+              "bytes": 74471789,
+              "sha256": "b6fda162e35a0142dfb26dfcde89033c12b912be2d092b68b3c1ca88d9dcba98"
+            },
+            {
+              "name": "road-links-r05.gml",
+              "bytes": 74484029,
+              "sha256": "8f00e59b357240e26116c3cd2f11130a427b11d300f7e77f1e70f0bca421abea"
+            },
+            {
+              "name": "road-links-r06.gml",
+              "bytes": 74510712,
+              "sha256": "62a9b3f55a5db38b48f417139219dac73f22db314eea2507f76217e98553c954"
+            },
+            {
+              "name": "road-links-r07.gml",
+              "bytes": 74550145,
+              "sha256": "fea0d77347e956be28c24dfb2ae5414846e7c52518e74dcc4a44d62c081b9725"
+            },
+            {
+              "name": "road-links-r08.gml",
+              "bytes": 74461855,
+              "sha256": "b48d6c9d160524e11673eba1e668809704a546cb5d119d0c822df0d7801cec16"
+            },
+            {
+              "name": "road-links-r09.gml",
+              "bytes": 74493077,
+              "sha256": "4b47ff6a14f59cd44036e377ca7ed070fa7a0e9f5bbbbbbec72585a76b131346"
+            },
+            {
+              "name": "road-links-r10.gml",
+              "bytes": 74803347,
+              "sha256": "f87b71c11781b6b93ebf7f6fda24012eb53013ed3a5be724239382594c483d1c"
+            },
+            {
+              "name": "road-links-r11.gml",
+              "bytes": 74789387,
+              "sha256": "601892c9007f46c6203681c7c2979833f42a2b51015f3d0021724d227f17501d"
+            },
+            {
+              "name": "road-links-r12.gml",
+              "bytes": 74787917,
+              "sha256": "4363fbc3115410ae15149510adf82a016203c15c5afb8259e8c8bf121225d0c4"
+            },
+            {
+              "name": "road-links-r13.gml",
+              "bytes": 74780960,
+              "sha256": "1dec690063593c34588316fe9e77e9b1aa61d799883f8c23efd9f629f97b029c"
+            },
+            {
+              "name": "road-links-r14.gml",
+              "bytes": 74793279,
+              "sha256": "577f9aea51a430b4305c1b81921a1f7167bf6ae06839837a8a2fc68546824a5f"
+            },
+            {
+              "name": "road-links-r15.gml",
+              "bytes": 74785660,
+              "sha256": "5f0f6720df27bbae062882c56702fd5a8ad27ded6dd976319ba416402b2f18ff"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 45203175,
+              "sha256": "2c6825dfaf0399834e0494c7b09513658a792482963b48a4ef68c18b16df5213"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 45203157,
+              "sha256": "d771cec9ffc2da8b1a7fddec9ca78e3ed364f8c345023ee0fc7dfc53b54387d2"
+            },
+            {
+              "name": "road-nodes-r02.gml",
+              "bytes": 45203038,
+              "sha256": "39c4c2815a1a7e4ad9bf548521cebab7ca195ccaa14d52a1caeceeb469273c33"
+            },
+            {
+              "name": "road-nodes-r03.gml",
+              "bytes": 45203577,
+              "sha256": "36aeb7ca7c329213df57f048f1ad02a9266de79aa0239ece41a3d2dc6530e9f3"
+            },
+            {
+              "name": "road-nodes-r04.gml",
+              "bytes": 45202998,
+              "sha256": "037e1e64caa882f4f7baba9b86b4e3ccd51e920e6188b0ec78e224cc76bddfa4"
+            },
+            {
+              "name": "road-nodes-r05.gml",
+              "bytes": 45203032,
+              "sha256": "51e3cd79a1b2269fd7c93e5c989de3f95ee137b86d5327ed19c5c1e1b6d0d913"
+            },
+            {
+              "name": "road-nodes-r06.gml",
+              "bytes": 45203004,
+              "sha256": "85e8d8fd518c3c5316bc455dea39c369bbf7121f3982ffdf6ef73462a8753ae5"
+            },
+            {
+              "name": "road-nodes-r07.gml",
+              "bytes": 45203020,
+              "sha256": "d841d528f429338fc5a35e4865e22b8cffe9cd56572103ceabed68efccc3b26c"
+            },
+            {
+              "name": "road-nodes-r08.gml",
+              "bytes": 45202923,
+              "sha256": "20a9e72ae4c685de01885a92898d2cbd2bc29b165f091b34d0256615cddb02ca"
+            },
+            {
+              "name": "road-nodes-r09.gml",
+              "bytes": 45202632,
+              "sha256": "960548aacc4bd277a1d6dd3f7cd3de8fa6a997b17bf02b2eeab09bdd65af5569"
+            },
+            {
+              "name": "road-nodes-r10.gml",
+              "bytes": 45362469,
+              "sha256": "6c0d909bc2e9a8241f4b5d714d0a65eb8013baeb98666e9d3aefd59d3791786e"
+            },
+            {
+              "name": "road-nodes-r11.gml",
+              "bytes": 45362227,
+              "sha256": "def4b56e92b7f7d729ec9724d533165314bcfa036cd83b8876ca65e84a7f6782"
+            },
+            {
+              "name": "road-nodes-r12.gml",
+              "bytes": 45362772,
+              "sha256": "5874f9988320802b5fcf1f9644f5bc41af217c812da307f4874e7f36a2bcec7f"
+            },
+            {
+              "name": "road-nodes-r13.gml",
+              "bytes": 45362688,
+              "sha256": "ba7bf4e612c7d5510250ab63fb5a8243d1b63929f99c33c7e1bdf96a765a31b9"
+            },
+            {
+              "name": "road-nodes-r14.gml",
+              "bytes": 45362552,
+              "sha256": "857c55c31061ba369ad879096495ee5df6d09d96122223cf396773665cd3dd67"
+            },
+            {
+              "name": "road-nodes-r15.gml",
+              "bytes": 45362864,
+              "sha256": "6bb5720afab8126aa88224788e3b5d196054d2fec240b6833aecfa9b17518b39"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 50060929,
+              "sha256": "0de72c724a2b95533cece40932e6880ba86a561657786d5e74803e0e0b1c3f1a"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 50061045,
+              "sha256": "f1e4fe81a62028c29d2410434b59f2bfd74e59d574cc6ba86aed55545f76c45f"
+            },
+            {
+              "name": "road-surface-category-r02.gml",
+              "bytes": 50061059,
+              "sha256": "9cb36a329341e2d44a21bb45430bf08ba187359335b1e31174dd3fff47283e11"
+            },
+            {
+              "name": "road-surface-category-r03.gml",
+              "bytes": 50060823,
+              "sha256": "8aa24fd233c7a08c6e12503b2aefaa005a87a3ba756d5f8edeafc9ce45e5fa95"
+            },
+            {
+              "name": "road-surface-category-r04.gml",
+              "bytes": 50060995,
+              "sha256": "ab5cd662d3437f761d281fa3924af92241dc57caf2a5a2fd3a81104405abe45b"
+            },
+            {
+              "name": "road-surface-category-r05.gml",
+              "bytes": 50060899,
+              "sha256": "8ee3e8cfc5e8eb735d1c2298b1b2bdb7e8aaab20d8c9930d77c92d78b2da8b40"
+            },
+            {
+              "name": "road-surface-category-r06.gml",
+              "bytes": 50060997,
+              "sha256": "823bd632ba948a57afdfee4a394282b2a6dcbc4cb2a2c57bca91f913bca35679"
+            },
+            {
+              "name": "road-surface-category-r07.gml",
+              "bytes": 50061047,
+              "sha256": "63016a06a869d9e4f8f582c3d133eef3db62d7ce26ae8dea1e7ef29daf846f5d"
+            },
+            {
+              "name": "road-surface-category-r08.gml",
+              "bytes": 50061067,
+              "sha256": "9051f84a4d8d9a227ad9a1ed65fb75a7768167b27dadd615091114e0246ea78b"
+            },
+            {
+              "name": "road-surface-category-r09.gml",
+              "bytes": 50060929,
+              "sha256": "3b6ff184b91990549828164e4ceaa2a0071408e0c78d6938e65e12c3c8bab681"
+            },
+            {
+              "name": "road-surface-category-r10.gml",
+              "bytes": 50248533,
+              "sha256": "63e8c15f966fd5e8ba44fff014e011a5ab12e0377c876c544482199a75b56808"
+            },
+            {
+              "name": "road-surface-category-r11.gml",
+              "bytes": 50248481,
+              "sha256": "c058f2db67b7fb856a2b1a631ebaa40ff3dd5c2b5079e383d9a724f14a4877aa"
+            },
+            {
+              "name": "road-surface-category-r12.gml",
+              "bytes": 50248945,
+              "sha256": "5fddfdf67a232e68888f66f06d1339fbc0e07b41690934a26ab3de7516342f95"
+            },
+            {
+              "name": "road-surface-category-r13.gml",
+              "bytes": 50248791,
+              "sha256": "56f5fa1f8dc2bc354880b32670ee936950126c7853d0ff271278dcab0b379b1f"
+            },
+            {
+              "name": "road-surface-category-r14.gml",
+              "bytes": 50248761,
+              "sha256": "9c2c36eb9501c420e47fd84967f3c4f75732d31d1e159ef06273778bdb95c510"
+            },
+            {
+              "name": "road-surface-category-r15.gml",
+              "bytes": 50248301,
+              "sha256": "7c76de07999c9a5439d6ed5d4445e1dcec7ea8b8060e5a340117687706ddf7ab"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 49560265,
+              "sha256": "c2f8901f9cccb5ce0b119d4dc9857c2b26d9d8fc64a9915e754bd49e39c87ca3"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 49559516,
+              "sha256": "056728d23576dfce84c4edb7f379b42f271f81678979e223b6ef16e78bc9be01"
+            },
+            {
+              "name": "traffic-flow-direction-r02.gml",
+              "bytes": 49561716,
+              "sha256": "ab22d5c07b3d50ff25828054b75ff120f1f3f13a5cb028a6916c69fa26b0241a"
+            },
+            {
+              "name": "traffic-flow-direction-r03.gml",
+              "bytes": 49559114,
+              "sha256": "844a4428b27b6c51b01c30d88e40b4cc2ce44246a5645a3cc1b21e3168d8c4f6"
+            },
+            {
+              "name": "traffic-flow-direction-r04.gml",
+              "bytes": 49560353,
+              "sha256": "aa2fb799ddc55c87680d08a16f562c1f3afdf8a9a43075bf9a78b10137bf379a"
+            },
+            {
+              "name": "traffic-flow-direction-r05.gml",
+              "bytes": 49559231,
+              "sha256": "da6e309803ac9cc2bcb9fda79184cde4a84f1604010024c4c234ece47fd6a83a"
+            },
+            {
+              "name": "traffic-flow-direction-r06.gml",
+              "bytes": 49560195,
+              "sha256": "1ce41e50964a5077f604786f36385cb99169e43754fa4426f5098b8c6ca8bf75"
+            },
+            {
+              "name": "traffic-flow-direction-r07.gml",
+              "bytes": 49559325,
+              "sha256": "d97e27474eb722a0d9fbcd11200ac2b3004fb1e3671f5568489a6b2f0ec2e353"
+            },
+            {
+              "name": "traffic-flow-direction-r08.gml",
+              "bytes": 49562147,
+              "sha256": "9c1e17f8e06473804bc4f4493cd84f83cc72e4384f240585eba3bb728e6685e2"
+            },
+            {
+              "name": "traffic-flow-direction-r09.gml",
+              "bytes": 49561029,
+              "sha256": "c165dfaec97e67300a0baf0227a4e09ebc6c1bac20ea442a1ee90c0806e747f1"
+            },
+            {
+              "name": "traffic-flow-direction-r10.gml",
+              "bytes": 49747296,
+              "sha256": "0ef39650bb68c13c7d68d03321ae9f63c5ab468109ce179d2a48d695882b6df2"
+            },
+            {
+              "name": "traffic-flow-direction-r11.gml",
+              "bytes": 49748644,
+              "sha256": "59d56d5cfb0f98d520073efb2407a6146cd050315ca7e70cf5ad210951a77c9c"
+            },
+            {
+              "name": "traffic-flow-direction-r12.gml",
+              "bytes": 49749081,
+              "sha256": "0fd4692b575ca1cbaaed09ffee69a65a100002dce08271854604c376ee10758d"
+            },
+            {
+              "name": "traffic-flow-direction-r13.gml",
+              "bytes": 49748021,
+              "sha256": "e90d56a0a6731971926d88e1d238a9ea0f474df0dabb7f240f0b41c108d7dda5"
+            },
+            {
+              "name": "traffic-flow-direction-r14.gml",
+              "bytes": 49748515,
+              "sha256": "bc002cdf34192580d1a35069114388be59c5f8dea4a74070c29900a65a829b60"
+            },
+            {
+              "name": "traffic-flow-direction-r15.gml",
+              "bytes": 49747730,
+              "sha256": "a979a9672e6b3ad11424c7a7587fcbe2682bd95f355f28b1bf6afc5fa49e30dd"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 1000000,
+            "tn-ro:RoadNode": 850000,
+            "tn-ro:FormOfWay": 1000000,
+            "tn-ro:RoadSurfaceCategory": 1000000,
+            "tn:TrafficFlowDirection": 1000000,
+            "tn:AccessRestriction": 1000000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 0,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 0,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 0,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 0
+            },
+            "danglingStartNodes": 0,
+            "danglingEndNodes": 0,
+            "movedEnds": 0,
+            "schemaErrors": 0
+          }
+        },
+        "defects": {
+          "bytes": 5050923757,
+          "files": [
+            {
+              "name": "access-restriction-r00.gml",
+              "bytes": 48866777,
+              "sha256": "0601d064c65202652b7ace8bb171ec6a27a31d4bf52e3f806c4560e270c46ee2"
+            },
+            {
+              "name": "access-restriction-r01.gml",
+              "bytes": 48866353,
+              "sha256": "08a2528cd3ea338e8212b352d0b292125955bc0313d1f3ffd8a34af1eb2c344f"
+            },
+            {
+              "name": "access-restriction-r02.gml",
+              "bytes": 48867565,
+              "sha256": "16d258d702bc51d6c5373cb80528f9f4d073f0b958e49a6fd0ec551ee6edb1d0"
+            },
+            {
+              "name": "access-restriction-r03.gml",
+              "bytes": 48867644,
+              "sha256": "d318c91903905dd0e995e569a42f895f3dcbc6abf437de6576031618d537f100"
+            },
+            {
+              "name": "access-restriction-r04.gml",
+              "bytes": 48866337,
+              "sha256": "7f487296793984998532636ebbf58f5d120023859ed8bcf3832b4d2d19ea3086"
+            },
+            {
+              "name": "access-restriction-r05.gml",
+              "bytes": 48867481,
+              "sha256": "0274bf7b06e5e806a71031d5b6d6bef3aac3973a5031b8d71372350ee2d5b9af"
+            },
+            {
+              "name": "access-restriction-r06.gml",
+              "bytes": 48866809,
+              "sha256": "5a7423ccd10041d8927711609f5158a6e395385d2d504ecd46194966100e2a1a"
+            },
+            {
+              "name": "access-restriction-r07.gml",
+              "bytes": 48867746,
+              "sha256": "a63e88a07e57ba836c6b688b37506d9ae067b05547d6f09a3d1ed57ef7f11ebf"
+            },
+            {
+              "name": "access-restriction-r08.gml",
+              "bytes": 48868106,
+              "sha256": "f106f7cc5a9a98fbc2be255f84e4fef6f6e479fdc900d0e861c1b3e38d78d44b"
+            },
+            {
+              "name": "access-restriction-r09.gml",
+              "bytes": 48867288,
+              "sha256": "3d6c3bb1f9b58210d5181269cee4e370f48c40d1b22cbbb55ec90312d54b7884"
+            },
+            {
+              "name": "access-restriction-r10.gml",
+              "bytes": 49055480,
+              "sha256": "1f48f2973c5d6d2552f95274048d8b451389ee7be76055838d0bb7a6aa76322d"
+            },
+            {
+              "name": "access-restriction-r11.gml",
+              "bytes": 49055224,
+              "sha256": "2f60b621377dfea65aa1622e58d636a9ae5a30408425179c27537ca904798540"
+            },
+            {
+              "name": "access-restriction-r12.gml",
+              "bytes": 49055758,
+              "sha256": "2092e7d8aa0ab8cabc0137e3fbf7e08484b375ded5589298fa747d4bbed4eb38"
+            },
+            {
+              "name": "access-restriction-r13.gml",
+              "bytes": 49054856,
+              "sha256": "9ae3b5e63ac171b0616481f514c9407a0d86c00d36e6a85ff7d6a1cd84779a03"
+            },
+            {
+              "name": "access-restriction-r14.gml",
+              "bytes": 49053554,
+              "sha256": "f11f4544a7d34ba9546de0562bfe86f536e45f4cfe41938daa3d1f24a52c0f26"
+            },
+            {
+              "name": "access-restriction-r15.gml",
+              "bytes": 49056331,
+              "sha256": "85997be60b8d102eb378eace434812c2dee594089805a139da19a01cc6b5e73c"
+            },
+            {
+              "name": "form-of-way-r00.gml",
+              "bytes": 47046654,
+              "sha256": "8f751a5d181628db671509352d3369dacfb8c9b66d3b525b7128bf3f3baac33b"
+            },
+            {
+              "name": "form-of-way-r01.gml",
+              "bytes": 47048368,
+              "sha256": "c51eba31dfeed4a7db6ca09ec667d462cfd850c46498049c0b2d89c4112b3636"
+            },
+            {
+              "name": "form-of-way-r02.gml",
+              "bytes": 47047469,
+              "sha256": "6a45a9fd98861f689811de759a2a118a3c775f00ca7ddc0e7677ef7d21bbbf5f"
+            },
+            {
+              "name": "form-of-way-r03.gml",
+              "bytes": 47048592,
+              "sha256": "a4e095d9c3684c404383e7666cc16c9dbb35d3df3b56fffd165a7fb3e6e7ad37"
+            },
+            {
+              "name": "form-of-way-r04.gml",
+              "bytes": 47047949,
+              "sha256": "921ebab5b8dfebd65412b712c38803638bca1a7e20eb5504a6859ccb1e27f59d"
+            },
+            {
+              "name": "form-of-way-r05.gml",
+              "bytes": 47045054,
+              "sha256": "3983a17a6e305c9adc6d52d8a7bf2035bfe268551358881ec5d495660e3e0d33"
+            },
+            {
+              "name": "form-of-way-r06.gml",
+              "bytes": 47047583,
+              "sha256": "cab9f7340ebdeed8696c7d89ea00a68c0169e9814eb5d397ab4e4a5b53087486"
+            },
+            {
+              "name": "form-of-way-r07.gml",
+              "bytes": 47046455,
+              "sha256": "4b457bd7f9dd012f45da592674fbb74166d80aac1fbd3dce29f7f24fcf954000"
+            },
+            {
+              "name": "form-of-way-r08.gml",
+              "bytes": 47047911,
+              "sha256": "98e4f956ac0bd3d945dc8197c5159ee25c509048f66e101a2f8dee65e2c44552"
+            },
+            {
+              "name": "form-of-way-r09.gml",
+              "bytes": 47046415,
+              "sha256": "84ed4ef3cf3ced63afb7b5346a937205d9ff5296d25be1ec2ea17a2a9128d325"
+            },
+            {
+              "name": "form-of-way-r10.gml",
+              "bytes": 47234214,
+              "sha256": "d48f53f9e479a9067e20c6f92208c2bc925acf59a1002e5e503e8509ec400d8c"
+            },
+            {
+              "name": "form-of-way-r11.gml",
+              "bytes": 47235650,
+              "sha256": "6c0a720d5bf62a03558ae60fe71aaba6ac9b88d5368272d52dcab2564dc6e1f4"
+            },
+            {
+              "name": "form-of-way-r12.gml",
+              "bytes": 47234542,
+              "sha256": "135aa6abd70bc339b6b99c994ccdb9d86bb0d02800a5af886afa08c165b74d10"
+            },
+            {
+              "name": "form-of-way-r13.gml",
+              "bytes": 47234956,
+              "sha256": "fb16dafd1d1be7f5aa0fd1b3ea47d5cb30a94f245049fdc4d3d24522645a944b"
+            },
+            {
+              "name": "form-of-way-r14.gml",
+              "bytes": 47236485,
+              "sha256": "196b1ba210bca73f9058e7487b6ee3a09eb2145cfa08ef0376ad25b35b66da45"
+            },
+            {
+              "name": "form-of-way-r15.gml",
+              "bytes": 47235127,
+              "sha256": "d3594a91dd50115079f7fed47dc547b87999406775d58e55e654c07757702318"
+            },
+            {
+              "name": "road-links-r00.gml",
+              "bytes": 74485603,
+              "sha256": "446991b6a2454a0b1db8b06cc11ce4d8386582cd3da16303ba9f56f4be76406c"
+            },
+            {
+              "name": "road-links-r01.gml",
+              "bytes": 74495710,
+              "sha256": "ab36c670ee588fd6736802df7692771fd2f0d22e66b960d643e6a50fe68d4100"
+            },
+            {
+              "name": "road-links-r02.gml",
+              "bytes": 74467012,
+              "sha256": "4322f0feccd269d350ff8adda0a0a64618246c50884923cafd50f649c29f81a4"
+            },
+            {
+              "name": "road-links-r03.gml",
+              "bytes": 74474235,
+              "sha256": "80b4f20002a5fd57c1a32988593776cce50fa482bc48d54767a010d3221f11a7"
+            },
+            {
+              "name": "road-links-r04.gml",
+              "bytes": 74471914,
+              "sha256": "593d7e8757377cd1d13b2486d2f5b7600f3e8afba4c10c12803439b862f6fd3a"
+            },
+            {
+              "name": "road-links-r05.gml",
+              "bytes": 74484156,
+              "sha256": "2f4b542d37ca0a7adac76acd47ca628fafbc3587924ac4d7278aa03b2f410eee"
+            },
+            {
+              "name": "road-links-r06.gml",
+              "bytes": 74510834,
+              "sha256": "27a23b3a3b1ac424c4568a9fc0f31d53e0c90af9cf4727c11442ec28c1bd1345"
+            },
+            {
+              "name": "road-links-r07.gml",
+              "bytes": 74550276,
+              "sha256": "19036f6e281180b38f1292d11d72c15b00ef8ce5f5108254566b7918633f28a2"
+            },
+            {
+              "name": "road-links-r08.gml",
+              "bytes": 74461978,
+              "sha256": "576e97bd3ed11a40ea463b12e1359aa156ae3c23030c03615ff159efe6de93e4"
+            },
+            {
+              "name": "road-links-r09.gml",
+              "bytes": 74493204,
+              "sha256": "7a27cd94fe6641c4b74a3e8d18fa36e6acfbba510f961e4856d4592d0b85880e"
+            },
+            {
+              "name": "road-links-r10.gml",
+              "bytes": 74803478,
+              "sha256": "864163208fb347b71811d7c76b907ec2e855c13a29c190f08e281306c356663d"
+            },
+            {
+              "name": "road-links-r11.gml",
+              "bytes": 74789510,
+              "sha256": "f209e2b6768bb25949a9bd968cd56de96b28ed857dca1cbad865ccc36c99838b"
+            },
+            {
+              "name": "road-links-r12.gml",
+              "bytes": 74788044,
+              "sha256": "c9110849dea0116d63d46d65a9371578dc2b4e1257c6b59175830595c93c8a1a"
+            },
+            {
+              "name": "road-links-r13.gml",
+              "bytes": 74781084,
+              "sha256": "30b4e66b4e9b627b1a7c8688de1f5d70c235743156e326028621116bcaa3a9d6"
+            },
+            {
+              "name": "road-links-r14.gml",
+              "bytes": 74793402,
+              "sha256": "b63c4a7e260d97ad4d1443ecf5126908d875670e431e35759a83fa36de4c4b6d"
+            },
+            {
+              "name": "road-links-r15.gml",
+              "bytes": 74785786,
+              "sha256": "7fd7ba090286fa74ef194e6bb4f3ba659c413df4f3970f510e9548a5a277dc8a"
+            },
+            {
+              "name": "road-network.gml",
+              "bytes": 948,
+              "sha256": "2adeb545966a96e52ccbd58d18e94c5547f1a978f9bc9355e916309f5b971c5d"
+            },
+            {
+              "name": "road-nodes-r00.gml",
+              "bytes": 45203175,
+              "sha256": "2c6825dfaf0399834e0494c7b09513658a792482963b48a4ef68c18b16df5213"
+            },
+            {
+              "name": "road-nodes-r01.gml",
+              "bytes": 45203157,
+              "sha256": "d771cec9ffc2da8b1a7fddec9ca78e3ed364f8c345023ee0fc7dfc53b54387d2"
+            },
+            {
+              "name": "road-nodes-r02.gml",
+              "bytes": 45203038,
+              "sha256": "39c4c2815a1a7e4ad9bf548521cebab7ca195ccaa14d52a1caeceeb469273c33"
+            },
+            {
+              "name": "road-nodes-r03.gml",
+              "bytes": 45203577,
+              "sha256": "36aeb7ca7c329213df57f048f1ad02a9266de79aa0239ece41a3d2dc6530e9f3"
+            },
+            {
+              "name": "road-nodes-r04.gml",
+              "bytes": 45202998,
+              "sha256": "037e1e64caa882f4f7baba9b86b4e3ccd51e920e6188b0ec78e224cc76bddfa4"
+            },
+            {
+              "name": "road-nodes-r05.gml",
+              "bytes": 45203032,
+              "sha256": "51e3cd79a1b2269fd7c93e5c989de3f95ee137b86d5327ed19c5c1e1b6d0d913"
+            },
+            {
+              "name": "road-nodes-r06.gml",
+              "bytes": 45203004,
+              "sha256": "85e8d8fd518c3c5316bc455dea39c369bbf7121f3982ffdf6ef73462a8753ae5"
+            },
+            {
+              "name": "road-nodes-r07.gml",
+              "bytes": 45203020,
+              "sha256": "d841d528f429338fc5a35e4865e22b8cffe9cd56572103ceabed68efccc3b26c"
+            },
+            {
+              "name": "road-nodes-r08.gml",
+              "bytes": 45202923,
+              "sha256": "20a9e72ae4c685de01885a92898d2cbd2bc29b165f091b34d0256615cddb02ca"
+            },
+            {
+              "name": "road-nodes-r09.gml",
+              "bytes": 45202632,
+              "sha256": "960548aacc4bd277a1d6dd3f7cd3de8fa6a997b17bf02b2eeab09bdd65af5569"
+            },
+            {
+              "name": "road-nodes-r10.gml",
+              "bytes": 45362469,
+              "sha256": "6c0d909bc2e9a8241f4b5d714d0a65eb8013baeb98666e9d3aefd59d3791786e"
+            },
+            {
+              "name": "road-nodes-r11.gml",
+              "bytes": 45362227,
+              "sha256": "def4b56e92b7f7d729ec9724d533165314bcfa036cd83b8876ca65e84a7f6782"
+            },
+            {
+              "name": "road-nodes-r12.gml",
+              "bytes": 45362772,
+              "sha256": "5874f9988320802b5fcf1f9644f5bc41af217c812da307f4874e7f36a2bcec7f"
+            },
+            {
+              "name": "road-nodes-r13.gml",
+              "bytes": 45362688,
+              "sha256": "ba7bf4e612c7d5510250ab63fb5a8243d1b63929f99c33c7e1bdf96a765a31b9"
+            },
+            {
+              "name": "road-nodes-r14.gml",
+              "bytes": 45362552,
+              "sha256": "857c55c31061ba369ad879096495ee5df6d09d96122223cf396773665cd3dd67"
+            },
+            {
+              "name": "road-nodes-r15.gml",
+              "bytes": 45362864,
+              "sha256": "6bb5720afab8126aa88224788e3b5d196054d2fec240b6833aecfa9b17518b39"
+            },
+            {
+              "name": "road-surface-category-r00.gml",
+              "bytes": 50061023,
+              "sha256": "ae037acf233af7ddf70cfa9cc46b032a7904c2e47ac505823dd0c9372c0f494c"
+            },
+            {
+              "name": "road-surface-category-r01.gml",
+              "bytes": 50061141,
+              "sha256": "2ebba6c94b163117664e8956cd4ee0b9c13870918340936565d6ad694839681d"
+            },
+            {
+              "name": "road-surface-category-r02.gml",
+              "bytes": 50061149,
+              "sha256": "88bb512748917e5a9ea656f1ecd0299f944751fdbef6f15069550e338f12911d"
+            },
+            {
+              "name": "road-surface-category-r03.gml",
+              "bytes": 50060913,
+              "sha256": "aadfb38f2abfae483551183e0ec09b3d30bae2ff4e2c628a79b32120f9b02b19"
+            },
+            {
+              "name": "road-surface-category-r04.gml",
+              "bytes": 50061095,
+              "sha256": "c1367b63f9037a259e42fabe79e06f60acc95d85de89059b353fa785c0b6d4cb"
+            },
+            {
+              "name": "road-surface-category-r05.gml",
+              "bytes": 50060993,
+              "sha256": "f857426a5d50679e75b85ee502db7680ac93172943adeef7d536e7d7113c9dc7"
+            },
+            {
+              "name": "road-surface-category-r06.gml",
+              "bytes": 50061105,
+              "sha256": "88b021b591d228f5e2930e2bdd677e882a44b4d11f81d271187d404c17642b4f"
+            },
+            {
+              "name": "road-surface-category-r07.gml",
+              "bytes": 50061139,
+              "sha256": "7665d7ffbe6af47ad6336c1dbd804a4d1418188376878a21ac6d2d6b16fff59f"
+            },
+            {
+              "name": "road-surface-category-r08.gml",
+              "bytes": 50061155,
+              "sha256": "26f8a00fc6f731bd20fd562f40a9e6f549992f24e8c6df28c67b91f1d523e530"
+            },
+            {
+              "name": "road-surface-category-r09.gml",
+              "bytes": 50061011,
+              "sha256": "0ec8d68a9daad52d33fb9f2e8e94fb8b5382490bab17c3b42f20c356f4991b7d"
+            },
+            {
+              "name": "road-surface-category-r10.gml",
+              "bytes": 50248623,
+              "sha256": "f5016b22a6b91daa0dfef12211edeab41553edf959bf9224990afca4d01415e0"
+            },
+            {
+              "name": "road-surface-category-r11.gml",
+              "bytes": 50248571,
+              "sha256": "53a7b2d54a6cf481eaa1540fe1f28fb861f978c588dc2aeb93e93d45f4fdc1b3"
+            },
+            {
+              "name": "road-surface-category-r12.gml",
+              "bytes": 50249035,
+              "sha256": "00e9af3238aced9fd6d34b8d93f72c63e30056c7eae65590c4165a4d353c1ed5"
+            },
+            {
+              "name": "road-surface-category-r13.gml",
+              "bytes": 50248875,
+              "sha256": "444dce44d3a67d8066b0ecce03e290d08342c5ebc3318cd9b3e92754b47f7e09"
+            },
+            {
+              "name": "road-surface-category-r14.gml",
+              "bytes": 50248851,
+              "sha256": "462718d87a81aea8ba3da6bc83834f5432a9baea95da146fb3faa6a96f05b70e"
+            },
+            {
+              "name": "road-surface-category-r15.gml",
+              "bytes": 50248399,
+              "sha256": "ba8176663311de8e20887675628e157c2e6a7cd612d57a2ca1d7c6dac29b4ef3"
+            },
+            {
+              "name": "traffic-flow-direction-r00.gml",
+              "bytes": 49560180,
+              "sha256": "3a59d6d1c78fe492685fa6ec3e44792d29d09325c488a7f81441cca476f98279"
+            },
+            {
+              "name": "traffic-flow-direction-r01.gml",
+              "bytes": 49559393,
+              "sha256": "fada47966ae4f6e05ee828538ed76aee84450e2d14445d6c3aea3880f0917d43"
+            },
+            {
+              "name": "traffic-flow-direction-r02.gml",
+              "bytes": 49561623,
+              "sha256": "401e342571afd25deea4c536c6fbc24af11aae35ff85f6f3c85e0381666af403"
+            },
+            {
+              "name": "traffic-flow-direction-r03.gml",
+              "bytes": 49559022,
+              "sha256": "780bb760994186544f1be5eea79b158d27efe276e5dce3d8575c1190a45d4ec7"
+            },
+            {
+              "name": "traffic-flow-direction-r04.gml",
+              "bytes": 49560273,
+              "sha256": "b236584ddedf493539958d8f44992e90233cfe2709b41ca6e5bb19214e0c7098"
+            },
+            {
+              "name": "traffic-flow-direction-r05.gml",
+              "bytes": 49559135,
+              "sha256": "475f8e5ab69f10a74879786f96923f332ed254e70ce56574fbf8e47b1d01f1f7"
+            },
+            {
+              "name": "traffic-flow-direction-r06.gml",
+              "bytes": 49560088,
+              "sha256": "13bf42818e005745976d1d9bc572c3e97121cfb9d6d2d6f5d84eead2f4ad7584"
+            },
+            {
+              "name": "traffic-flow-direction-r07.gml",
+              "bytes": 49559201,
+              "sha256": "6f9394246f01e6126216d2a2facc9e7257775eb6954d185dc6eedb56ef1ae0d5"
+            },
+            {
+              "name": "traffic-flow-direction-r08.gml",
+              "bytes": 49562064,
+              "sha256": "8f4fbd3d35bf37f7d1492405ad6dc95d37014530afe0d6f4f2f2d562fb680600"
+            },
+            {
+              "name": "traffic-flow-direction-r09.gml",
+              "bytes": 49560939,
+              "sha256": "71a04a80dd2f62d50ad3506020ba5a56b97c23c29e65b7c09e8ee1ff501f1085"
+            },
+            {
+              "name": "traffic-flow-direction-r10.gml",
+              "bytes": 49747185,
+              "sha256": "08e9ee7ad0615c7dbcbdbeb41cf5820df3203ecce2e2cce7b5e7892fb7537fca"
+            },
+            {
+              "name": "traffic-flow-direction-r11.gml",
+              "bytes": 49748568,
+              "sha256": "579932783d3cdcb337974233eb04e9f776aa13aa44340ca45dff84505815325b"
+            },
+            {
+              "name": "traffic-flow-direction-r12.gml",
+              "bytes": 49748973,
+              "sha256": "aaa00d997da5e12fc787c680922c44fb3539b73ec8f65cc8e285dabef5b77566"
+            },
+            {
+              "name": "traffic-flow-direction-r13.gml",
+              "bytes": 49747951,
+              "sha256": "dfcd3311d747c975fd88828496079b1dd8766bb6464820d4689ffc7da2f47ab4"
+            },
+            {
+              "name": "traffic-flow-direction-r14.gml",
+              "bytes": 49748400,
+              "sha256": "5e30e689424c5511da542e23f117a96035c331544309f8f9f1f7e4fe6a37c516"
+            },
+            {
+              "name": "traffic-flow-direction-r15.gml",
+              "bytes": 49747649,
+              "sha256": "e7274acf25e1d977cd95b4dfb3dd589dadd8042dd246fbc3aa18513f6df8627c"
+            }
+          ],
+          "objects": {
+            "tn-ro:RoadLink": 1000000,
+            "tn-ro:RoadNode": 850000,
+            "tn-ro:FormOfWay": 1000000,
+            "tn-ro:RoadSurfaceCategory": 1000000,
+            "tn:TrafficFlowDirection": 1000000,
+            "tn:AccessRestriction": 1000000,
+            "tn:TransportNetwork": 1
+          },
+          "planted": {
+            "wrongCodes": {
+              "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicaccess": 1000,
+              "http://inspire.ec.europa.eu/codelist/FormOfWayValue/singelCarriageway": 1000,
+              "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirection": 1000,
+              "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/asphalt": 1000
+            },
+            "danglingStartNodes": 516,
+            "danglingEndNodes": 484,
+            "movedEnds": 1000,
+            "schemaErrors": 100
+          }
+        }
+      }
+    }
+  }
+}

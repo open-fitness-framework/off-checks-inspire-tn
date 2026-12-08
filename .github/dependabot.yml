@@ -36,3 +36,13 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # The JRE base image of the PROJ-10 measuring image, pinned by digest. It follows the OFE's own
+  # image (off-engine's Dockerfile); update both together.
+  - package-ecosystem: docker
+    directory: /scripts/performance-image
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope

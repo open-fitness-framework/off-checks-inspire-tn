@@ -58,8 +58,9 @@ fetch "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VER
 
 cd "$(git rev-parse --show-toplevel)"
 
-# The helper scripts the workflows call are checked with the same shellcheck.
-"$SC_DIR/shellcheck" .github/scripts/*
+# The helper scripts the workflows call (and scripts/performance, PROJ-10) are checked with the
+# same shellcheck.
+"$SC_DIR/shellcheck" .github/scripts/* scripts/performance
 
 # Every project-owned workflow is linted. Excluded are exactly the organisation-managed
 # workflows .github/workflows/tf-*.yml: they are rolled out by the organisation's Terraform

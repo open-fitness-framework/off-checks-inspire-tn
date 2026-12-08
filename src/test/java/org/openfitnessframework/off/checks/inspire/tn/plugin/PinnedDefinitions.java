@@ -10,7 +10,7 @@ import org.openfitnessframework.off.core.model.Digest;
  * A definition document never changes once released: other bytes are a new definition version with
  * a new id.
  */
-final class PinnedDefinitions {
+public final class PinnedDefinitions {
 
   private PinnedDefinitions() {}
 
@@ -43,7 +43,7 @@ final class PinnedDefinitions {
               "sha-256", "14812a3e33367fc9a8f00243550a9d62440d99607efcb64ae2110f602ac652e8"));
 
   /** The pinned definitions of the main JAR. */
-  static final Set<ArtifactRef> MAIN =
+  public static final Set<ArtifactRef> MAIN =
       Set.of(
           XML_SCHEMA_CONFORMITY_1_0,
           CODELIST_CONFORMANCE_1_0,
