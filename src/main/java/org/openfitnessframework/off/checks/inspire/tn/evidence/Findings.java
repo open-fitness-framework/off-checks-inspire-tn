@@ -1,4 +1,4 @@
-package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+package org.openfitnessframework.off.checks.inspire.tn.evidence;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPath;
 
 /**
  * The grouped findings of a run. Identical findings (same constraint, same masked message) form one
@@ -14,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * distinct further groups in {@link #groupsOmitted()}, further occurrences in their group's count.
  * Memory stays bounded: an omitted group costs one 64-bit hash.
  */
-final class Findings {
+public final class Findings {
 
   /**
    * One listed occurrence.
@@ -24,25 +25,75 @@ final class Findings {
    * @param column the 1-based column, or 0 if unknown
    * @param path the path, or {@code null} if unknown
    */
-  record Occurrence(String file, int line, int column, @Nullable ElementPath path) {}
+  public record Occurrence(String file, int line, int column, @Nullable ElementPath path) {}
 
   /** One group. */
-  static final class Group {
-    final String constraint;
-    final String message;
-    long count;
-    int files;
+  public static final class Group {
+    private final String code;
+    private final String message;
+    private long count;
+    private int files;
     private int lastFile = -1;
-    final List<Occurrence> occurrences = new ArrayList<>();
+    private final List<Occurrence> occurrences = new ArrayList<>();
 
-    Group(String constraint, String message) {
-      this.constraint = constraint;
+    Group(String code, String message) {
+      this.code = code;
       this.message = message;
+    }
+
+    /**
+     * The code: a check's own code, a reading-problem code or a validator constraint.
+     *
+     * @return the code
+     */
+    public String code() {
+      return code;
+    }
+
+    /**
+     * The masked message.
+     *
+     * @return the message
+     */
+    public String message() {
+      return message;
+    }
+
+    /**
+     * The exact number of occurrences.
+     *
+     * @return the count
+     */
+    public long count() {
+      return count;
+    }
+
+    /**
+     * The number of files the group occurs in.
+     *
+     * @return the count
+     */
+    public int files() {
+      return files;
+    }
+
+    /**
+     * The listed occurrences, at most the cap.
+     *
+     * @return the occurrences
+     */
+    public List<Occurrence> occurrences() {
+      return occurrences;
     }
   }
 
   /** Builds the path of an occurrence only if it is listed. */
-  interface PathSource {
+  public interface PathSource {
+    /**
+     * The path.
+     *
+     * @return the path, or {@code null} if unknown
+     */
     @Nullable ElementPath path();
   }
 
@@ -52,7 +103,13 @@ final class Findings {
   private final LongSet omitted = new LongSet();
   private boolean truncated;
 
-  Findings(int maxGroups, int maxOccurrences) {
+  /**
+   * Empty findings.
+   *
+   * @param maxGroups the most groups listed
+   * @param maxOccurrences the most occurrences listed per group
+   */
+  public Findings(int maxGroups, int maxOccurrences) {
     this.maxGroups = maxGroups;
     this.maxOccurrences = maxOccurrences;
   }
@@ -60,7 +117,7 @@ final class Findings {
   /**
    * Adds one occurrence.
    *
-   * @param constraint the constraint identifier or file problem code
+   * @param code the code (a check's own code, a reading-problem code or a constraint)
    * @param message the masked message
    * @param fileIndex the number of the file in reading order
    * @param file the snapshot-relative path
@@ -68,15 +125,15 @@ final class Findings {
    * @param column the column, or 0
    * @param path builds the path if the occurrence is listed
    */
-  void add(
-      String constraint,
+  public void add(
+      String code,
       String message,
       int fileIndex,
       String file,
       int line,
       int column,
       PathSource path) {
-    String key = constraint + '\u0000' + message;
+    String key = code + '\u0000' + message;
     Group group = groups.get(key);
     if (group == null) {
       if (groups.size() >= maxGroups) {
@@ -84,7 +141,7 @@ final class Findings {
         truncated = true;
         return;
       }
-      group = new Group(constraint, message);
+      group = new Group(code, message);
       groups.put(key, group);
     }
     group.count++;
@@ -104,7 +161,7 @@ final class Findings {
    *
    * @return the groups
    */
-  Collection<Group> groups() {
+  public Collection<Group> groups() {
     return groups.values();
   }
 
@@ -113,7 +170,7 @@ final class Findings {
    *
    * @return the count
    */
-  long groupsOmitted() {
+  public long groupsOmitted() {
     return omitted.size();
   }
 
@@ -122,7 +179,7 @@ final class Findings {
    *
    * @return {@code true} if anything was left out
    */
-  boolean truncated() {
+  public boolean truncated() {
     return truncated;
   }
 

@@ -1,4 +1,4 @@
-package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+package org.openfitnessframework.off.checks.inspire.tn.evidence;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -18,25 +18,25 @@ import org.openfitnessframework.off.core.json.JsonValue;
  * @param maxErrorGroups the most groups listed
  * @param maxOccurrencesPerGroup the most occurrences listed per group
  */
-record CheckSettings(int maxErrorGroups, int maxOccurrencesPerGroup) {
+public record CheckSettings(int maxErrorGroups, int maxOccurrencesPerGroup) {
 
   /** The name of the group cap. */
-  static final String MAX_ERROR_GROUPS = "maxErrorGroups";
+  public static final String MAX_ERROR_GROUPS = "maxErrorGroups";
 
   /** The name of the occurrence cap. */
-  static final String MAX_OCCURRENCES_PER_GROUP = "maxOccurrencesPerGroup";
+  public static final String MAX_OCCURRENCES_PER_GROUP = "maxOccurrencesPerGroup";
 
   /** The default of both caps. */
-  static final int DEFAULT = 100;
+  public static final int DEFAULT = 100;
 
   /** The smallest allowed cap. */
-  static final int MIN = 1;
+  public static final int MIN = 1;
 
   /** The largest allowed cap. */
-  static final int MAX = 10_000;
+  public static final int MAX = 10_000;
 
   /** The defaults. */
-  static final CheckSettings DEFAULTS = new CheckSettings(DEFAULT, DEFAULT);
+  public static final CheckSettings DEFAULTS = new CheckSettings(DEFAULT, DEFAULT);
 
   /**
    * The settings, or the first member that is not allowed.
@@ -45,7 +45,7 @@ record CheckSettings(int maxErrorGroups, int maxOccurrencesPerGroup) {
    * @param invalidMember the name of the first member (in code-point order) that is unknown or has
    *     an invalid value, or {@code null}
    */
-  record Read(@Nullable CheckSettings settings, @Nullable String invalidMember) {}
+  public record Read(@Nullable CheckSettings settings, @Nullable String invalidMember) {}
 
   /**
    * Reads a check configuration.
@@ -53,7 +53,7 @@ record CheckSettings(int maxErrorGroups, int maxOccurrencesPerGroup) {
    * @param configuration the configuration, or {@code null} if there is none
    * @return the settings or the invalid member
    */
-  static Read read(@Nullable JsonObject configuration) {
+  public static Read read(@Nullable JsonObject configuration) {
     if (configuration == null) {
       return new Read(DEFAULTS, null);
     }

@@ -1,25 +1,33 @@
-package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+package org.openfitnessframework.off.checks.inspire.tn.evidence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPath;
 import org.openfitnessframework.off.checks.inspire.tn.gml.Limit;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ProblemCode;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ReadingProblem;
+import org.openfitnessframework.off.core.Validation;
 import org.openfitnessframework.off.core.json.JsonNumber;
 import org.openfitnessframework.off.core.json.JsonObject;
 import org.openfitnessframework.off.core.json.JsonString;
 import org.openfitnessframework.off.core.json.JsonValue;
+import org.openfitnessframework.off.core.json.OffJson;
 
-/** The small parts: check configuration (AC-19), findings and caps, JSON output, file messages. */
-class PartsTest {
+/**
+ * The shared evidence parts (PROJ-5 AC-15 to AC-19, reused by PROJ-6): check configuration,
+ * findings and caps, JSON output, file messages, paths.
+ */
+class EvidencePartsTest {
 
   private static CheckSettings.Read settings(String json) {
-    return CheckSettings.read(Runs.json(json));
+    Validation<JsonValue> parsed = OffJson.parse(json.getBytes(StandardCharsets.UTF_8));
+    return CheckSettings.read((JsonObject) parsed.value());
   }
 
   @Test
@@ -59,11 +67,11 @@ class PartsTest {
     f.add("c", "m4", 1, "b", 3, 1, () -> null);
     f.add("c", "m3", 1, "b", 4, 1, () -> null);
     f.add("c", "m1", 1, "b", 5, 1, () -> null);
-    assertThat(f.groups()).extracting(g -> g.message).containsExactly("m1", "m2");
+    assertThat(f.groups()).extracting(Findings.Group::message).containsExactly("m1", "m2");
     Findings.Group first = f.groups().iterator().next();
-    assertThat(first.count).isEqualTo(6);
-    assertThat(first.files).isEqualTo(2);
-    assertThat(first.occurrences).hasSize(2);
+    assertThat(first.count()).isEqualTo(6);
+    assertThat(first.files()).isEqualTo(2);
+    assertThat(first.occurrences()).hasSize(2);
     assertThat(f.groupsOmitted()).isEqualTo(2);
     assertThat(f.truncated()).isTrue();
   }
@@ -129,22 +137,21 @@ class PartsTest {
 
   @Test
   void fileProblemsHaveFixedEnglishMessages() {
-    assertThat(SchemaConformity.fileMessage(problem(ProblemCode.XML_NOT_WELL_FORMED, null)))
+    assertThat(FileProblems.message(problem(ProblemCode.XML_NOT_WELL_FORMED, null)))
         .isEqualTo("The file is not well-formed XML.");
-    assertThat(SchemaConformity.fileMessage(problem(ProblemCode.ENCODING_ERROR, null)))
+    assertThat(FileProblems.message(problem(ProblemCode.ENCODING_ERROR, null)))
         .startsWith("The file cannot be decoded");
-    assertThat(SchemaConformity.fileMessage(problem(ProblemCode.DTD_NOT_ALLOWED, null)))
+    assertThat(FileProblems.message(problem(ProblemCode.DTD_NOT_ALLOWED, null)))
         .contains("DOCTYPE");
-    assertThat(
-            SchemaConformity.fileMessage(problem(ProblemCode.LIMIT_EXCEEDED, Limit.ELEMENT_DEPTH)))
+    assertThat(FileProblems.message(problem(ProblemCode.LIMIT_EXCEEDED, Limit.ELEMENT_DEPTH)))
         .isEqualTo("A reading limit is exceeded: element nesting depth above 100.");
-    assertThat(SchemaConformity.fileMessage(problem(ProblemCode.FILE_UNREADABLE, null)))
+    assertThat(FileProblems.message(problem(ProblemCode.FILE_UNREADABLE, null)))
         .isEqualTo("The file cannot be read.");
   }
 
   @Test
   void prefixesThatTwoDocumentsBindDifferentlyGetNumberedAliases() {
-    SchemaConformity.Namespaces ns = new SchemaConformity.Namespaces();
+    PathNamespaces ns = new PathNamespaces();
     ElementPath a =
         new ElementPath(
             true, List.of(new ElementPath.Step("p", "urn:one", "A", 1, null, null, null)));
@@ -165,23 +172,24 @@ class PartsTest {
     assertThat(ns.render(c)).isEqualTo("/C");
     assertThat(ns.render(d)).isEqualTo("/ns_2:D");
     assertThat(ns.render(e)).isEqualTo("/E");
-    assertThat(ns.map)
+    assertThat(ns.map())
         .containsExactly(
             Map.entry("", "urn:three"),
             Map.entry("ns_2", "urn:four"),
             Map.entry("p", "urn:one"),
             Map.entry("p_2", "urn:two"));
-    assertThat(SchemaConformity.compareCodePoints("a", "ab")).isNegative();
-    assertThat(SchemaConformity.compareCodePoints("😀", "￿")).isPositive();
+    assertThat(CodePoints.compare("a", "ab")).isNegative();
+    assertThat(CodePoints.compare("😀", "￿")).isPositive();
   }
 
   @Test
   void aStepIsIndexedOnlyIfItsParentHasSeveralChildrenOfItsName() {
     ElementPath.Counter counter = new ElementPath.Counter();
-    counter.count = 1;
+    counter.increment();
     ElementPath.Step step = new ElementPath.Step("p", "u", "a", 1, counter, null, null);
     assertThat(step.indexed()).isFalse();
-    counter.count = 2;
+    counter.increment();
+    assertThat(counter.count()).isEqualTo(2);
     assertThat(step.indexed()).isTrue();
     assertThat(new ElementPath.Step("p", "u", "a", 0, counter, null, null).indexed()).isFalse();
     assertThat(new ElementPath.Step("p", "u", "a", 1, null, null, null).indexed()).isFalse();
