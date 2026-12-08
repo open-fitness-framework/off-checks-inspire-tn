@@ -1,0 +1,48 @@
+{
+  "description": "PROJ-14 AC-2 and AC-4: the worst-case reference statement. PROJ-10's three properties without targetTypes, internalUriPrefixes with the namespace of the generated inspireIds, and an identifier rule for net:inspireId, which gives every link, node and network property an identifier. Read by ResolutionBudgetTest (96 MiB at the scaled size) and by ResolutionBudgetRun for the design-target run (0.6 GiB).",
+  "name": "reference-worst-case",
+  "parameters": {
+    "properties": [
+      {
+        "property": {
+          "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+          "localName": "startNode"
+        }
+      },
+      {
+        "property": {
+          "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+          "localName": "endNode"
+        }
+      },
+      {
+        "property": {
+          "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+          "localName": "element"
+        }
+      }
+    ],
+    "internalUriPrefixes": [
+      "https://data.example.org/tn"
+    ],
+    "identifierRules": [
+      {
+        "property": {
+          "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+          "localName": "inspireId"
+        },
+        "parts": [
+          {
+            "namespace": "http://inspire.ec.europa.eu/schemas/base/3.3",
+            "localName": "namespace"
+          },
+          {
+            "namespace": "http://inspire.ec.europa.eu/schemas/base/3.3",
+            "localName": "localId"
+          }
+        ],
+        "template": "{namespace}/{localId}"
+      }
+    ]
+  }
+}
