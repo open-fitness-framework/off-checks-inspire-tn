@@ -27,8 +27,9 @@ class ReferencesTest {
               opened.add(file.getFileName());
               return files.open(file);
             });
-    GmlSnapshot result =
-        reader.read(
+    Streamed result =
+        Streamed.read(
+            reader,
             SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml", "nodes.gml")));
     List<Reference> refs = result.references();
     assertThat(refs)
@@ -104,8 +105,10 @@ class ReferencesTest {
     assertThat(end.fragment()).isEqualTo("RoadNode_2");
     assertThat(end.enclosingIndex()).isEqualTo(result.objectsById("RoadLink_1").get(0).index());
     assertThat(end.fromIncompleteFile()).isFalse();
-    // AC-20: nothing resolved, no other file opened for a reference
-    assertThat(opened).containsExactly(Path.of("nodes.gml"), Path.of("roads.gml"));
+    // AC-20: nothing resolved, no other file opened for a reference (each file once per pass)
+    assertThat(opened)
+        .containsExactly(
+            Path.of("nodes.gml"), Path.of("roads.gml"), Path.of("nodes.gml"), Path.of("roads.gml"));
   }
 
   @Test
@@ -125,9 +128,9 @@ class ReferencesTest {
                 + "<tn:q gml:href=\"#gml\"/>"
                 + "<tn:r xlink:href=\"#x\"/>"
                 + "</tn:A></wfs:member>");
-    GmlSnapshot a =
+    Streamed a =
         Snapshots.read(Snapshots.in(dir.resolve("a")).file("d.gml", withExtras).single("d.gml"));
-    GmlSnapshot b =
+    Streamed b =
         Snapshots.read(Snapshots.in(dir.resolve("b")).file("d.gml", without).single("d.gml"));
     assertThat(a.references()).extracting(Reference::value).containsExactly("#x");
     assertThat(a.references())
@@ -140,7 +143,7 @@ class ReferencesTest {
 
   @Test
   void referencesOutsideObjectsAndOnObjectsThemselves() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             "<wfs:FeatureCollection"
@@ -164,7 +167,7 @@ class ReferencesTest {
 
   @Test
   void aSiblingOfASingleFileIsAFileReferenceThatIsNotListed() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -182,9 +185,10 @@ class ReferencesTest {
 
   @Test
   void deliversVoidPropertiesWithTheirNilReason() throws Exception {
-    GmlSnapshot roads =
-        GmlReader.create()
-            .read(SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml")));
+    Streamed roads =
+        Streamed.read(
+            GmlReader.create(),
+            SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml")));
     assertThat(roads.voidProperties())
         .extracting(
             VoidProperty::line,
@@ -197,7 +201,7 @@ class ReferencesTest {
             tuple(15, 7, "beginLifespanVersion", "RoadLink_1", "other:unpopulated", true),
             tuple(35, 7, "validTo", "FormOfWay_1", "unknown", false));
 
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(

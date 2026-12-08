@@ -33,12 +33,16 @@ class GmlReaderFilesTest {
               return files.open(file);
             });
     Path root = Fixtures.dir("road-network");
-    GmlSnapshot result = reader.read(SnapshotFiles.of(root, List.of("roads.gml", "nodes.gml")));
+    Streamed result =
+        Streamed.read(reader, SnapshotFiles.of(root, List.of("roads.gml", "nodes.gml")));
     assertThat(result.files())
         .containsExactly(
             new FileResult("nodes.gml", FileOutcome.READ),
             new FileResult("roads.gml", FileOutcome.READ));
-    assertThat(opened).containsExactly(Path.of("nodes.gml"), Path.of("roads.gml"));
+    // two passes (PROJ-14): each listed file once per pass, in the same order
+    assertThat(opened)
+        .containsExactly(
+            Path.of("nodes.gml"), Path.of("roads.gml"), Path.of("nodes.gml"), Path.of("roads.gml"));
     assertThat(result.objectsById("Unlisted_1")).isEmpty();
     assertThat(result.problems()).isEmpty();
   }
@@ -68,7 +72,7 @@ class GmlReaderFilesTest {
             .file(
                 "other.gml", Snapshots.collection("<wfs:member><tn:A gml:id=\"b\"/></wfs:member>"))
             .single("roads.gml");
-    GmlSnapshot result = Snapshots.read(files);
+    Streamed result = Snapshots.read(files);
     assertThat(files.isSingleFile()).isTrue();
     assertThat(result.files()).containsExactly(new FileResult("roads.gml", FileOutcome.READ));
     assertThat(result.objects()).extracting(GmlObject::gmlId).containsExactly("a");
@@ -77,8 +81,9 @@ class GmlReaderFilesTest {
   @Test
   void readsAnyNameAsXml() throws Exception {
     Path root = Fixtures.dir("broken");
-    GmlSnapshot result =
-        GmlReader.create().read(SnapshotFiles.of(root, List.of("not-xml.txt", "empty.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.create(), SnapshotFiles.of(root, List.of("not-xml.txt", "empty.gml")));
     assertThat(result.files())
         .containsExactly(
             new FileResult("empty.gml", FileOutcome.NOT_READ),
@@ -98,7 +103,7 @@ class GmlReaderFilesTest {
       zip.write(Snapshots.collection("").getBytes(StandardCharsets.UTF_8));
       zip.closeEntry();
     }
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(Snapshots.in(dir).file("data.zip", bytes.toByteArray()).directory());
     assertThat(result.files()).containsExactly(new FileResult("data.zip", FileOutcome.NOT_READ));
     assertThat(result.problems())
@@ -113,7 +118,7 @@ class GmlReaderFilesTest {
             "<wfs:member><tn:A gml:id=\"1a\"/></wfs:member>\n"
                 + "<wfs:member><tn:A gml:id=\"x\"/></wfs:member><wfs:member><tn:A gml:id=\"x\"/>"
                 + "</wfs:member>");
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(
             Snapshots.in(dir)
                 .file("b.gml", twoProblems)
@@ -143,7 +148,7 @@ class GmlReaderFilesTest {
   @Test
   void aMissingOrUnopenableFileIsUnreadable() throws IOException {
     Files.createDirectories(dir.resolve("adir"));
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(SnapshotFiles.of(dir, List.of("missing.gml", "adir", "", "/abs.gml")));
     assertThat(result.files()).extracting(FileResult::outcome).containsOnly(FileOutcome.NOT_READ);
     assertThat(result.problems())
@@ -151,7 +156,7 @@ class GmlReaderFilesTest {
         .containsOnly(ProblemCode.FILE_UNREADABLE);
     assertThat(result.problems()).allMatch(p -> !p.hasLocation());
 
-    GmlSnapshot single = Snapshots.read(SnapshotFiles.of(dir.resolve("gone.gml"), List.of()));
+    Streamed single = Snapshots.read(SnapshotFiles.of(dir.resolve("gone.gml"), List.of()));
     assertThat(single.files()).containsExactly(new FileResult("gone.gml", FileOutcome.NOT_READ));
   }
 
@@ -164,7 +169,7 @@ class GmlReaderFilesTest {
             (files, file) -> {
               throw new IOException("denied");
             });
-    GmlSnapshot result = reader.read(SnapshotFiles.of(dir, List.of("a.gml")));
+    Streamed result = Streamed.read(reader, SnapshotFiles.of(dir, List.of("a.gml")));
     assertThat(result.problems())
         .extracting(ReadingProblem::code)
         .containsExactly(ProblemCode.FILE_UNREADABLE);
@@ -193,7 +198,7 @@ class GmlReaderFilesTest {
                     return n;
                   }
                 });
-    GmlSnapshot result = reader.read(SnapshotFiles.of(dir, List.of("a.gml")));
+    Streamed result = Streamed.read(reader, SnapshotFiles.of(dir, List.of("a.gml")));
     assertThat(result.files()).containsExactly(new FileResult("a.gml", FileOutcome.INCOMPLETE));
     assertThat(result.problems())
         .extracting(ReadingProblem::code, ReadingProblem::hasLocation)
@@ -215,7 +220,7 @@ class GmlReaderFilesTest {
                     throw new IOException("close failed");
                   }
                 });
-    GmlSnapshot result = reader.read(SnapshotFiles.of(dir, List.of("a.xml")));
+    Streamed result = Streamed.read(reader, SnapshotFiles.of(dir, List.of("a.xml")));
     assertThat(result.files()).containsExactly(new FileResult("a.xml", FileOutcome.NOT_GML_32));
     assertThat(result.problems())
         .extracting(ReadingProblem::code)
@@ -240,7 +245,7 @@ class GmlReaderFilesTest {
                     throw new IOException("disk gone");
                   }
                 });
-    GmlSnapshot result = reader.read(SnapshotFiles.of(dir, List.of("a.gml")));
+    Streamed result = Streamed.read(reader, SnapshotFiles.of(dir, List.of("a.gml")));
     assertThat(result.files()).containsExactly(new FileResult("a.gml", FileOutcome.NOT_READ));
     assertThat(result.problems())
         .extracting(ReadingProblem::code)
@@ -258,7 +263,7 @@ class GmlReaderFilesTest {
     Files.createSymbolicLink(root.resolve("linkdir"), outside);
     Files.writeString(
         root.resolve("ok.gml"), "<a xmlns:gml=\"http://www.opengis.net/gml/3.2\" gml:id=\"ok\"/>");
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(
             SnapshotFiles.of(
                 root,
@@ -284,9 +289,10 @@ class GmlReaderFilesTest {
   @Test
   void gml311IsNotGml32AndMixedFilesKeepOnlyGml32Ids() throws Exception {
     Path root = Fixtures.dir("broken");
-    GmlSnapshot result =
-        GmlReader.create()
-            .read(SnapshotFiles.of(root, List.of("gml-3.1.1.gml", "mixed-namespaces.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.create(),
+            SnapshotFiles.of(root, List.of("gml-3.1.1.gml", "mixed-namespaces.gml")));
     assertThat(result.files())
         .containsExactly(
             new FileResult("gml-3.1.1.gml", FileOutcome.NOT_GML_32),
@@ -299,7 +305,7 @@ class GmlReaderFilesTest {
 
   @Test
   void aFileWithoutGml32DeliversNothing() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             "<a xmlns:xlink=\"http://www.w3.org/1999/xlink\""
@@ -314,7 +320,7 @@ class GmlReaderFilesTest {
 
   @Test
   void referencesBeforeTheFirstGmlAreKeptOnceGmlAppears() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             "<a xmlns:xlink=\"http://www.w3.org/1999/xlink\""
@@ -329,7 +335,7 @@ class GmlReaderFilesTest {
 
   @Test
   void anIncompleteFileWithoutGmlKeepsWhatWasFound() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir, "<a xmlns:xlink=\"http://www.w3.org/1999/xlink\"><b xlink:href=\"#x\"/><c>");
     assertThat(result.files())
@@ -341,8 +347,9 @@ class GmlReaderFilesTest {
   @Test
   void malformedContentAfterTheLastObjectKeepsAndMarksTheObjects() throws Exception {
     Path root = Fixtures.dir("broken");
-    GmlSnapshot result =
-        GmlReader.create().read(SnapshotFiles.of(root, List.of("malformed-after-last-object.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.create(), SnapshotFiles.of(root, List.of("malformed-after-last-object.gml")));
     assertThat(result.files())
         .containsExactly(new FileResult("malformed-after-last-object.gml", FileOutcome.INCOMPLETE));
     assertThat(result.problems())
@@ -356,7 +363,7 @@ class GmlReaderFilesTest {
 
   @Test
   void trailingContentAfterTheRootIsIncomplete() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir, "<a xmlns:gml=\"http://www.opengis.net/gml/3.2\" gml:id=\"a\"/><b/>");
     assertThat(result.files())
@@ -367,7 +374,7 @@ class GmlReaderFilesTest {
 
   @Test
   void anUnboundPrefixIsNotWellFormed() {
-    GmlSnapshot result = Snapshots.readOne(dir, "<x:a/>");
+    Streamed result = Snapshots.readOne(dir, "<x:a/>");
     assertThat(result.files())
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.NOT_READ);

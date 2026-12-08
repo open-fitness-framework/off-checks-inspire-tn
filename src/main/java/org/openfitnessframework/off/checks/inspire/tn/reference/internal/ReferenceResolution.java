@@ -7,10 +7,8 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,9 +25,8 @@ import org.openfitnessframework.off.checks.inspire.tn.evidence.PathNamespaces;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPath;
 import org.openfitnessframework.off.checks.inspire.tn.gml.FileOutcome;
 import org.openfitnessframework.off.checks.inspire.tn.gml.FileResult;
-import org.openfitnessframework.off.checks.inspire.tn.gml.GmlObject;
+import org.openfitnessframework.off.checks.inspire.tn.gml.GmlReader;
 import org.openfitnessframework.off.checks.inspire.tn.gml.GmlSnapshot;
-import org.openfitnessframework.off.checks.inspire.tn.gml.Identifier;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ProblemCode;
 import org.openfitnessframework.off.checks.inspire.tn.gml.PropertyReader;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ReadingProblem;
@@ -54,7 +51,8 @@ import org.openfitnessframework.off.engine.spi.EvidenceFile;
 
 /**
  * One run of the reference resolution check: check configuration, entries, resolution parameters,
- * reading, selection, resolution, outcome and evidence.
+ * the first reading pass (the lean index), the second (each reference selected and resolved while
+ * it is read), outcome and evidence.
  *
  * <p>Precedence (AC-14): an invalid check configuration ({@code CHECK_CONFIGURATION_INVALID}),
  * overlapping entries or an invalid identifier rule ({@code CHECK_PARAMETERS_INVALID}) give {@code
@@ -173,13 +171,14 @@ public final class ReferenceResolution {
     }
 
     SnapshotFiles files = SnapshotFiles.of(context);
-    GmlSnapshot snapshot = parameters.reader().read(files);
+    GmlReader reader = parameters.reader();
+    GmlSnapshot snapshot = reader.read(files);
     report.snapshot = snapshot;
     ReferenceResolver resolver = new ReferenceResolver(snapshot, parameters);
     Findings findings = new Findings(settings.maxErrorGroups(), settings.maxOccurrencesPerGroup());
     report.findings = findings;
     Assessment assessment = new Assessment(report, snapshot, resolver, findings);
-    assessment.run();
+    assessment.run(reader);
     assessment.paths(files);
 
     long failing = report.total(c -> c.unresolvedTotal() + c.invalid);
@@ -235,14 +234,15 @@ public final class ReferenceResolution {
 
   // ---- assessment ------------------------------------------------------------------------
 
-  /** Selects, resolves and counts the references of one reading pass. */
+  /**
+   * Selects, resolves and counts the references of the second reading pass, each when it is read.
+   */
   private static final class Assessment {
     private final Report report;
     private final GmlSnapshot snapshot;
     private final ReferenceResolver resolver;
     private final Findings findings;
     private final Map<QName, List<Integer>> byProperty = new HashMap<>();
-    private final Set<Position> voids = new HashSet<>();
     private final Map<String, Set<Position>> listed = new LinkedHashMap<>();
 
     Assessment(Report report, GmlSnapshot snapshot, ReferenceResolver resolver, Findings findings) {
@@ -256,66 +256,55 @@ public final class ReferenceResolution {
     }
 
     /** The entry that selects an element, or -1 (entries never overlap). */
-    private int entryOf(QName element, int enclosing, int line, int column) {
+    private int entryOf(QName element, @Nullable QName outer) {
       List<Integer> candidates = byProperty.get(element);
       if (candidates == null) {
         return -1;
       }
-      QName type = enclosingType(enclosing, line, column);
       for (int i : candidates) {
-        if (report.entries.get(i).selects(type)) {
+        if (report.entries.get(i).selects(outer)) {
           return i;
         }
       }
       return -1;
     }
 
-    /** The name of the nearest enclosing object, the element itself excluded. */
-    private @Nullable QName enclosingType(int enclosing, int line, int column) {
-      if (enclosing < 0) {
-        return null;
-      }
-      GmlObject object = snapshot.object(enclosing);
-      if (object.line() == line && object.column() == column) {
-        int outer = object.enclosingIndex();
-        return outer < 0 ? null : snapshot.object(outer).element();
-      }
-      return object.element();
-    }
-
-    void run() throws InterruptedException {
-      for (VoidProperty v : snapshot.voidProperties()) {
-        int e = entryOf(v.element(), v.enclosingIndex(), v.line(), v.column());
-        if (e >= 0) {
-          report.counts.get(e).voidProperties++;
-          voids.add(new Position(v.file(), v.line(), v.column()));
-        }
-      }
+    void run(GmlReader reader) throws InterruptedException {
       Map<String, List<ReadingProblem>> stops = new HashMap<>();
       for (ReadingProblem p : snapshot.problems()) {
         if (STOPPING.contains(p.code())) {
           stops.computeIfAbsent(p.file(), k -> new ArrayList<>()).add(p);
         }
       }
-      List<Reference> references = snapshot.references();
-      int next = 0;
       List<FileResult> results = snapshot.files();
       for (int fileIndex = 0; fileIndex < results.size(); fileIndex++) {
         if (Thread.interrupted()) {
           throw new InterruptedException("the assessment was interrupted");
         }
         FileResult file = results.get(fileIndex);
-        long checked = 0;
-        while (next < references.size()) {
-          Reference r = references.get(next);
-          if (!r.file().equals(file.path())) {
-            break;
-          }
-          next++;
-          if (assess(r, fileIndex)) {
-            checked++;
-          }
-        }
+        long[] checked = new long[1];
+        int f = fileIndex;
+        reader.stream(
+            snapshot,
+            fileIndex,
+            new GmlReader.Sink() {
+              @Override
+              public void reference(Reference r, @Nullable QName outer, boolean onVoidProperty) {
+                int e = entryOf(r.element(), outer);
+                if (e >= 0 && !onVoidProperty) {
+                  assess(r, e, f);
+                  checked[0]++;
+                }
+              }
+
+              @Override
+              public void voidProperty(VoidProperty v, @Nullable QName outer) {
+                int e = entryOf(v.element(), outer);
+                if (e >= 0) {
+                  report.counts.get(e).voidProperties++;
+                }
+              }
+            });
         String code = null;
         for (ReadingProblem p : stops.getOrDefault(file.path(), List.of())) {
           code = p.code().name();
@@ -328,16 +317,12 @@ public final class ReferenceResolution {
               p.column(),
               null);
         }
-        report.files.add(new FileLine(file.path(), file.outcome(), checked, code));
+        report.files.add(new FileLine(file.path(), file.outcome(), checked[0], code));
       }
     }
 
-    /** Assesses one reference; returns whether it is checked. */
-    private boolean assess(Reference r, int fileIndex) {
-      int e = entryOf(r.element(), r.enclosingIndex(), r.line(), r.column());
-      if (e < 0 || voids.contains(new Position(r.file(), r.line(), r.column()))) {
-        return false;
-      }
+    /** Assesses one checked reference. */
+    private void assess(Reference r, int e, int fileIndex) {
       Entry entry = report.entries.get(e);
       Counts counts = report.counts.get(e);
       counts.checked++;
@@ -353,10 +338,8 @@ public final class ReferenceResolution {
           } else {
             counts.unresolved.merge(code, 1L, Long::sum);
           }
-          QName found =
-              resolution.target() >= 0
-                  ? snapshot.object(resolution.target()).element()
-                  : entry.property();
+          QName target = resolution.element();
+          QName found = target != null ? target : entry.property();
           List<QName> expected = entry.targetTypes();
           Message message =
               Message.of(code, entry.property(), found, expected == null ? List.of() : expected);
@@ -370,7 +353,6 @@ public final class ReferenceResolution {
               ReferenceTargets.evidence(r.value()));
         }
       }
-      return true;
     }
 
     private void add(
@@ -589,15 +571,7 @@ public final class ReferenceResolution {
     private void writeIdentifiers(JsonOut out) throws IOException {
       GmlSnapshot read = snapshot;
       out.name("identifiers").beginObject();
-      long withIdentifiers = 0;
-      if (read != null) {
-        BitSet objects = new BitSet();
-        for (Identifier i : read.identifiers()) {
-          objects.set(i.objectIndex());
-        }
-        withIdentifiers = objects.cardinality();
-      }
-      out.member("objectsWithIdentifiers", withIdentifiers);
+      out.member("objectsWithIdentifiers", read == null ? 0 : read.objectsWithIdentifiers());
       out.member(
           "identifiersHeldBySeveralObjects",
           read == null ? 0 : read.identifiersHeldBySeveralObjects());

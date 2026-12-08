@@ -9,18 +9,27 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import org.jspecify.annotations.Nullable;
 
-/** Reads one file of a snapshot into a {@link GmlSnapshot}: one instance per reading pass. */
+/**
+ * Reads one file of a snapshot and hands what it finds to a {@link Collector}: the lean index in
+ * the first reading pass, the records of the element at hand in the second. One instance per pass.
+ */
 final class FileParser implements HardenedXml.Events {
 
   private static final int FRAMES = Limit.ELEMENT_DEPTH.value() + 2;
+
+  private static final QName DOCUMENT = new QName("");
 
   /** The state of one open element; frame 0 stands for the document. */
   private static final class Frame {
     int object;
     int enclosing;
+    @Nullable String enclosingId;
+    @Nullable QName enclosingName;
+    boolean identified;
     int line;
     int column;
-    int name;
+    QName name = DOCUMENT;
+    @Nullable QName outer;
     boolean hasChild;
     boolean hasText;
     boolean identifier;
@@ -35,6 +44,10 @@ final class FileParser implements HardenedXml.Events {
     void reset() {
       object = -1;
       enclosing = -1;
+      enclosingId = null;
+      enclosingName = null;
+      identified = false;
+      outer = null;
       hasChild = false;
       hasText = false;
       identifier = false;
@@ -52,15 +65,13 @@ final class FileParser implements HardenedXml.Events {
   private static final class RuleMatch {
     final int rule;
     final IdentifierRule definition;
-    final int object;
     final int objectDepth;
     final @Nullable String[] values;
     final boolean[] claimed;
 
-    RuleMatch(int rule, IdentifierRule definition, int object, int objectDepth) {
+    RuleMatch(int rule, IdentifierRule definition, int objectDepth) {
       this.rule = rule;
       this.definition = definition;
-      this.object = object;
       this.objectDepth = objectDepth;
       this.values = new String[definition.children().size()];
       this.claimed = new boolean[definition.children().size()];
@@ -79,24 +90,27 @@ final class FileParser implements HardenedXml.Events {
       boolean reference,
       int line,
       int column,
-      int name,
+      QName name,
       int enclosing,
+      @Nullable String enclosingId,
+      @Nullable QName outer,
       @Nullable String value,
-      boolean xsiNil) {}
+      boolean xsiNil,
+      boolean mayBeVoid) {}
 
-  private final GmlSnapshot index;
+  private final Collector index;
   private final List<IdentifierRule> rules;
   private final HardenedXml xml;
   private final Frame[] frames = new Frame[FRAMES];
   private final List<RuleMatch> active = new ArrayList<>();
   private final List<Pending> pending = new ArrayList<>();
 
-  private int file;
   private String path = "";
   private boolean gmlSeen;
   private int depth;
+  private int nextObject;
 
-  FileParser(GmlSnapshot index, List<IdentifierRule> rules, HardenedXml xml) {
+  FileParser(Collector index, List<IdentifierRule> rules, HardenedXml xml) {
     this.index = index;
     this.rules = rules;
     this.xml = xml;
@@ -108,25 +122,28 @@ final class FileParser implements HardenedXml.Events {
   /**
    * Reads one file.
    *
-   * @param fileIndex the file's number in the snapshot
+   * @param firstObject the number of the file's first object in the snapshot
    * @param filePath its snapshot-relative path
    * @param files the snapshot's files
+   * @param companion further events of the same file, or {@code null}
    * @return its outcome
    * @throws InterruptedException if the thread was interrupted
    */
-  FileOutcome parse(int fileIndex, String filePath, SnapshotFiles files)
+  FileOutcome parse(
+      int firstObject, String filePath, SnapshotFiles files, HardenedXml.@Nullable Events companion)
       throws InterruptedException {
-    file = fileIndex;
+    nextObject = firstObject;
     path = filePath;
     gmlSeen = false;
     depth = 0;
     frames[0].reset();
     active.clear();
     pending.clear();
-    HardenedXml.Result result = xml.read(files, filePath, this);
+    HardenedXml.Result result =
+        xml.read(files, filePath, companion == null ? this : new Tee(this, companion));
     ReadingProblem problem = result.problem();
     if (problem != null) {
-      index.addProblem(problem);
+      index.problem(problem);
       if (result.outcome() == FileOutcome.INCOMPLETE) {
         flushPending();
       } else {
@@ -136,9 +153,33 @@ final class FileParser implements HardenedXml.Events {
     }
     if (result.outcome() == FileOutcome.NOT_GML_32) {
       pending.clear();
-      index.addProblem(ReadingProblem.of(ProblemCode.NOT_GML_32, path, 0, 0));
+      index.problem(ReadingProblem.of(ProblemCode.NOT_GML_32, path, 0, 0));
     }
     return result.outcome();
+  }
+
+  /** The events of one file to the parser first, then to a companion. */
+  private record Tee(HardenedXml.Events first, HardenedXml.Events second)
+      implements HardenedXml.Events {
+
+    @Override
+    public void startElement(XMLStreamReader reader, int line, int column)
+        throws XMLStreamException {
+      first.startElement(reader, line, column);
+      second.startElement(reader, line, column);
+    }
+
+    @Override
+    public void endElement(XMLStreamReader reader) throws XMLStreamException {
+      first.endElement(reader);
+      second.endElement(reader);
+    }
+
+    @Override
+    public void text(XMLStreamReader reader) throws XMLStreamException {
+      first.text(reader);
+      second.text(reader);
+    }
   }
 
   @Override
@@ -202,40 +243,40 @@ final class FileParser implements HardenedXml.Events {
       flushPending();
     }
 
-    int nameIndex = index.name(name);
     frame.line = line;
     frame.column = column;
-    frame.name = nameIndex;
+    frame.name = name;
     frame.enclosing = parent.enclosing;
+    frame.enclosingId = parent.enclosingId;
+    frame.enclosingName = parent.enclosingName;
+    frame.outer = parent.enclosingName;
     if (gmlId != null) {
-      int object = index.objectCount();
-      if (!Xml.isNcName(gmlId)) {
-        index.addProblem(
+      int object = nextObject++;
+      boolean valid = Xml.isNcName(gmlId);
+      if (!valid) {
+        index.problem(
             new ReadingProblem(ProblemCode.INVALID_GML_ID, path, line, column, null, gmlId, 0, 0));
       }
-      int first =
-          index.addObject(
-              file, line, column, nameIndex, gmlId, depth == 1 || depth == 3, parent.enclosing);
-      if (first >= 0) {
-        index.addProblem(
-            new ReadingProblem(
-                ProblemCode.DUPLICATE_GML_ID,
-                path,
-                line,
-                column,
-                null,
-                gmlId,
-                index.objectLine(first),
-                index.objectColumn(first)));
-      }
+      index.object(
+          object,
+          line,
+          column,
+          name,
+          gmlId,
+          valid,
+          depth == 1 || depth == 3,
+          parent.enclosing,
+          parent.enclosingId);
       frame.object = object;
       frame.enclosing = object;
+      frame.enclosingId = gmlId;
+      frame.enclosingName = name;
     }
     if (href != null) {
-      addReference(line, column, nameIndex, frame.enclosing, href);
+      addReference(frame, href, xsiNil || nilReason != null);
     }
     if (xsiNil) {
-      addVoid(line, column, nameIndex, frame.enclosing, nilReason, true);
+      addVoid(frame, nilReason, true);
     } else {
       frame.nilReason = nilReason;
     }
@@ -248,7 +289,7 @@ final class FileParser implements HardenedXml.Events {
       }
       for (int r = 0; r < rules.size(); r++) {
         if (rules.get(r).property().equals(name)) {
-          RuleMatch match = new RuleMatch(r, rules.get(r), parent.object, depth - 1);
+          RuleMatch match = new RuleMatch(r, rules.get(r), depth - 1);
           frame.matches.add(match);
           active.add(match);
         }
@@ -287,10 +328,14 @@ final class FileParser implements HardenedXml.Events {
   @Override
   public void endElement(XMLStreamReader x) {
     Frame frame = frames[depth];
+    String nilReason = frame.nilReason;
+    if (nilReason != null && !frame.hasChild && !frame.hasText) {
+      addVoid(frame, nilReason, false);
+    }
     if (frame.capture) {
       String value = Xml.trim(frame.text.toString());
       if (frame.identifier) {
-        index.addIdentifier(frames[depth - 1].object, frame.codeSpace, value, -1);
+        identifier(frames[depth - 1], value, -1, frame.codeSpace);
       }
       for (Slot slot : frame.slots) {
         slot.match().values[slot.child()] = value;
@@ -304,48 +349,94 @@ final class FileParser implements HardenedXml.Events {
           complete = false;
         }
       }
-      index.countRule(match.rule, complete);
+      index.rule(match.rule, complete);
       if (complete) {
         String value = match.definition.join(match.values);
-        List<String> seen = frames[match.objectDepth].ruleValues;
+        Frame owner = frames[match.objectDepth];
+        List<String> seen = owner.ruleValues;
         if (!seen.contains(value)) {
           seen.add(value);
-          index.addIdentifier(match.object, null, value, match.rule);
+          identifier(owner, value, match.rule, null);
         }
       }
-    }
-    String nilReason = frame.nilReason;
-    if (nilReason != null && !frame.hasChild && !frame.hasText) {
-      addVoid(frame.line, frame.column, frame.name, frame.enclosing, nilReason, false);
     }
     depth--;
   }
 
-  private void addReference(int line, int column, int name, int enclosing, String value) {
+  private void identifier(Frame owner, String value, int rule, @Nullable String codeSpace) {
+    boolean first = !owner.identified;
+    owner.identified = true;
+    index.identifier(owner.object, owner.name, codeSpace, value, rule, first);
+  }
+
+  private void addReference(Frame frame, String value, boolean mayBeVoid) {
+    Pending p =
+        new Pending(
+            true,
+            frame.line,
+            frame.column,
+            frame.name,
+            frame.enclosing,
+            frame.enclosingId,
+            frame.outer,
+            value,
+            false,
+            mayBeVoid);
     if (gmlSeen) {
-      index.addReference(line, column, name, enclosing, value);
+      emit(p);
     } else {
-      pending.add(new Pending(true, line, column, name, enclosing, value, false));
+      pending.add(p);
     }
   }
 
-  private void addVoid(
-      int line, int column, int name, int enclosing, @Nullable String nilReason, boolean xsiNil) {
+  private void addVoid(Frame frame, @Nullable String nilReason, boolean xsiNil) {
+    Pending p =
+        new Pending(
+            false,
+            frame.line,
+            frame.column,
+            frame.name,
+            frame.enclosing,
+            frame.enclosingId,
+            frame.outer,
+            nilReason,
+            xsiNil,
+            false);
     if (gmlSeen) {
-      index.addVoid(line, column, name, enclosing, nilReason, xsiNil);
+      emit(p);
     } else {
-      pending.add(new Pending(false, line, column, name, enclosing, nilReason, xsiNil));
+      pending.add(p);
+    }
+  }
+
+  private void emit(Pending p) {
+    String value = p.value();
+    if (p.reference() && value != null) {
+      index.reference(
+          p.line(),
+          p.column(),
+          p.name(),
+          p.enclosing(),
+          p.enclosingId(),
+          p.outer(),
+          value,
+          p.mayBeVoid());
+    } else {
+      index.voidProperty(
+          p.line(),
+          p.column(),
+          p.name(),
+          p.enclosing(),
+          p.enclosingId(),
+          p.outer(),
+          value,
+          p.xsiNil());
     }
   }
 
   private void flushPending() {
     for (Pending p : pending) {
-      String value = p.value();
-      if (p.reference() && value != null) {
-        index.addReference(p.line(), p.column(), p.name(), p.enclosing(), value);
-      } else {
-        index.addVoid(p.line(), p.column(), p.name(), p.enclosing(), value, p.xsiNil());
-      }
+      emit(p);
     }
     pending.clear();
   }

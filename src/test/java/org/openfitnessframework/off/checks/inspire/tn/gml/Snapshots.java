@@ -73,24 +73,24 @@ final class Snapshots {
     }
   }
 
-  static GmlSnapshot read(SnapshotFiles files) {
+  static Streamed read(SnapshotFiles files) {
     try {
-      return GmlReader.create().read(files);
+      return Streamed.read(GmlReader.create(), files);
     } catch (InterruptedException e) {
       throw new AssertionError(e);
     }
   }
 
-  static GmlSnapshot read(List<IdentifierRule> rules, SnapshotFiles files) {
+  static Streamed read(List<IdentifierRule> rules, SnapshotFiles files) {
     try {
-      return GmlReader.withRules(rules).read(files);
+      return Streamed.read(GmlReader.withRules(rules), files);
     } catch (InterruptedException e) {
       throw new AssertionError(e);
     }
   }
 
   /** Reads one inline document as the single file {@code data.gml}. */
-  static GmlSnapshot readOne(Path dir, String content) {
+  static Streamed readOne(Path dir, String content) {
     return read(in(dir).file("data.gml", content).single("data.gml"));
   }
 

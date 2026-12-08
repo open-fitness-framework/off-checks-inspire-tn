@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.openfitnessframework.off.checks.inspire.tn.gml.GmlObject;
+import org.openfitnessframework.off.checks.inspire.tn.gml.GmlReader;
 import org.openfitnessframework.off.checks.inspire.tn.gml.GmlSnapshot;
+import org.openfitnessframework.off.checks.inspire.tn.gml.Reference;
 import org.openfitnessframework.off.checks.inspire.tn.gml.SnapshotFiles;
 import org.openfitnessframework.off.core.Validation;
 import org.openfitnessframework.off.core.json.JsonObject;
@@ -63,9 +66,30 @@ final class Data {
           Files.createDirectories(Objects.requireNonNull(f.getParent()));
           Files.writeString(f, e.getValue(), StandardCharsets.UTF_8);
         }
-        GmlSnapshot snapshot =
-            parameters.reader().read(SnapshotFiles.of(dir, new ArrayList<>(files.keySet())));
-        return new Read(snapshot, new ReferenceResolver(snapshot, parameters));
+        GmlReader reader = parameters.reader();
+        GmlSnapshot snapshot = reader.read(SnapshotFiles.of(dir, new ArrayList<>(files.keySet())));
+        List<Reference> references = new ArrayList<>();
+        List<GmlObject> objects = new ArrayList<>();
+        for (int f = 0; f < snapshot.files().size(); f++) {
+          reader.stream(
+              snapshot,
+              f,
+              new GmlReader.Sink() {
+                @Override
+                public void object(GmlObject object) {
+                  objects.add(object);
+                }
+
+                @Override
+                public void reference(
+                    Reference reference,
+                    javax.xml.namespace.@Nullable QName outer,
+                    boolean onVoidProperty) {
+                  references.add(reference);
+                }
+              });
+        }
+        return new Read(snapshot, new ReferenceResolver(snapshot, parameters), references, objects);
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       } catch (InterruptedException e) {
@@ -79,12 +103,22 @@ final class Data {
     return new Builder();
   }
 
-  /** A read snapshot with its resolver. */
-  record Read(GmlSnapshot snapshot, ReferenceResolver resolver) {
+  /** A read snapshot with its resolver, and the references and objects of the second pass. */
+  record Read(
+      GmlSnapshot snapshot,
+      ReferenceResolver resolver,
+      List<Reference> references,
+      List<GmlObject> objects) {
+
+    /** The object with a number. */
+    GmlObject object(int index) {
+      return objects.stream().filter(o -> o.index() == index).findFirst().orElseThrow();
+    }
+
     /** The resolutions of all references, in order. */
     List<Resolution> all(@Nullable List<javax.xml.namespace.QName> targetTypes) {
       List<Resolution> out = new ArrayList<>();
-      snapshot.references().forEach(r -> out.add(resolver.resolve(r, targetTypes)));
+      references.forEach(r -> out.add(resolver.resolve(r, targetTypes)));
       return out;
     }
 

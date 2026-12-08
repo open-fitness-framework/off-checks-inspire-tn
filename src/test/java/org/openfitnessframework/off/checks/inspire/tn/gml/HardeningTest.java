@@ -51,7 +51,7 @@ class HardeningTest {
     server.stop(0);
   }
 
-  private GmlSnapshot read(String content, List<Path> opened) throws Exception {
+  private Streamed read(String content, List<Path> opened) throws Exception {
     Snapshots.in(dir.resolve("snapshot")).file("data.gml", content).directory();
     GmlReader reader =
         new GmlReader(
@@ -60,14 +60,15 @@ class HardeningTest {
               opened.add(file);
               return files.open(file);
             });
-    return reader.read(SnapshotFiles.of(dir.resolve("snapshot"), List.of("data.gml")));
+    return Streamed.read(reader, SnapshotFiles.of(dir.resolve("snapshot"), List.of("data.gml")));
   }
 
   @Test
   void refusesAnInternalSubsetWithoutExpandingEntities() throws Exception {
-    GmlSnapshot result =
-        GmlReader.create()
-            .read(SnapshotFiles.of(Fixtures.dir("hostile"), List.of("doctype-internal.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.create(),
+            SnapshotFiles.of(Fixtures.dir("hostile"), List.of("doctype-internal.gml")));
     assertThat(result.files())
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.NOT_READ);
@@ -88,7 +89,7 @@ class HardeningTest {
           "<!DOCTYPE a>",
         }) {
       List<Path> opened = new ArrayList<>();
-      GmlSnapshot result =
+      Streamed result =
           read(
               "<?xml version=\"1.0\"?>\n"
                   + doctype
@@ -131,7 +132,7 @@ class HardeningTest {
             + "<xi:include href=\"../secret.gml\" gml:id=\"inc\"/>"
             + "</a>";
     List<Path> opened = new ArrayList<>();
-    GmlSnapshot result = read(content, opened);
+    Streamed result = read(content, opened);
     assertThat(result.files()).extracting(FileResult::outcome).containsExactly(FileOutcome.READ);
     assertThat(result.problems()).isEmpty();
     assertThat(result.objects())
@@ -139,7 +140,9 @@ class HardeningTest {
         .containsExactly(tuple("a", "a"), tuple("inc", "include"));
     assertThat(result.references()).isEmpty();
     assertThat(requests).hasValue(0);
-    assertThat(opened).containsExactly(dir.resolve("snapshot/data.gml"));
+    // once per reading pass (PROJ-14)
+    assertThat(opened)
+        .containsExactly(dir.resolve("snapshot/data.gml"), dir.resolve("snapshot/data.gml"));
   }
 
   @Test

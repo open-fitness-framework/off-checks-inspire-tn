@@ -19,9 +19,10 @@ class ObjectsTest {
 
   @Test
   void indexesEveryElementWithAGml32IdWithItsLocationAndRole() throws Exception {
-    GmlSnapshot result =
-        GmlReader.create()
-            .read(SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.create(),
+            SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml")));
     assertThat(result.objects())
         .extracting(
             GmlObject::gmlId,
@@ -48,7 +49,7 @@ class ObjectsTest {
 
   @Test
   void membersAreTheRootAndChildrenOfItsPropertiesEverythingElseIsNested() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             "<base:SpatialDataSet"
@@ -77,7 +78,7 @@ class ObjectsTest {
 
   @Test
   void invalidIdsAreReportedAndNotIndexed() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -103,7 +104,7 @@ class ObjectsTest {
 
   @Test
   void duplicatesInOneFileAreReportedAndKept() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -136,7 +137,7 @@ class ObjectsTest {
         Snapshots.collection("<wfs:member><tn:A gml:id=\"x\"/><tn:A gml:id=\"y\"/></wfs:member>");
     String b =
         Snapshots.collection("<wfs:member><tn:A gml:id=\"x\"/><tn:A gml:id=\"z\"/></wfs:member>");
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(
             Snapshots.in(dir).file("a.gml", a).file("b.gml", b).file("c.gml", a).directory());
     assertThat(result.problems()).isEmpty();
@@ -159,7 +160,7 @@ class ObjectsTest {
     for (int i = 0; i < n; i++) {
       members.append("\n<tn:A gml:id=\"").append(i).append("\"/><tn:B gml:id=\"d\"/>");
     }
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(dir, Snapshots.collection("<wfs:member>" + members + "</wfs:member>"));
     assertThat(result.problemCount(ProblemCode.INVALID_GML_ID)).isEqualTo(n);
     assertThat(result.problemCount(ProblemCode.DUPLICATE_GML_ID)).isEqualTo(n - 1);
@@ -173,7 +174,7 @@ class ObjectsTest {
 
   @Test
   void objectAccessChecksTheIndex() {
-    GmlSnapshot result = Snapshots.readOne(dir, Snapshots.collection(""));
+    Streamed result = Snapshots.readOne(dir, Snapshots.collection(""));
     assertThatThrownBy(() -> result.object(0)).isInstanceOf(IndexOutOfBoundsException.class);
     assertThat(result.file("data.gml")).isPresent();
     assertThat(result.file("other.gml")).isEmpty();

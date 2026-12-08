@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** The compact storage behind the index. */
+/** The compact storage behind the lean index. */
 class StorageTest {
 
   @Test
@@ -28,60 +28,75 @@ class StorageTest {
   }
 
   @Test
-  void stringStoreKeepsSmallLargeAndNonAsciiStrings() {
-    StringStore store = new StringStore();
-    String large = "ä".repeat(300_000);
-    assertThat(store.add("")).isZero();
-    assertThat(store.add("Straße 😀")).isEqualTo(1);
-    assertThat(store.add(large)).isEqualTo(2);
-    for (int i = 0; i < 50_000; i++) {
-      store.add("RoadLink_" + i);
+  void longArrayGrowsInPages() {
+    LongArray a = new LongArray();
+    int n = 3 * 32_768 + 7;
+    for (int i = 0; i < n; i++) {
+      a.add((i * 3L) << 32);
     }
-    assertThat(store.get(0)).isEmpty();
-    assertThat(store.get(1)).isEqualTo("Straße 😀");
-    assertThat(store.get(2).equals(large)).isTrue();
-    assertThat(store.add("after")).isEqualTo(50_003);
-    assertThat(store.get(50_003)).isEqualTo("after");
-    assertThat(store.get(3 + 49_999)).isEqualTo("RoadLink_49999");
-    assertThat(store.equalsAt(1, StringStore.utf8("Straße 😀"))).isTrue();
-    assertThat(store.equalsAt(1, StringStore.utf8("Strasse"))).isFalse();
-    assertThat(store.equalsAt(3, StringStore.utf8("RoadLink_1"))).isFalse();
-    assertThat(store.size()).isEqualTo(50_004);
+    assertThat(a.size()).isEqualTo(n);
+    assertThat(a.get(0)).isZero();
+    assertThat(a.get(32_767)).isEqualTo((32_767 * 3L) << 32);
+    assertThat(a.get(n - 1)).isEqualTo(((n - 1) * 3L) << 32);
+    assertThatThrownBy(() -> a.get(n)).isInstanceOf(IndexOutOfBoundsException.class);
+    assertThatThrownBy(() -> a.get(-1)).isInstanceOf(IndexOutOfBoundsException.class);
   }
 
   @Test
-  void keyIndexChainsEntriesInOrderAndGrows() {
-    StringStore keys = new StringStore();
-    KeyIndex index = new KeyIndex(keys);
-    for (int i = 0; i < 1000; i++) {
-      String key = "k" + (i % 300);
-      int entry = keys.add(key);
-      index.add(key, entry);
+  void hash128IsMurmurHash3OfTheUtf8Bytes() {
+    Hash128 h = new Hash128();
+    h.hash("");
+    assertThat(h.high()).isZero();
+    assertThat(h.low()).isZero();
+    h.hash("The quick brown fox jumps over the lazy dog");
+    assertThat(h.high()).isEqualTo(0xe34bbc7bbc071b6cL);
+    assertThat(h.low()).isEqualTo(0x7a433ca9c49a9347L);
+    // every tail length gives a different key, and the bytes are UTF-8
+    java.util.Set<String> keys = new java.util.HashSet<>();
+    for (int i = 0; i <= 40; i++) {
+      h.hash("x".repeat(i));
+      keys.add(h.high() + "/" + h.low());
     }
-    // entries without key in the index are skipped
-    keys.add("skipped");
-    int last = keys.add("k5");
-    index.add("k5", last);
-    int distinct = index.find("k5");
-    assertThat(distinct).isEqualTo(5);
-    StringBuilder chain = new StringBuilder();
-    for (int e = index.first(distinct); e >= 0; e = index.next(e)) {
-      chain.append(e).append(' ');
-    }
-    assertThat(chain.toString()).isEqualTo("5 305 605 905 1001 ");
-    assertThat(index.find("missing")).isEqualTo(-1);
-    assertThat(index.find("skipped")).isEqualTo(-1);
+    assertThat(keys).hasSize(41);
+    h.hash("Straße");
+    long high = h.high();
+    h.hash("Straße".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    assertThat(h.high()).isEqualTo(high);
+    h.hash("Strasse");
+    assertThat(h.high()).isNotEqualTo(high);
   }
 
   @Test
-  void keyIndexSeparatesKeysWithTheSameHash() {
-    StringStore keys = new StringStore();
-    KeyIndex index = new KeyIndex(keys);
-    // "Aa" and "BB" have the same String hash code
-    index.add("Aa", keys.add("Aa"));
-    index.add("BB", keys.add("BB"));
-    assertThat(index.find("Aa")).isZero();
-    assertThat(index.find("BB")).isEqualTo(1);
+  void keyTableFindsInsertsAndGrows() {
+    KeyTable table = new KeyTable();
+    assertThat(table.probe(1, 2)).isFalse();
+    int n = 200_000;
+    for (int i = 0; i < n; i++) {
+      long l = Hash128.mix(i);
+      assertThat(table.probe(i, l)).isFalse();
+      assertThat(table.insert(i, l, i * 2, i)).isEqualTo(i);
+    }
+    assertThat(table.size()).isEqualTo(n);
+    for (int i = 0; i < n; i += 997) {
+      assertThat(table.probe(i, Hash128.mix(i))).isTrue();
+      int e = table.entry();
+      assertThat(table.object(e)).isEqualTo(i * 2);
+      assertThat(table.info(e)).isEqualTo(i);
+      table.info(e, -i);
+      assertThat(table.info(e)).isEqualTo(-i);
+    }
+    // the same low bits with another high half is another key
+    assertThat(table.probe(-5, Hash128.mix(5))).isFalse();
+    // keys that start in the same slot are probed past each other, also across the end
+    KeyTable same = new KeyTable();
+    for (int i = 0; i < 10; i++) {
+      assertThat(same.probe(i, -1L)).isFalse();
+      same.insert(i, -1L, i, 0);
+    }
+    for (int i = 0; i < 10; i++) {
+      assertThat(same.probe(i, -1L)).isTrue();
+      assertThat(same.object(same.entry())).isEqualTo(i);
+    }
   }
 
   @Test

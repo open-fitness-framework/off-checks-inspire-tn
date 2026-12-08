@@ -2,21 +2,21 @@ package org.openfitnessframework.off.checks.inspire.tn.resolution;
 
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import javax.xml.namespace.QName;
 import org.jspecify.annotations.Nullable;
 import org.openfitnessframework.off.checks.inspire.tn.gml.FileOutcome;
 import org.openfitnessframework.off.checks.inspire.tn.gml.FileResult;
-import org.openfitnessframework.off.checks.inspire.tn.gml.GmlObject;
 import org.openfitnessframework.off.checks.inspire.tn.gml.GmlSnapshot;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ObjectMatch;
 import org.openfitnessframework.off.checks.inspire.tn.gml.Reference;
 
 /**
- * Resolves references against the object index of one reading pass (PROJ-7 AC-6 to AC-13). The
- * single implementation of the resolution rules: every check that resolves references uses it with
- * the statement's {@link ResolutionParameters}.
+ * Resolves references against the lean index of the first reading pass (PROJ-7 AC-6 to AC-13,
+ * PROJ-14): ids and identifier values are compared by their 128-bit hashes. The single
+ * implementation of the resolution rules: every check that resolves references uses it with the
+ * statement's {@link ResolutionParameters}.
  *
  * <ul>
  *   <li>{@code #id}: objects with that {@code gml:id} in the referencing file; with {@link
@@ -33,8 +33,8 @@ import org.openfitnessframework.off.checks.inspire.tn.gml.Reference;
  *       {@link ResolutionCode#WRONG_TARGET_TYPE}.
  * </ul>
  *
- * <p>Values are compared exactly; fragments as written. Instances are immutable after construction
- * and may be used by one thread.
+ * <p>Values are compared exactly (by hash); fragments as written. An instance is used by one thread
+ * at a time.
  */
 public final class ReferenceResolver {
 
@@ -93,25 +93,25 @@ public final class ReferenceResolver {
     return switch (reference.form()) {
       case INVALID -> Resolution.INVALID;
       case OUTSIDE_SNAPSHOT -> Resolution.EXTERNAL;
-      case FILE -> Resolution.unresolved(ResolutionCode.NO_FRAGMENT, -1);
+      case FILE -> Resolution.unresolved(ResolutionCode.NO_FRAGMENT);
       case FILE_FRAGMENT -> {
         String path = Objects.requireNonNull(reference.resolvedPath());
         if (!reference.listed()) {
-          yield Resolution.unresolved(ResolutionCode.TARGET_FILE_NOT_IN_SNAPSHOT, -1);
+          yield Resolution.unresolved(ResolutionCode.TARGET_FILE_NOT_IN_SNAPSHOT);
         }
-        List<GmlObject> found =
-            snapshot.objectsById(path, Objects.requireNonNull(reference.fragment()));
+        ObjectMatch found =
+            snapshot.byId(snapshot.fileNumber(path), Objects.requireNonNull(reference.fragment()));
         yield judge(found, isComplete(outcomes.get(path)), targetTypes);
       }
       case LOCAL_FRAGMENT -> {
         String id = Objects.requireNonNull(reference.fragment());
-        List<GmlObject> found = snapshot.objectsById(reference.file(), id);
+        ObjectMatch found = snapshot.byId(snapshot.fileNumber(reference.file()), id);
         boolean definite;
         if (parameters.fragmentScope() == FragmentScope.FILE) {
           definite = !reference.fromIncompleteFile();
         } else {
           if (found.isEmpty()) {
-            found = snapshot.objectsById(id);
+            found = snapshot.byId(id);
           }
           definite = allComplete;
         }
@@ -122,10 +122,10 @@ public final class ReferenceResolver {
         if (!parameters.isInternal(value)) {
           yield Resolution.EXTERNAL;
         }
-        List<GmlObject> found = snapshot.objectsByIdentifier(value);
+        ObjectMatch found = snapshot.byIdentifier(value);
         String fragment = reference.fragment();
         if (found.isEmpty() && fragment != null) {
-          found = snapshot.objectsById(fragment);
+          found = snapshot.byId(fragment);
         }
         yield judge(found, allComplete, targetTypes);
       }
@@ -133,20 +133,20 @@ public final class ReferenceResolver {
   }
 
   private static Resolution judge(
-      List<GmlObject> found, boolean definite, @Nullable Collection<QName> targetTypes) {
+      ObjectMatch found, boolean definite, @Nullable Collection<QName> targetTypes) {
     if (found.isEmpty()) {
       return definite
-          ? Resolution.unresolved(ResolutionCode.TARGET_NOT_FOUND, -1)
+          ? Resolution.unresolved(ResolutionCode.TARGET_NOT_FOUND)
           : Resolution.NOT_ASSESSABLE;
     }
-    if (found.size() > 1) {
-      return Resolution.unresolved(ResolutionCode.AMBIGUOUS_TARGET, -1);
+    QName element = found.element();
+    if (found.count() > 1 || element == null) {
+      return Resolution.unresolved(ResolutionCode.AMBIGUOUS_TARGET);
     }
-    GmlObject target = found.get(0);
-    if (targetTypes != null && !targetTypes.contains(target.element())) {
-      return Resolution.unresolved(ResolutionCode.WRONG_TARGET_TYPE, target.index());
+    if (targetTypes != null && !targetTypes.contains(element)) {
+      return Resolution.wrongType(found.object(), element);
     }
-    return Resolution.resolved(target.index());
+    return Resolution.resolved(found.object(), element);
   }
 
   /** Removes leading and trailing XML whitespace, as PROJ-4 does before classifying. */

@@ -63,7 +63,7 @@ class DeterminismTest {
               new QName("urn:x-test:base", "namespace"), new QName("urn:x-test:base", "localId")),
           "{namespace}/{localId}");
 
-  private static List<Object> everything(GmlSnapshot r) {
+  private static List<Object> everything(Streamed r) {
     List<Object> all = new ArrayList<>();
     all.add(r.files());
     all.add(r.problems());
@@ -84,7 +84,7 @@ class DeterminismTest {
   @Test
   void theSameSnapshotGivesTheSameResultInAnyLocaleAndThread() throws Exception {
     SnapshotFiles files = mixedSnapshot();
-    List<Object> first = everything(GmlReader.withRules(List.of(RULE)).read(files));
+    List<Object> first = everything(Streamed.read(GmlReader.withRules(List.of(RULE)), files));
     Locale before = Locale.getDefault();
     try {
       Locale.setDefault(Locale.forLanguageTag("tr-TR"));
@@ -92,7 +92,7 @@ class DeterminismTest {
       Thread t =
           new Thread(() -> {
             try {
-              other.set(everything(GmlReader.withRules(List.of(RULE)).read(files)));
+              other.set(everything(Streamed.read(GmlReader.withRules(List.of(RULE)), files)));
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             }
@@ -103,12 +103,13 @@ class DeterminismTest {
     } finally {
       Locale.setDefault(before);
     }
-    assertThat(everything(GmlReader.withRules(List.of(RULE)).read(files))).isEqualTo(first);
+    assertThat(everything(Streamed.read(GmlReader.withRules(List.of(RULE)), files)))
+        .isEqualTo(first);
   }
 
   @Test
   void messagesContainNoElementTextAndNoAttributeValues() throws Exception {
-    GmlSnapshot result = GmlReader.withRules(List.of(RULE)).read(mixedSnapshot());
+    Streamed result = Streamed.read(GmlReader.withRules(List.of(RULE)), mixedSnapshot());
     assertThat(result.problems()).hasSizeGreaterThanOrEqualTo(7);
     for (ReadingProblem p : result.problems()) {
       assertThat(p.message())
@@ -169,7 +170,7 @@ class DeterminismTest {
         new Thread(() -> {
           started.countDown();
           try {
-            reader.read(SnapshotFiles.of(dir, List.of("big.gml")));
+            Streamed.read(reader, SnapshotFiles.of(dir, List.of("big.gml")));
             outcome.set(new AssertionError("finished"));
           } catch (Throwable e) {
             outcome.set(e);
@@ -191,7 +192,7 @@ class DeterminismTest {
     SnapshotFiles files = Snapshots.in(dir).file("a.gml", "<a/>").directory();
     Thread.currentThread().interrupt();
     try {
-      GmlReader.create().read(files);
+      Streamed.read(GmlReader.create(), files);
       throw new AssertionError("not interrupted");
     } catch (InterruptedException e) {
       assertThat(Thread.currentThread().isInterrupted()).isFalse();
@@ -256,7 +257,7 @@ class DeterminismTest {
 
   private static void assertInterrupted(GmlReader reader, SnapshotFiles files) {
     try {
-      reader.read(files);
+      Streamed.read(reader, files);
       throw new AssertionError("not interrupted");
     } catch (InterruptedException e) {
       assertThat(e).hasMessage("reading was interrupted");

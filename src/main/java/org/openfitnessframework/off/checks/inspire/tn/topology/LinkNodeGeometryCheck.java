@@ -45,7 +45,7 @@ public final class LinkNodeGeometryCheck implements Check {
 
   /** The SHA-256 of the definition document; the document never changes. */
   static final String DEFINITION_SHA_256 =
-      "14812a3e33367fc9a8f00243550a9d62440d99607efcb64ae2110f602ac652e8";
+      "49988e6587fff96f5c3ddfead9f9212d45c30c935226f13a65074adfee4a7391";
 
   /** The definition this check implements. */
   public static final ArtifactRef DEFINITION =
