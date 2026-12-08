@@ -490,6 +490,20 @@ class MeasurementTest {
   }
 
   @Test
+  void anInterruptStopsReadingWithInterruptedException() {
+    Measure.Setup s =
+        setup()
+            .file("a.gml", gml(formOfWay("A", fow(SINGLE))))
+            .bindTn(TN_RO, "formOfWay", "FormOfWayValue");
+    Thread.currentThread().interrupt();
+    try {
+      assertThatThrownBy(() -> s.run(tmp)).isInstanceOf(InterruptedException.class);
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
+  @Test
   void parametersOfAnotherShapeAreAProgrammingError() {
     assertThatThrownBy(() -> Bindings.read(Measure.json("{}")))
         .isInstanceOf(IllegalArgumentException.class);
