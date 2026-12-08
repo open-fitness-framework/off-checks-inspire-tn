@@ -196,3 +196,14 @@ Minimum: Docker with at least **2 CPUs and 3 GiB memory** (Docker Desktop: Setti
 **Changing the generator** (EC-4): run `java -cp target/test-classes:<test class path> org.openfitnessframework.off.checks.inspire.tn.performance.PerformanceMain record <work dir>` (needs about 5 GB of free disk), and commit the rewritten `datasets.json` in the same PR; `DatasetDigestsTest` fails until then.
 
 **Measured figures** (GitHub-hosted runner): recorded here with date and commit after the first run on `main`.
+
+**Known shortfall (2026-12-08, issue #28).** The design target does not yet fit the 2 GiB limit, so the full run is expected to fail with the JVM out of memory until the follow-up memory work lands. Figures from the factory job (full valid dataset, 1,000,000 links, 5.05 GB in 97 files; 2 CPUs; OFE JVM options, 1.5 GiB heap; each check alone, parallelism 1):
+
+| Check | Wall time | Memory | Result |
+|---|---|---|---|
+| schema conformity | 139 s | heap peak 0.45 GiB | passed |
+| codelist conformance | 64 s | heap peak 0.10 GiB | value 1 |
+| reference resolution | 90 s (larger heap) | out of memory at 1.5 GiB heap; live heap up to 1.62 GiB | passed with a larger heap |
+| link–node geometry | 102 s (2.5 GiB heap) | out of memory at 1.5 GiB heap; live heap up to 1.79 GiB | passed with a larger heap |
+
+All four together (parallelism 2, 1.5 GiB heap): out of memory. Times are well within the 5-minute budget; the memory is in the shared object index (PROJ-4) used by reference resolution and link–node geometry. Decision of the project owner (issue #28, option B): the measuring job is merged as built and reports the failure honestly; a separate spec introduces a lean resolution index (references resolved in a second reading pass, ids and identifiers as 128-bit hashes, only possible targets indexed; each of the two checks at most about 0.4 GiB live at the design target, PROJ-4's scaled budget test tightened). The full run is repeated on `main` once that has landed. Until then a red performance run also blocks the release workflow (PROJ-12) by design.
