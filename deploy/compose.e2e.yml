@@ -1,0 +1,108 @@
+# deploy/compose.e2e.yml: the service path of the end-to-end tests (PROJ-9 AC-14, AC-15).
+#
+# `ofe serve` and `ofe runner` from the derived image (deploy/derived-image/Dockerfile) with the
+# runner settings of the pinned OFE release (off-engine v0.2.0: deploy/compose.test.yml and
+# docs/operations.md section 1, runner protocol v4 with check workers). Every value here is a test
+# value, not a secret; the signing key is generated at every container start.
+#
+# Started by ServicePathIT (CI job "Service path (Docker)" in .github/workflows/ci.yml), which
+# supplies:
+#   IMAGE                  the derived image
+#   OFE_PORT               the port `ofe serve` listens on (loopback of the host)
+#   OFE_GATEWAY_JWKS_URL   the test gateway's JWKS (plain HTTP on loopback)
+#   OFE_E2E_CA_FILE        the CA of the test's HTTPS data server, generated at test time
+# The test serves the JWKS and the fixtures on the host's loopback, so the `ofe` service uses the
+# host network; the runner has no network at all.
+#
+# No plug-in allowlist: `ofe serve` and `ofe runner` log `checks.allowlist_missing` (expected here;
+# the operator Compose example of PROJ-11 sets one).
+services:
+  runner:
+    image: ${IMAGE:?IMAGE is the derived image}
+    command: ["ofe", "runner"]
+    # Check code runs here: user ofe-runner (sharing the group ofe), no network, no secrets,
+    # read-only root filesystem, no capabilities, memory, CPU and process limits. Plug-in and
+    # artifact directories come from the image (OFE_PLUGIN_DIR, OFE_ARTIFACT_DIRS), the same as in
+    # the `ofe` service. Memory: runner process (512 MiB heap) plus one check worker each for the
+    # built-in checks and for this plug-in (512 MiB heap each), so 3 GiB.
+    user: "10002:10001"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 1.0
+    pids_limit: 1024
+    environment:
+      OFE_JOB_DIR: /var/lib/ofe/jobs
+      OFE_CHECK_WORKER_MAX_HEAP: "536870912"
+      JAVA_OPTS: "-Xmx512m -XX:+ExitOnOutOfMemoryError -XX:+DisableAttachMechanism -XX:-UsePerfData"
+    volumes:
+      - jobs:/var/lib/ofe/jobs
+    healthcheck:
+      # Alive with its registry loaded; uses neither network nor the socket.
+      test: ["CMD", "ofe", "runner", "--probe"]
+      interval: 5s
+      timeout: 15s
+      retries: 30
+      start_period: 5s
+
+  ofe:
+    image: ${IMAGE:?IMAGE is the derived image}
+    # The issuer's signing key is generated at every container start into the tmpfs: no key is
+    # ever committed, and the test reads the public key from /.well-known/jwks.json.
+    command:
+      - sh
+      - -c
+      - >-
+        ofe keys generate --issuer "$$OFE_ISSUER" --out "$$OFE_SIGNING_KEY_FILE"
+        && exec ofe serve
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m
+    environment:
+      PORT: ${OFE_PORT:-8080}
+      OFE_BIND: 127.0.0.1
+      OFE_DATA_DIR: /var/lib/ofe/data
+      OFE_JOB_DIR: /var/lib/ofe/jobs
+      OFE_ISSUER: https://ofe.test.example/issuer
+      OFE_SIGNING_KEY_FILE: /tmp/signing-key.jwk
+      OFE_PUBLIC_BASE_URL: https://ofe.test.example/
+      OFE_GATEWAY_ISSUER: https://gateway.test.example
+      OFE_GATEWAY_AUDIENCE: https://ofe.test.example/
+      OFE_GATEWAY_JWKS_URL: ${OFE_GATEWAY_JWKS_URL:?OFE_GATEWAY_JWKS_URL is the test gateway's JWKS}
+      OFE_GATEWAY_ROLE_CLAIM: roles
+      OFE_GATEWAY_ROLE_VALUE: "ofe:submit"
+      # The fixtures come from the test's HTTPS server on the host's loopback.
+      OFE_DOWNLOAD_ALLOWLIST: localhost
+      OFE_DOWNLOAD_CA_FILE: /run/ofe-e2e/ca.pem
+      # Checks run in the runner (the default of serve); /readyz is 200 only after the runner's
+      # hello matches (no RUNNER_MISMATCH).
+      OFE_CHECKS_RUNNER: remote
+      OFE_JOB_WORKERS: "1"
+    volumes:
+      - data:/var/lib/ofe/data
+      - jobs:/var/lib/ofe/jobs
+      - ${OFE_E2E_CA_FILE:?OFE_E2E_CA_FILE is the test CA}:/run/ofe-e2e/ca.pem:ro
+    healthcheck:
+      # Liveness only; the image has no curl, so its Python 3 makes the request.
+      test:
+        - CMD
+        - sh
+        - -c
+        - "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:$$PORT/livez', timeout=3)\""
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    depends_on:
+      runner:
+        condition: service_healthy
+
+volumes:
+  data:
+  jobs:

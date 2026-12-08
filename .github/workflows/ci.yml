@@ -86,3 +86,58 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: warn
           retention-days: 14
+
+  # The service path of the end-to-end tests (PROJ-9 AC-13 to AC-16): builds the derived image
+  # (deploy/derived-image/Dockerfile) from the released OFE image, starts `ofe serve` and
+  # `ofe runner` with deploy/compose.e2e.yml and assesses fixtures through the job API
+  # (ServicePathIT). Needs Docker, which the factory's job image lacks, so it runs here. Not a
+  # required status check; skipped for documentation-only changes like the checks above.
+  service-path:
+    name: Service path (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Detect a documentation-only change
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: .github/scripts/docs-only "$BASE" "$GITHUB_SHA"
+
+      - name: Documentation-only change, service path skipped
+        if: steps.scope.outputs.docs_only == 'true'
+        run: |
+          echo "Only docs/**, features/** or root *.md files changed: the service path is skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Java (Temurin, .java-version)
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - name: Maven repository and wrapper cache
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+
+      # Packages the plug-in JAR and runs only ServicePathIT; the unit tests, the CLI path and
+      # the quality gates run in the checks jobs above.
+      - name: Service path (derived image, serve and runner, job API)
+        if: steps.scope.outputs.docs_only != 'true'
+        run: >-
+          ./mvnw -B verify
+          -Dofe.e2e.service=true
+          -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test=ServicePathIT -Dfailsafe.failIfNoSpecifiedTests=false
+          -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true

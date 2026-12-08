@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Lints the Dockerfiles of this repository (deploy/**/Dockerfile) with a pinned hadolint,
+# failing on errors only (`--failure-threshold error`, PROJ-9 AC-13).
+#
+# The binary is downloaded once from the hadolint GitHub release, verified against the
+# SHA-256 values below and cached in ${XDG_CACHE_HOME:-~/.cache}/off-checks-inspire-tn-tools.
+# Locally, in the factory and in CI the exact same version runs.
+#
+#   .github/scripts/hadolint
+set -euo pipefail
+
+HADOLINT_VERSION=2.12.0
+
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    HL_ARCH=Linux-x86_64
+    HL_SHA256=56de6d5e5ec427e17b74fa48d51271c7fc0d61244bf5c90e828aab8362d55010
+    ;;
+  Linux-aarch64 | Linux-arm64)
+    HL_ARCH=Linux-arm64
+    HL_SHA256=5798551bf19f33951881f15eb238f90aef023f11e7ec7e9f4c37961cb87c5df6
+    ;;
+  *)
+    echo "hadolint: unsupported platform $(uname -s)-$(uname -m)" >&2
+    exit 2
+    ;;
+esac
+
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/off-checks-inspire-tn-tools"
+HL="$CACHE/hadolint-$HADOLINT_VERSION-$HL_ARCH/hadolint"
+
+if [ ! -x "$HL" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -sSfL --retry 3 -o "$tmp/hadolint" \
+    "https://github.com/hadolint/hadolint/releases/download/v$HADOLINT_VERSION/hadolint-$HL_ARCH"
+  if ! echo "$HL_SHA256  $tmp/hadolint" | sha256sum -c --status -; then
+    echo "hadolint: checksum mismatch for hadolint $HADOLINT_VERSION ($HL_ARCH)" >&2
+    exit 1
+  fi
+  chmod +x "$tmp/hadolint"
+  mkdir -p "$(dirname "$HL")"
+  mv "$tmp/hadolint" "$HL"
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+
+mapfile -t FILES < <(git ls-files --cached --others --exclude-standard -- 'deploy/**Dockerfile' 'deploy/Dockerfile')
+if [ ${#FILES[@]} -eq 0 ]; then
+  echo "hadolint: no Dockerfile under deploy/" >&2
+  exit 1
+fi
+for f in "${FILES[@]}"; do
+  echo "hadolint: $f"
+done
+"$HL" --failure-threshold error "${FILES[@]}"
