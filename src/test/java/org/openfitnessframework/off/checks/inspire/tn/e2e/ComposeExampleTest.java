@@ -78,6 +78,22 @@ class ComposeExampleTest {
     assertThat(RUNNER).contains("built-in checks").contains("1.2 GiB");
   }
 
+  /**
+   * PROJ-15 AC-5: the measured settings. The runner has 2 CPUs, and both services run at most two
+   * statements at once, whatever the host's CPUs: the runner runs them, and the OFE sets a job's
+   * deadline from its own limit. A comment says why.
+   */
+  @Test
+  void bothServicesRunAtMostTwoStatementsAtOnceAndTheRunnerHasTwoCpus() {
+    assertThat(RUNNER).contains("cpus: 2.0").contains("OFE_CHECK_PARALLELISM: \"2\"");
+    assertThat(OFE).contains("OFE_CHECK_PARALLELISM: \"2\"").doesNotContain("cpus:");
+    assertThat(COMPOSE_TEXT.split("OFE_CHECK_PARALLELISM:", -1)).hasSize(3);
+    assertThat(RUNNER)
+        .contains("These are the measured settings")
+        .contains("larger checkWorkerMaxHeap and mem_limit");
+    assertThat(OFE).contains("sets a job's deadline from its own limit");
+  }
+
   @Test
   void thePluginAndArtifactDirectoriesAreReadOnlyInBothServices() {
     for (String service : List.of(RUNNER, OFE)) {
