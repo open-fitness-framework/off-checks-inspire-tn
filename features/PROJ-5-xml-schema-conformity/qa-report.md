@@ -79,3 +79,4 @@
 
 ## Screenshots
 None. This is a library plug-in without a UI.
+- The CI matrix showed that Java 25 compiles a schema document with a `DOCTYPE` although the schema factory's `disallow-doctype-decl` feature is set (Java 21 refuses it). The check now detects a document type declaration in every bundle schema itself and reports `SCHEMA_BUNDLE_INVALID` (`SCHEMA_SET_DOES_NOT_COMPILE`) on every JDK. Tested for an imported and an entry schema; green on Java 21 and 25 in CI.
