@@ -71,14 +71,17 @@ Follows off-engine's and off-core's API guide:
 
 ## README (template guide)
 
-The README is the guide for plug-in authors and operators, in this order:
+The README is the guide for plug-in authors, operators and profile authors, in this order (decided on PROJ-11):
 1. What the plug-in checks and what it does not say.
-2. Layout of the repository.
-3. Build: `./mvnw -B verify`, the shaded JAR, relocation.
-4. Manifest and digests: the plug-in manifest, the service file, the definition digest tests.
-5. Tests: unit, integration through `off-engine-core`, end-to-end with the `ofe` JAR, performance.
-6. Installing in an OFE: CLI, `ofe serve` with the check runner (plug-in and artifact directories mounted read-only into both containers, identical bytes), derived image.
-7. Trust: what runs where, with and without PROJ-19.
-8. Measured limits.
-9. How to replace the checks with your own.
-10. Third-party files and their terms (`NOTICE`).
+2. Using the checks in a profile: the definitions (ids, versions, kinds), where their digests come from (never copied into the README), the pinned artifacts, the example profile.
+3. Layout of the repository, with the generic packages marked as reusable.
+4. Build: `./mvnw -B verify`, the shaded JAR, relocation.
+5. Manifest and digests: the plug-in manifest, the service file, the definition digest tests.
+6. Tests: unit, integration through `off-engine-core`, end-to-end with the `ofe` JAR, performance.
+7. Installing in an OFE: CLI, `ofe serve` with the check runner (plug-in and artifact directories mounted read-only into both containers, identical bytes, plug-in allowlist), derived image.
+8. Trust: what runs where, with and without PROJ-19.
+9. Measured limits and the runner sizing.
+10. How to replace the checks with your own.
+11. Third-party files and their terms (`NOTICE`).
+
+The README's runnable commands, its links and the Compose example are tested, so a change to the README is not documentation-only.
