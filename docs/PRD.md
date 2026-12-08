@@ -23,7 +23,7 @@ The first version delivers four checks, each implementing one OFF `AssertionDefi
 
 - `ofe checks list --plugin-dir …` with the first OFE release that contains PROJ-19 lists the four checks with their definitions and digests from the plug-in manifest, without running plug-in code, and `ofe checks list --verify` confirms that the classes match the manifest.
 - `ofe assess` with the example profile on the valid fixture produces a report in which all four statements pass. Each broken fixture changes exactly the record it targets.
-- The reports verify with `off-core` and with the `off-conformance` issuer checks.
+- The reports verify with `off-core`, and evaluating them with `off-core` against the example profile gives the expected decisions: FIT for the valid fixtures, NOT_FIT on exactly the broken requirement (PROJ-9).
 - The same assessment runs through `ofe serve` and `ofe runner` with the plug-in and artifact directories mounted read-only, and gives the same records as the CLI.
 - No check opens a network connection or starts a process: forbidden-apis rules in the build and a test without network.
 - **Limits:** each check assesses the design target, 1 million road links with their nodes and network properties (about 5 GB of GML in up to 100 files), within the OFE's default deadline of 10 minutes on 2 CPUs and within a 2 GiB runner memory limit. A scaled-down run proves the scaling on every pull request; the full run is a manual workflow before each release. The README documents the measured figures.
