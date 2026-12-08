@@ -4,10 +4,10 @@
 **Tested on:** 2026-12-07 · **Commit:** branch `factory/14` (see the PR for the verified commit)
 
 ## Result
-**Production-ready:** Yes for the code. One open decision on AC-27 (B-1) is put to the human as a question.
-- Acceptance criteria: 27 of 28 fully passed. AC-27 passed in 5 of its 6 cases; the 6th case cannot be reached through the engine (B-1).
+**Production-ready:** Yes. The AC-27 empty-directory case (B-1) was decided by the human on 2026-12-08 (answer A): the engine's refusal is intended.
+- Acceptance criteria: 28 of 28 passed. For AC-27's empty-directory case, the human's decision applies (B-1).
 - Edge cases: 12 of 12 passed
-- Bugs: Critical 0 · High 0 · Medium 1 (B-1, contract conflict with the engine) · Low 0. Two defects found during QA were fixed (see "Fixed during QA").
+- Bugs: Critical 0 · High 0 · Medium 0 · Low 0 (B-1 resolved by decision). Two defects found during QA were fixed (see "Fixed during QA").
 
 ## Acceptance Criteria
 - ✅ AC-1: the definition is read and validated with off-core; its id and `kind` `test` are correct. The `parameterSchema` has exactly `schema` and `entrySchemas`, both required, with `additionalProperties: false` at every level. The document does not contain "INSPIRE" in any case (`XmlSchemaConformityCheckTest`).
@@ -36,7 +36,7 @@
 - ✅ AC-24: through the engine, offline, with both entry schemas, the valid fixture passes, so the closure compiles.
 - ✅ AC-25: the NOTICE groups (INSPIRE CC BY 4.0 / 2011/833/EU, OGC, ISO 19139 "not yet confirmed", W3C) and the GML 3.2.2 note are present.
 - ✅ AC-26: the script compares (prints a diff per URL) and writes with `--write`. Neither `pom.xml` nor `.github/` reference it.
-- ❌ AC-27 (5 of 6 cases): through the engine, valid single file ✅, split files ✅, one error with exactly one group ✅, DOCTYPE gives cantTell `FILE_NOT_ASSESSABLE` ✅, and no bundle gives `SCHEMA_BUNDLE_UNAVAILABLE` ✅. An empty directory does not reach the check (B-1).
+- ✅ AC-27: through the engine, valid single file ✅, split files ✅, one error with exactly one group ✅, DOCTYPE gives cantTell `FILE_NOT_ASSESSABLE` ✅, and no bundle gives `SCHEMA_BUNDLE_UNAVAILABLE` ✅. An empty directory cannot be bound (off-engine PROJ-4 AC-11, `EMPTY_SNAPSHOT`); per the human's decision the IT pins this refusal and `inapplicable` is tested directly on the check (B-1).
 - ✅ AC-28: 100,000 generated links (12 files, 203.2 MiB) in a JVM with `-Xmx512m` completed with no out-of-memory error. The heap pool peak was 173.5 MiB and the run took 11.6 s (`target/schema-validation-budget.txt`). PROJ-4's generator output is not schema-valid (300,036 errors in 6 groups), which also exercises the caps at scale.
 
 ## Edge Cases
@@ -54,7 +54,7 @@
 - ✅ EC-12: errors followed by a limit stop make the file `invalid`, and both the errors and the problem are listed.
 
 ## Bugs
-- **B-1 (Medium, contract conflict, not a code defect):** AC-27 expects an empty directory snapshot to give `earl:inapplicable` through the engine harness. off-engine 0.1.0 refuses such an order before any check runs (`EMPTY_SNAPSHOT`, `OffEngine` after the snapshot scan). · Steps: run the IT with `Snapshot.directory(<empty dir>)` · Expected: a record with `earl:inapplicable` · Actual: the engine rejects the order. The check's own rule (no files gives inapplicable) holds and is tested directly. The IT currently pins the engine's refusal. The handling is put to the human as a question.
+- **B-1 (Medium, contract conflict, not a code defect):** AC-27 expects an empty directory snapshot to give `earl:inapplicable` through the engine harness. off-engine 0.1.0 refuses such an order before any check runs (`EMPTY_SNAPSHOT`, `OffEngine` after the snapshot scan). · Steps: run the IT with `Snapshot.directory(<empty dir>)` · Expected: a record with `earl:inapplicable` · Actual: the engine rejects the order. The check's own rule (no files gives inapplicable) holds and is tested directly. **Resolved (2026-12-08, answer A):** the refusal is intended because an empty directory cannot be bound at all (off-engine PROJ-4 AC-11). The direct unit test for `inapplicable` and the IT that pins `EMPTY_SNAPSHOT` stay; no off-engine issue is needed.
 
 ## Fixed during QA
 - The bundle digest depended on the time zone: at 1980-01-01 00:00:00 the JDK writes an extended timestamp in the local zone. The bundle was rebuilt at 00:00:02; it now has the same digest in UTC, Europe/Berlin, America/New_York and Asia/Tokyo, and the fresh download reproduces it.
