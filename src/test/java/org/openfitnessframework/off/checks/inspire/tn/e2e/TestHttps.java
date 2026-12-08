@@ -1,0 +1,237 @@
+package org.openfitnessframework.off.checks.inspire.tn.e2e;
+
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+
+/**
+ * An HTTPS server on the host's loopback that serves fixtures to the OFE's downloader (off-engine
+ * PROJ-12: orders name their data by https URL). Its CA and server certificate ({@code localhost})
+ * are generated at test time with the JDK's {@code keytool} in a temporary folder, with a random
+ * store password; the CA certificate is handed to the OFE as {@code OFE_DOWNLOAD_CA_FILE}. Nothing
+ * of it is committed.
+ */
+final class TestHttps implements AutoCloseable {
+
+  private final Path caPem;
+  private final HttpsServer server;
+
+  /**
+   * Generates the certificates and serves the files.
+   *
+   * @param dir an empty temporary folder
+   * @param files the URL path (starting with {@code /}) and file of each served file
+   */
+  TestHttps(Path dir, Map<String, Path> files) {
+    try {
+      String password = HexFormat.of().formatHex(new SecureRandom().generateSeed(16));
+      Path ca = dir.resolve("ca.p12");
+      Path store = dir.resolve("server.p12");
+      caPem = dir.resolve("ca.pem");
+      Path csr = dir.resolve("server.csr");
+      Path cert = dir.resolve("server.pem");
+      keytool(
+          dir,
+          "-genkeypair",
+          "-alias",
+          "ca",
+          "-keyalg",
+          "EC",
+          "-groupname",
+          "secp256r1",
+          "-dname",
+          "CN=off-checks-inspire-tn e2e test CA",
+          "-ext",
+          "bc:c",
+          "-validity",
+          "2",
+          "-keystore",
+          ca.toString(),
+          "-storetype",
+          "PKCS12",
+          "-storepass",
+          password);
+      keytool(
+          dir,
+          "-exportcert",
+          "-rfc",
+          "-alias",
+          "ca",
+          "-keystore",
+          ca.toString(),
+          "-storepass",
+          password,
+          "-file",
+          caPem.toString());
+      keytool(
+          dir,
+          "-genkeypair",
+          "-alias",
+          "server",
+          "-keyalg",
+          "EC",
+          "-groupname",
+          "secp256r1",
+          "-dname",
+          "CN=localhost",
+          "-validity",
+          "2",
+          "-keystore",
+          store.toString(),
+          "-storetype",
+          "PKCS12",
+          "-storepass",
+          password);
+      keytool(
+          dir,
+          "-certreq",
+          "-alias",
+          "server",
+          "-keystore",
+          store.toString(),
+          "-storepass",
+          password,
+          "-file",
+          csr.toString());
+      keytool(
+          dir,
+          "-gencert",
+          "-rfc",
+          "-alias",
+          "ca",
+          "-keystore",
+          ca.toString(),
+          "-storepass",
+          password,
+          "-infile",
+          csr.toString(),
+          "-outfile",
+          cert.toString(),
+          "-ext",
+          "san=dns:localhost",
+          "-ext",
+          "eku=serverAuth",
+          "-validity",
+          "2");
+      keytool(
+          dir,
+          "-importcert",
+          "-noprompt",
+          "-alias",
+          "ca",
+          "-keystore",
+          store.toString(),
+          "-storepass",
+          password,
+          "-file",
+          caPem.toString());
+      keytool(
+          dir,
+          "-importcert",
+          "-alias",
+          "server",
+          "-keystore",
+          store.toString(),
+          "-storepass",
+          password,
+          "-file",
+          cert.toString());
+      // The OFE in its container (another user) reads the CA certificate through a bind mount
+      Files.setPosixFilePermissions(caPem, PosixFilePermissions.fromString("rw-r--r--"));
+
+      KeyStore keys = KeyStore.getInstance("PKCS12");
+      try (InputStream in = Files.newInputStream(store)) {
+        keys.load(in, password.toCharArray());
+      }
+      KeyManagerFactory kmf =
+          KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      kmf.init(keys, password.toCharArray());
+      SSLContext tls = SSLContext.getInstance("TLS");
+      tls.init(kmf.getKeyManagers(), null, null);
+
+      server = HttpsServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+      server.setHttpsConfigurator(new HttpsConfigurator(tls));
+      for (Map.Entry<String, Path> e : files.entrySet()) {
+        byte[] bytes = Files.readAllBytes(e.getValue());
+        server.createContext(
+            e.getKey(),
+            exchange -> {
+              exchange.getResponseHeaders().set("Content-Type", "application/gml+xml");
+              exchange.sendResponseHeaders(200, bytes.length);
+              try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+              }
+            });
+      }
+      server.start();
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException(e);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void keytool(Path dir, String... args) throws IOException {
+    List<String> command = new ArrayList<>();
+    command.add(Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
+    command.addAll(List.of(args));
+    Path log = Files.createTempFile(dir, "keytool", ".log");
+    Process process =
+        new ProcessBuilder(command)
+            .directory(dir.toFile())
+            .redirectErrorStream(true)
+            .redirectOutput(log.toFile())
+            .start();
+    try {
+      if (!process.waitFor(60, TimeUnit.SECONDS) || process.exitValue() != 0) {
+        process.destroyForcibly();
+        throw new AssertionError("keytool " + args[0] + " failed: " + Files.readString(log));
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * The CA certificate (PEM).
+   *
+   * @return the file
+   */
+  Path caPem() {
+    return caPem;
+  }
+
+  /**
+   * The https URL of a served path, with the host name {@code localhost}.
+   *
+   * @param path the path
+   * @return the URL
+   */
+  String url(String path) {
+    return "https://localhost:" + server.getAddress().getPort() + path;
+  }
+
+  @Override
+  public void close() {
+    server.stop(0);
+  }
+}
