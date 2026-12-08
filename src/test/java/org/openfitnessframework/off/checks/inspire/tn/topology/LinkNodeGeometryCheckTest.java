@@ -147,7 +147,17 @@ class LinkNodeGeometryCheckTest {
     assertThat(text(tolerance, "additionalProperties")).contains("false");
     assertThat(strings(Objects.requireNonNull(tolerance.members().get("required"))))
         .containsExactly("value", "unit");
-    assertThat(text(object(tolerance, "properties", "value"), "exclusiveMinimum")).contains("0");
+    JsonObject value = object(tolerance, "properties", "value");
+    assertThat(text(value, "type")).contains("string");
+    // OFF 0.3 section 4.1: parameters carry integers only, so a fractional tolerance is a
+    // decimal string greater than 0.
+    java.util.regex.Pattern decimal =
+        java.util.regex.Pattern.compile(
+            ((JsonString) Objects.requireNonNull(value.members().get("pattern"))).value());
+    assertThat(java.util.List.of("0.5", "2", "10.25", "0.0001"))
+        .allMatch(t -> decimal.matcher(t).find());
+    assertThat(java.util.List.of("0", "0.0", "00.5", "01", ".5", "1.", "-1", "1e3", " 1"))
+        .noneMatch(t -> decimal.matcher(t).find());
     assertThat(text(object(tolerance, "properties", "unit"), "const"))
         .contains("http://qudt.org/vocab/unit/M");
 

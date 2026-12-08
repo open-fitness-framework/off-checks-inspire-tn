@@ -723,7 +723,7 @@ class LinkNodeGeometryTest {
     assertThat(run.occurrences(0)).hasSize(2);
     assertThat(run.total("groupsOmitted")).isZero();
     assertThat(run.evidence()).contains("\"truncated\": true");
-    assertThat(run.evidence()).contains("\"value\": 0.0001");
+    assertThat(run.evidence()).contains("\"value\": \"0.0001\"");
   }
 
   @Test

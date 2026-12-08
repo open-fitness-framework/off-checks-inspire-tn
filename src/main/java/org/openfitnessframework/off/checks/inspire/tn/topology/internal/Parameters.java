@@ -7,7 +7,6 @@ import java.util.Objects;
 import javax.xml.namespace.QName;
 import org.openfitnessframework.off.checks.inspire.tn.resolution.ResolutionParameters;
 import org.openfitnessframework.off.core.json.JsonArray;
-import org.openfitnessframework.off.core.json.JsonNumber;
 import org.openfitnessframework.off.core.json.JsonObject;
 import org.openfitnessframework.off.core.json.JsonString;
 import org.openfitnessframework.off.core.json.JsonValue;
@@ -17,7 +16,7 @@ import org.openfitnessframework.off.core.json.JsonValue;
  *
  * @param linkTypes the element names of links, in the order given
  * @param nodeTypes the element names of nodes, in the order given
- * @param tolerance the tolerance value in metres, greater than 0
+ * @param tolerance the tolerance value in metres, greater than 0, exactly as the decimal string
  * @param unit the tolerance's unit ({@value #METRE})
  * @param projectedCrs the profile's projected CRS URIs, in the order given; empty if absent
  * @param resolution the resolution parameters shared with PROJ-7
@@ -55,11 +54,11 @@ record Parameters(
     List<QName> links = names(parameters.members().get("linkTypes"), "linkTypes");
     List<QName> nodes = names(parameters.members().get("nodeTypes"), "nodeTypes");
     if (!(parameters.members().get("tolerance") instanceof JsonObject tolerance)
-        || !(tolerance.members().get("value") instanceof JsonNumber value)
+        || !(tolerance.members().get("value") instanceof JsonString value)
         || !(tolerance.members().get("unit") instanceof JsonString unit)) {
       throw new IllegalArgumentException("tolerance needs a value and a unit");
     }
-    BigDecimal v = value.bigDecimalValue();
+    BigDecimal v = decimal(value.value());
     if (v.signum() <= 0 || !unit.value().equals(METRE)) {
       throw new IllegalArgumentException("tolerance must be a positive number of metres");
     }
@@ -78,6 +77,24 @@ record Parameters(
     }
     return new Parameters(
         links, nodes, v, unit.value(), projected, ResolutionParameters.read(parameters));
+  }
+
+  /** OFF decimal notation: no sign, no exponent, no leading zeros, digits after a point. */
+  private static final java.util.regex.Pattern DECIMAL =
+      java.util.regex.Pattern.compile("(0|[1-9][0-9]*)(\\.[0-9]+)?");
+
+  /**
+   * Reads a tolerance value written as an OFF decimal string, for example {@code "0.5"}.
+   *
+   * @param text the string
+   * @return its exact value
+   * @throws IllegalArgumentException if the string is not in decimal notation
+   */
+  static BigDecimal decimal(String text) {
+    if (!DECIMAL.matcher(text).matches()) {
+      throw new IllegalArgumentException("tolerance value must be a decimal string");
+    }
+    return new BigDecimal(text);
   }
 
   private static List<QName> names(

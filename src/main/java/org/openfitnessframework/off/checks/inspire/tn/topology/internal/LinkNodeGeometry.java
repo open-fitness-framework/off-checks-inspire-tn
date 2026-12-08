@@ -904,7 +904,7 @@ public final class LinkNodeGeometry {
       writeNames(out, "linkTypes", parameters.linkTypes());
       writeNames(out, "nodeTypes", parameters.nodeTypes());
       out.name("tolerance").beginObject();
-      out.member("value", parameters.tolerance());
+      out.member("value", parameters.tolerance().toPlainString());
       out.member("unit", parameters.unit());
       out.endObject();
       out.name("projectedCrs").beginArray();

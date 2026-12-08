@@ -1,6 +1,7 @@
 package org.openfitnessframework.off.checks.inspire.tn.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterAll;
@@ -45,7 +46,7 @@ class LinkNodeGeometryIT {
             .append(TN_RO)
             .append("\", \"localName\": \"RoadLink\"}], \"nodeTypes\": [{\"namespace\": \"")
             .append(TN_RO)
-            .append("\", \"localName\": \"RoadNode\"}], \"tolerance\": {\"value\": 0.5,")
+            .append("\", \"localName\": \"RoadNode\"}], \"tolerance\": {\"value\": \"0.5\",")
             .append(" \"unit\": \"http://qudt.org/vocab/unit/M\"}");
     for (String e : extra) {
       sb.append(", ").append(e);
@@ -201,12 +202,23 @@ class LinkNodeGeometryIT {
 
   @Test
   void theEngineRejectsAToleranceInAnotherUnit() {
-    RecordResult record =
-        assess(
-            topology("near"),
-            parameters()
-                .replace("http://qudt.org/vocab/unit/M", "http://qudt.org/vocab/unit/KiloM"));
-    assertThat(record.outcome()).isNotEqualTo(Outcome.PASSED);
+    String kilometres =
+        parameters().replace("http://qudt.org/vocab/unit/M", "http://qudt.org/vocab/unit/KiloM");
+    assertThatThrownBy(() -> assess(topology("near"), kilometres))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("tolerance/unit");
+  }
+
+  @Test
+  void theEngineRejectsAToleranceWrittenAsAJsonNumber() {
+    String number = parameters().replace("\"value\": \"0.5\"", "\"value\": 1");
+    assertThatThrownBy(() -> assess(topology("near"), number))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("tolerance/value");
+    String zero = parameters().replace("\"value\": \"0.5\"", "\"value\": \"0.0\"");
+    assertThatThrownBy(() -> assess(topology("near"), zero))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("tolerance/value");
   }
 
   @Test
