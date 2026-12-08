@@ -1,11 +1,13 @@
 # Project-owned performance run for off-checks-inspire-tn (PROJ-10): the four checks in one
 # assessment on the design target (1 million road links, about 5 GB of GML), in a container of
-# 2 CPUs and 2 GiB, on a standard GitHub-hosted runner. Builds and measures only: nothing is
-# published or deployed.
+# 2 CPUs and 2 GiB, on a standard GitHub-hosted runner; and (PROJ-15) the same data as one job
+# through `ofe serve` and the check runner of deploy/compose.yml, the runner layout. Builds and
+# measures only: nothing is published or deployed.
 #
 # Started by hand for any branch (Actions > Performance > Run workflow), and called by the
 # release workflow of PROJ-12 before anything is published (`uses: ./.github/workflows/performance.yml`).
-# Not run on pull requests or on a schedule; the per-check scaled budget tests guard every build.
+# Not run on pull requests or on a schedule at full size; the per-check scaled budget tests guard
+# every build, and the CI job "Service path (Docker)" runs both layouts at the small size.
 #
 # Everything a run does is in scripts/performance, which runs the same way on a local machine
 # with Docker; this workflow only provides Java, the Maven cache and the artifact upload. The
@@ -48,7 +50,7 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-
 
-      - name: Run the design target in 2 CPUs and 2 GiB
+      - name: Run the design target in 2 CPUs and 2 GiB, in-process and in the runner layout
         run: scripts/performance --size full --out "$RUNNER_TEMP/performance"
 
       - name: Upload the results

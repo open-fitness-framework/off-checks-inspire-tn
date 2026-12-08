@@ -1,0 +1,46 @@
+# Test values for the runner layout of the performance run (PROJ-15 AC-2), laid over the operator
+# example by scripts/performance: `docker compose --file deploy/compose.yml --file
+# scripts/performance-image/compose.runner-layout.yml`. deploy/compose.yml stays the operator
+# example, and its runner settings (CPUs, memory, heaps, statements at once) are the measured ones:
+# nothing here changes a limit or a setting of the runner. Every value here is a test value, not a
+# secret.
+#
+# As in PROJ-11's ComposeExampleIT, the run serves the gateway JWKS and the dataset (HTTPS with a CA
+# generated at run time) on the host's loopback, from a helper container on the host network, so
+# the `ofe` service uses the host network; the runner keeps no network at all. Evidence is served
+# by `ofe serve` below the test public base URL, so the run can compare every count of the evidence
+# with the planted defects. The script supplies:
+#   OFE_PORT               the port `ofe serve` listens on (loopback of the host)
+#   OFE_GATEWAY_JWKS_URL   the test gateway's JWKS (plain HTTP on loopback)
+#   OFE_E2E_CA_FILE        the CA of the run's HTTPS data server
+# and the four inputs of deploy/compose.yml (the run's plug-in JAR, artifacts/, the JAR's SHA-256 as
+# the allowlist entry and a signing key generated with the OFE image).
+services:
+  ofe:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PORT: ${OFE_PORT:?OFE_PORT is the test port}
+      OFE_BIND: 127.0.0.1
+      OFE_ISSUER: https://ofe.test.example/issuer
+      OFE_PUBLIC_BASE_URL: https://ofe.test.example/
+      OFE_EVIDENCE_BASE_URL: https://ofe.test.example/evidence/
+      OFE_GATEWAY_ISSUER: https://gateway.test.example
+      OFE_GATEWAY_AUDIENCE: https://ofe.test.example/
+      OFE_GATEWAY_JWKS_URL: ${OFE_GATEWAY_JWKS_URL:?OFE_GATEWAY_JWKS_URL is the test gateway's JWKS}
+      OFE_DOWNLOAD_ALLOWLIST: localhost
+      OFE_DOWNLOAD_CA_FILE: /run/ofe-e2e/ca.pem
+    volumes:
+      - ${OFE_E2E_CA_FILE:?OFE_E2E_CA_FILE is the test CA}:/run/ofe-e2e/ca.pem:ro
+    healthcheck:
+      test: !override
+        - CMD
+        - sh
+        - -c
+        - "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:$$PORT/livez', timeout=3)\""
+      interval: 5s
+      start_period: 10s
+  runner:
+    healthcheck:
+      interval: 5s
+      start_period: 5s

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The PROJ-10 performance run: the four checks in one assessment on the design target
-# (1 million road links, about 5 GB of GML) in a container of 2 CPUs and 2 GiB. This script is
-# the one implementation of a run: .github/workflows/performance.yml calls it on a GitHub-hosted
-# runner, and it runs the same way on any machine with Docker (Docker Desktop included).
+# (1 million road links, about 5 GB of GML) in a container of 2 CPUs and 2 GiB, and (PROJ-15) the
+# same data once more through `ofe serve` and the check runner of deploy/compose.yml. This script
+# is the one implementation of a run: .github/workflows/performance.yml calls it on a GitHub-hosted
+# runner, the CI job "Service path (Docker)" at the small size, and it runs the same way on any
+# machine with Docker (on Docker Desktop without the runner layout).
 #
 #   scripts/performance [--size full|scaled|small] [--out DIR] [--keep-image]
 #
@@ -16,10 +18,18 @@
 # Steps: check Docker, CPUs and memory -> build the plug-in JAR of the working copy (./mvnw)
 # -> build the measuring image (scripts/performance-image/Dockerfile) -> per variant (valid,
 # then defects): generate into a Docker volume, compare every file's SHA-256 with the record,
-# assess in a container limited to 2 CPUs and 2 GiB (no swap), delete the dataset -> write the
-# summary and the JSON results. Exit code 0 if the run passed, 1 if it failed, 2 on a usage or
-# environment problem. Needs: Docker, a JDK 21+ for ./mvnw, at least 2 CPUs and 3 GiB memory
-# for Docker, and free disk for the dataset (docs/operations.md, "Performance job").
+# assess in a container limited to 2 CPUs and 2 GiB (no swap), then the runner layout (below)
+# -> delete the dataset -> write the summary and the JSON results. Exit code 0 if the run
+# passed, 1 if it failed, 2 on a usage or environment problem. Needs: Docker, a JDK 21+ for
+# ./mvnw, at least 2 CPUs and 3 GiB memory for Docker (4 GiB with the runner layout), and free
+# disk for the dataset (twice with the runner layout; docs/operations.md, "Performance job").
+#
+# The runner layout (PROJ-15), per variant on Linux: a helper container from the measuring image
+# serves a test gateway and the dataset over HTTPS on the host's loopback; deploy/compose.yml is
+# started as it is, with scripts/performance-image/compose.runner-layout.yml for test values,
+# networking and the test CA only, the run's JAR, its SHA-256 as the allowlist entry and a signing
+# key generated now; the helper submits one job with the four statements and judges it; then the
+# project is removed with its volumes (the job's downloaded copy). Skipped on Docker Desktop.
 set -euo pipefail
 
 SIZE=full
@@ -40,7 +50,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     -h | --help)
-      sed -n '2,24p' "$0"
+      sed -n '2,32p' "$0"
       exit 0
       ;;
     *)
@@ -75,6 +85,9 @@ LIMIT_MEMORY=2g
 JVM_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 MIN_DOCKER_CPUS=2
 MIN_DOCKER_MEMORY=$((3 * 1024 * 1024 * 1024))
+# The runner layout's override, next to the measuring image; deploy/compose.yml is used as it is.
+COMPOSE_FILE=deploy/compose.yml
+COMPOSE_OVERRIDE=scripts/performance-image/compose.runner-layout.yml
 
 fail() {
   echo "performance: $*" >&2
@@ -87,8 +100,21 @@ docker info >/dev/null 2>&1 || fail "the Docker daemon is not reachable; start D
 DOCKER_CPUS=$(docker info --format '{{.NCPU}}')
 DOCKER_MEMORY=$(docker info --format '{{.MemTotal}}')
 DOCKER_OS=$(docker info --format '{{.OperatingSystem}}')
+
+# The runner layout needs host networking for the loopback gateway and data server (as PROJ-9's
+# service path): Linux only. On Docker Desktop it is skipped, and the summary says so (AC-8).
+RUNNER_LAYOUT=run
+COPIES=2
+if [ "$(uname -s)" != "Linux" ] || printf '%s' "$DOCKER_OS" | grep -qi 'docker desktop'; then
+  RUNNER_LAYOUT="Docker Desktop ($DOCKER_OS) has no host networking for the loopback gateway and data server of the runner layout; only the in-process layout ran."
+  COPIES=1
+else
+  docker compose version >/dev/null 2>&1 ||
+    fail "the runner layout needs Docker Compose v2.24 or later (docker compose); install it and try again"
+  MIN_DOCKER_MEMORY=$((4 * 1024 * 1024 * 1024))
+fi
 if [ "$DOCKER_CPUS" -lt "$MIN_DOCKER_CPUS" ] || [ "$DOCKER_MEMORY" -lt "$MIN_DOCKER_MEMORY" ]; then
-  fail "Docker has $DOCKER_CPUS CPUs and $((DOCKER_MEMORY / 1024 / 1024)) MiB memory; the run needs at least $MIN_DOCKER_CPUS CPUs and 3 GiB (2 GiB for the container plus room for Docker), otherwise its figures would mislead. Give Docker more resources (Docker Desktop: Settings > Resources) and try again."
+  fail "Docker has $DOCKER_CPUS CPUs and $((DOCKER_MEMORY / 1024 / 1024)) MiB memory; the run needs at least $MIN_DOCKER_CPUS CPUs and $((MIN_DOCKER_MEMORY / 1024 / 1024 / 1024)) GiB (2 GiB for the measured container or runner, plus room for Docker, ofe serve and the helper), otherwise its figures would mislead. Give Docker more resources (Docker Desktop: Settings > Resources) and try again."
 fi
 
 # ---- build the plug-in JAR and the image content -------------------------------------------
@@ -113,7 +139,50 @@ IMAGE=off-checks-inspire-tn-performance:$TAG
 VOLUME=off-checks-inspire-tn-performance-$TAG
 CONTAINER=off-checks-inspire-tn-performance-$TAG
 
+RUNNER_WORK=$ROOT/target/performance/runner
+PROJECT=
+HELPER=
+LOG_PID=
+
+compose() {
+  OFE_PLUGIN_SOURCE="$RUNNER_WORK/plugins" \
+    OFE_ARTIFACT_SOURCE="$RUNNER_WORK/artifacts" \
+    OFE_PLUGIN_ALLOWLIST="$ALLOWLIST" \
+    OFE_SIGNING_KEY_SOURCE="$RUNNER_WORK/keys/signing-key.jwk" \
+    OFE_PORT="$OFE_PORT" \
+    OFE_GATEWAY_JWKS_URL="$OFE_GATEWAY_JWKS_URL" \
+    OFE_E2E_CA_FILE="$OFE_E2E_CA_FILE" \
+    docker compose --project-name "$PROJECT" --file "$COMPOSE_FILE" --file "$COMPOSE_OVERRIDE" "$@"
+}
+
+stop_runner_layout() {
+  if [ -n "$LOG_PID" ]; then
+    kill "$LOG_PID" >/dev/null 2>&1 || true
+    wait "$LOG_PID" 2>/dev/null || true
+    LOG_PID=
+  fi
+  if [ -n "$PROJECT" ]; then
+    compose down --volumes --timeout 10 >/dev/null 2>&1 || true
+    PROJECT=
+  fi
+  if [ -n "$HELPER" ]; then
+    docker rm -f "$HELPER" >/dev/null 2>&1 || true
+    HELPER=
+  fi
+}
+
+# Files written by the helper and by the OFE's user belong to other users: removed through a
+# container, as root.
+remove_runner_work() {
+  if [ -d "$RUNNER_WORK" ]; then
+    docker run --rm -v "$ROOT/target/performance:/work" --entrypoint rm "$IMAGE" -rf /work/runner \
+      >/dev/null 2>&1 || rm -rf "$RUNNER_WORK" 2>/dev/null || true
+  fi
+}
+
 cleanup() {
+  stop_runner_layout
+  remove_runner_work
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
   if [ "$KEEP_IMAGE" != "true" ]; then
@@ -125,6 +194,99 @@ trap cleanup EXIT
 echo "performance: building the measuring image"
 docker build -q -f scripts/performance-image/Dockerfile -t "$IMAGE" "$IMAGE_DIR" >/dev/null
 docker volume create "$VOLUME" >/dev/null
+
+# ---- the runner layout's inputs (PROJ-15 AC-2) ----------------------------------------------
+OFE_PORT=
+OFE_GATEWAY_JWKS_URL=
+OFE_E2E_CA_FILE=
+ALLOWLIST=
+if [ "$RUNNER_LAYOUT" = "run" ]; then
+  remove_runner_work
+  mkdir -p "$RUNNER_WORK/plugins" "$RUNNER_WORK/keys"
+  cp "$JAR" "$RUNNER_WORK/plugins/"
+  cp -R artifacts "$RUNNER_WORK/artifacts"
+  # Both services run as other users (uid 10001 and 10002): they must read what is mounted
+  chmod -R a+rX "$RUNNER_WORK"
+  chmod 777 "$RUNNER_WORK/keys"
+  ALLOWLIST="sha-256:$(sha256sum "$JAR" | cut -d ' ' -f 1)"
+  OFE_IMAGE=$(grep -m 1 -E '^[[:space:]]+image:' "$COMPOSE_FILE" | awk '{print $2}')
+  echo "performance: runner layout with $OFE_IMAGE; generating the test signing key"
+  docker pull -q "$OFE_IMAGE" >/dev/null
+  # The issuer's key, generated with the image as the OFE's user (owner 10001, mode 0600), as the
+  # README shows; never committed, removed at the end of the run.
+  docker run --rm --network none --user 10001:10001 -v "$RUNNER_WORK/keys:/out" "$OFE_IMAGE" \
+    ofe keys generate --issuer https://ofe.test.example/issuer --out /out/signing-key.jwk >/dev/null
+fi
+
+# One variant through deploy/compose.yml: helper (gateway + data) -> Compose up -> the helper's
+# job -> Docker's view of the runner -> logs -> Compose down with its volumes.
+runner_layout() {
+  local variant=$1
+  local work=$RUNNER_WORK/$variant
+  mkdir -p "$work"
+  chmod 777 "$work"
+  PROJECT=off-checks-inspire-tn-performance-$TAG-$variant
+  PROJECT=$(printf '%s' "$PROJECT" | tr -c 'a-z0-9_\n-' '-')
+  HELPER=$CONTAINER-runner-$variant
+  echo "performance: $variant dataset through deploy/compose.yml (runner layout)"
+  docker run -d --name "$HELPER" --network host \
+    -v "$VOLUME:/data:ro" -v "$OUT:/out" -v "$work:/work" -v /sys/fs/cgroup:/host-cgroup:ro \
+    "$IMAGE" runner "$SIZE" "$variant" /data/snapshot /out /work \
+    /opt/performance/performance-statements.json /opt/performance/artifacts /host-cgroup >/dev/null
+
+  local i=0
+  while [ ! -f "$work/endpoints.env" ] && [ "$i" -lt 180 ]; do
+    if [ "$(docker inspect --format '{{.State.Running}}' "$HELPER")" != "true" ]; then
+      break
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  local started=false
+  local runner_id=
+  if [ -f "$work/endpoints.env" ]; then
+    OFE_PORT=$(sed -n 's/^OFE_PORT=//p' "$work/endpoints.env")
+    OFE_GATEWAY_JWKS_URL=$(sed -n 's/^OFE_GATEWAY_JWKS_URL=//p' "$work/endpoints.env")
+    OFE_E2E_CA_FILE=$work/tls/ca.pem
+    compose config --format json >"$work/compose.json"
+    cp "$work/compose.json" "$OUT/runner-compose.json"
+    if compose up --detach --wait --wait-timeout 300 >"$work/up.log" 2>&1; then
+      started=true
+    else
+      cat "$work/up.log" >&2
+    fi
+    runner_id=$(compose ps --all --quiet runner 2>/dev/null | head -n 1 || true)
+    if [ -n "$runner_id" ]; then
+      runner_id=$(docker inspect --format '{{.Id}}' "$runner_id")
+    fi
+    # The OFE's JSON log, read by the helper after the job (download, worker start, check times)
+    compose logs --follow --no-color --no-log-prefix ofe >"$work/ofe.log" 2>&1 &
+    LOG_PID=$!
+    printf 'STARTED=%s\nRUNNER_CONTAINER=%s\n' "$started" "$runner_id" >"$work/go.env.tmp"
+    mv "$work/go.env.tmp" "$work/go.env"
+  fi
+
+  local helper_exit
+  helper_exit=$(docker wait "$HELPER")
+  docker logs "$HELPER" 2>&1 | tee "$OUT/$variant-runner-helper.log"
+  local oom=false
+  local restarts=0
+  if [ -n "$runner_id" ]; then
+    oom=$(docker inspect --format '{{.State.OOMKilled}}' "$runner_id")
+    restarts=$(docker inspect --format '{{.RestartCount}}' "$runner_id")
+  fi
+  cat >"$OUT/$variant-runner-container.json" <<JSON
+{"started": $started, "oomKilled": $oom, "restarts": $restarts, "helperExitCode": $helper_exit}
+JSON
+  if [ -n "$OFE_PORT" ]; then
+    compose logs --no-color --no-log-prefix ofe >"$OUT/$variant-runner-ofe.log" 2>&1 || true
+    compose logs --no-color --no-log-prefix runner >"$OUT/$variant-runner-runner.log" 2>&1 || true
+  fi
+  # Removes the project with its volumes: the job's downloaded copy is gone before the next
+  # variant is generated (AC-1)
+  stop_runner_layout
+  OFE_PORT=
+}
 
 # ---- the run --------------------------------------------------------------------------------
 rm -f "$OUT"/*.json "$OUT"/summary.md
@@ -141,7 +303,8 @@ cat >"$OUT/run.json" <<JSON
   "size": "$SIZE",
   "startedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "runner": {"cpus": $DOCKER_CPUS, "memoryBytes": $DOCKER_MEMORY, "os": "$DOCKER_OS"},
-  "limits": {"cpus": "$LIMIT_CPUS", "memory": "$LIMIT_MEMORY", "jvm": "$JVM_OPTIONS"}
+  "limits": {"cpus": "$LIMIT_CPUS", "memory": "$LIMIT_MEMORY", "jvm": "$JVM_OPTIONS"},
+  "runnerLayout": "$RUNNER_LAYOUT"
 }
 JSON
 
@@ -151,7 +314,7 @@ for VARIANT in valid defects; do
   # digest that differs from the record (AC-8) leaves nothing worth measuring.
   echo "performance: $VARIANT dataset"
   if ! docker run --rm -v "$VOLUME:/data" -v "$OUT:/out" "$IMAGE" \
-    generate "$SIZE" "$VARIANT" /data/snapshot /out; then
+    generate "$SIZE" "$VARIANT" /data/snapshot /out "$COPIES"; then
     echo "performance: generating the $VARIANT dataset failed; nothing is measured" >&2
     break
   fi
@@ -170,6 +333,11 @@ for VARIANT in valid defects; do
   cat >"$OUT/$VARIANT-container.json" <<JSON
 {"exitCode": $EXIT_CODE, "oomKilled": $OOM_KILLED, "seconds": $SECONDS_TAKEN}
 JSON
+  # The same data once more through ofe serve and the check runner, also when the in-process
+  # layout failed on it (EC-5)
+  if [ "$RUNNER_LAYOUT" = "run" ]; then
+    runner_layout "$VARIANT"
+  fi
 done
 
 # Delete the last dataset now rather than at exit; the volume itself goes in cleanup.
