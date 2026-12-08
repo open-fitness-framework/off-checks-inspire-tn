@@ -2,6 +2,23 @@
   "format": "https://open-fitness-framework.org/ofe/plugin-manifest/v1",
   "checks": [
     {
+      "id": "https://open-fitness-framework.org/ofe/checks/codelist-conformance",
+      "version": "0.1.0-SNAPSHOT",
+      "definitions": [
+        {
+          "definition": {
+            "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+            "digest": {
+              "algorithm": "sha-256",
+              "value": "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"
+            }
+          },
+          "path": "definitions/codelist-conformance-1.0.json",
+          "definitionPlugin": false
+        }
+      ]
+    },
+    {
       "id": "https://open-fitness-framework.org/ofe/checks/xml-schema-conformity",
       "version": "0.1.0-SNAPSHOT",
       "definitions": [

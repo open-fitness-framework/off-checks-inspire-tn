@@ -4,6 +4,61 @@
       "id": "https://open-fitness-framework.org/artifacts/inspire-tn-ro-4.0-schemas/2026-12-07",
       "digest": {"algorithm": "sha-256", "value": "a30c047b8de3baaad29c2e644e15b6cc0becb720e0238d3af0bd2cd5d408e582"},
       "path": "inspire-tn-ro-4.0-schemas-2026-12-07.zip"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/FormOfWayValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "d5b0ffdc4629f72639436082ad5a0b3624fdbda0600ee51fa8da8ab0a7b07db4"},
+      "path": "inspire-codelist-FormOfWayValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/FormOfRoadNodeValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "f12bff8af1e7eda3eb64f492e2eba29f03c15914a718e7fff1d8de1782af4cad"},
+      "path": "inspire-codelist-FormOfRoadNodeValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RoadSurfaceCategoryValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "d1788636f66a7c2525f3dbf143d9d726be1fe2db24c757899d081726a70e9ba6"},
+      "path": "inspire-codelist-RoadSurfaceCategoryValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/LinkDirectionValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "eab4fb79a926d54b3b6cbe18abd67addb8d663f4cbf3ef6bf46ff43c47d98db2"},
+      "path": "inspire-codelist-LinkDirectionValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/AccessRestrictionValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "c489d25ee995dd572900850957a32ad89a9b9a5aff338aad7beb36f513dc7c28"},
+      "path": "inspire-codelist-AccessRestrictionValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RoadServiceTypeValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "f30677fcf791fa4b3e9df4d25abf112415eddbb4136f9193e178d758b1305be3"},
+      "path": "inspire-codelist-RoadServiceTypeValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/ServiceFacilityValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "29a68804df7a8aaa5e6f773802a2343551daa6e3c4eb5d4454d8b747e8a0e0ab"},
+      "path": "inspire-codelist-ServiceFacilityValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RoadPartValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "ab1e92f7e02cbed863150b2760ac82b8a6880047a1ece33a28853229b878b664"},
+      "path": "inspire-codelist-RoadPartValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/AreaConditionValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "f20fcbe129e3e075088d0061a3c30cb92160a66e7f7f2d8c97d47eea8a885067"},
+      "path": "inspire-codelist-AreaConditionValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RestrictionTypeValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "a6d38f471b96f16dfa0c7261f3bf4851d04234fdf93453f4956d7078e7e43352"},
+      "path": "inspire-codelist-RestrictionTypeValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/ConditionOfFacilityValue/2026-12-08",
+      "digest": {"algorithm": "sha-256", "value": "b5cc6425d3d5bff2251f6170d146005800c08f3b10a0f26b81a04ff4cebc6889"},
+      "path": "inspire-codelist-ConditionOfFacilityValue-2026-12-08.en.json"
     }
   ]
 }

@@ -1,0 +1,138 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "AssertionDefinition",
+  "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+  "version": "1.0",
+  "kind": "measurement",
+  "name": "Codelist conformance against pinned codelist snapshots",
+  "assessedProperty": "https://open-fitness-framework.org/properties/codelist-conformance",
+  "parameterSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": [
+      "bindings"
+    ],
+    "properties": {
+      "bindings": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "property",
+            "codelist"
+          ],
+          "properties": {
+            "property": {
+              "type": "object",
+              "required": [
+                "namespace",
+                "localName"
+              ],
+              "properties": {
+                "namespace": {
+                  "type": "string"
+                },
+                "localName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\s:]+$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "featureTypes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "namespace",
+                  "localName"
+                ],
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "localName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s:]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "codelist": {
+              "type": "object",
+              "required": [
+                "id",
+                "digest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "digest": {
+                  "type": "object",
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ],
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha-256"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "extensionValues": {
+              "enum": [
+                "invalid",
+                "valid",
+                "excluded"
+              ]
+            },
+            "voidValues": {
+              "enum": [
+                "excluded",
+                "invalid",
+                "valid"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "interpretation": "The share of the coded values of a snapshot that are valid values of pinned codelist snapshots. INPUT: a directory snapshot reads exactly its listed files, each once, in ascending order of their snapshot-relative paths by Unicode code points; a single-file snapshot reads that file. Each file is read in one pass with a hardened streaming XML parser: the encoding comes from the byte order mark, else the XML declaration, else UTF-8, and any encoding the platform supports is accepted; a DOCTYPE declaration is refused; nothing external is ever accessed and no codelist URI or other reference is followed; fixed limits apply: element nesting depth 100, attributes per element 100 (namespace declarations not counted), 1,000 characters per element name, attribute name or prefix, 16,777,216 characters per text node or attribute value. Each file has one outcome: READ (well-formed XML that uses the GML 3.2 namespace http://www.opengis.net/gml/3.2, read to its end), INCOMPLETE (reading stopped at a problem after the root element started), NOT_GML_32 (well-formed XML without any element or attribute in the GML 3.2 namespace; nothing in it is counted) or NOT_READ (the file could not be read at all). CODED VALUES: the parameter bindings is a non-empty list; each binding names a property by namespace and local name, optionally featureTypes, a codelist snapshot, and optionally extensionValues and voidValues. Without featureTypes, every element of the data with the property's name is a bound property of the binding; with featureTypes, only such an element that is a direct child of an object (an element carrying a gml:id) whose namespace and local name is one of featureTypes. An element that does not have the property is not counted: absent properties are neither valid nor invalid. A bound property with an xlink:href attribute (namespace http://www.w3.org/1999/xlink) has as coded value that attribute's value with leading and trailing XML whitespace removed, whatever else the element carries (nilReason, xsi:nil, content). A bound property without xlink:href is void if it has xsi:nil=\"true\" (or \"1\"), or if it has no child element, only whitespace text and a nilReason attribute; otherwise it is an invalid coded value with the code CODE_NOT_A_REFERENCE (for example a code written as element text). COMPARISON: a code is compared exactly, code point by code point, with the ids of the snapshot's items: no case folding, no equivalence of http and https, no tolerance of a trailing slash, no percent-decoding. SNAPSHOTS: a codelist snapshot is a Re3gistry JSON export, read as JSON; only these members are used: codelist.id, codelist.extensibility, and for each element of codelist.containeditems its value.id and value.status. Extensibility and status are the last path segment of the id member of their object, or of its uri member if it has no id, so that any Re3gistry instance works. If an item id occurs more than once, the first item counts. A code is valid only if it equals the id of an item with status valid. A code equal to the id of an item with status retired is invalid with the code CODE_RETIRED, with status superseded invalid with CODE_SUPERSEDED, with any other status (for example invalid or submitted) invalid with CODE_NOT_IN_CODELIST. A code equal to no item id is CODE_NOT_IN_CODELIST if the extensibility is none, and CODE_EXTENSION if it is open, any or narrower (narrower is treated as open; whether a value is really narrower is not checked). COUNTING: extensionValues says how CODE_EXTENSION codes count: invalid (default) in the denominator only, valid in numerator and denominator, excluded in neither. voidValues says how void values count: excluded (default) in neither, invalid in the denominator only, valid in numerator and denominator. Void values are always reported under CODE_VOID with their nilReason, extension codes always under CODE_EXTENSION. Two bindings that name the same property must not be able to bind the same element: a binding without featureTypes overlaps every other binding of the same property, and two bindings with featureTypes overlap if they share a name. Otherwise each element is bound by at most one binding and counted once. VALUE: countedValues is the number of counted coded values of all bindings (the denominator), validValues the number of those counted as valid (the numerator). The result has executionStatus completed and the value validValues / countedValues truncated downward to 12 decimal places, a decimal with unit http://qudt.org/vocab/unit/UNITLESS written without trailing zeros (for example 987 of 1000 give 0.987, 2 of 3 give 0.666666666666, all give 1, none give 0). The details countedValues and validValues are integer strings, for example \"1000\" and \"987\"; they are given with every result and are \"0\" when nothing was read. INDETERMINATE CASES, in this order, each without a value: executionStatus error with the limitation CHECK_CONFIGURATION_INVALID if the check configuration is invalid; error with CHECK_PARAMETERS_INVALID if two bindings overlap; error with CODELIST_UNAVAILABLE if a binding's snapshot is not available, or CODELIST_INVALID if it is not valid JSON or lacks one of the members named above (the first binding with a problem decides; the data is not read); then, after reading, inconclusive with FILE_NOT_ASSESSABLE if any file is NOT_READ or INCOMPLETE, because the codes in the unread part are unknown; inapplicable without a limitation if no coded value is counted (no bound property in the data, or all of them excluded). Files with the outcome NOT_GML_32 are only counted in the evidence. The limitation code is the record's single limitation line and is also in the evidence. A deadline that passes stops reading; the engine records the timeout. EVIDENCE: one JSON file (application/json, role LOG) per run, also for error and inconclusive results: the definition id; the check configuration used; the limitation and the problem, if any, with its code, the member of the check configuration, the indexes of the bindings concerned (0-based) or a detail of the invalid snapshot; per binding the property, featureTypes, the snapshot's ArtifactRef, its codelist.id and extensibility, the effective extensionValues and voidValues and the counts (boundProperties, countedValues, validValues, invalidValues, notInCodelist, retiredOrSuperseded, extension, void, notAReference); totals (files, read, incomplete, notRead, notGml32, boundProperties, countedValues, validValues, invalidValues, groups, groupsOmitted, truncated); one line per file (snapshot-relative path, outcome, bound properties found, the reading problem code if reading stopped); a namespaces map from the prefixes used in paths to their namespace URIs; and the groups of findings. Every coded value that is not valid, every void value and every reading problem that stopped a file is a finding. Identical findings form one group, keyed by the code and the message: CODE_NOT_IN_CODELIST, CODE_RETIRED, CODE_SUPERSEDED, CODE_EXTENSION, CODE_VOID, CODE_NOT_A_REFERENCE, or the reading problem's code (XML_NOT_WELL_FORMED, ENCODING_ERROR, DTD_NOT_ALLOWED, LIMIT_EXCEEDED, FILE_UNREADABLE) with a fixed English message. Each group has the code, the message, the exact number of occurrences, the number of files and its listed occurrences (file, line and column of the property's start tag, path); groups are listed in the order of their first occurrence. A path starts at the nearest enclosing element with a valid gml:id, written prefix:name[@gml:id='id'], followed by the element names down to the property, with a 1-based index only where siblings of the same name exist; without such an element it starts with / at the root. Messages are English. An offending code stays unmasked in its message if it is a plain absolute URI: scheme http or https with an authority, or urn:<nid>:<nss>; at most 256 characters; only RFC 3986 characters with valid percent escapes; no whitespace, no user information (@), no query (?) and no fragment (#); for example 'http://registry.example.org/codelist/SurfaceValue/asphallt' is not in codelist 'http://registry.example.org/codelist/SurfaceValue'. Every other offending value is replaced by {value}. A nilReason stays if it is inapplicable, missing, template, unknown, withheld or such a URI, and is {value} otherwise. Codelist ids, extensibilities and the ids of retired or superseded items come from the pinned snapshot and stay. The statement's check configuration may set maxErrorGroups (default 100) and maxOccurrencesPerGroup (default 100), integers from 1 to 10,000: further distinct groups are counted in groupsOmitted, further occurrences only in their group's count, truncated says whether anything was left out, totals stay exact. Another member or an invalid value gives error with CHECK_CONFIGURATION_INVALID. The evidence never contains element text, attribute values other than gml:id in paths and the unmasked codes and nilReasons above, or any other part of a snapshot. The same snapshot, bindings, codelist snapshots and check configuration give identical evidence bytes. NOT SAID: nothing about properties that are absent (completeness), codes written as element text or XSD enumerations, whether a value of a narrower codelist is really narrower, whether codes are used for the right objects beyond the bindings, or anything about a status other than valid being acceptable; no threshold.",
+  "indeterminateCases": [
+    "inapplicable: no coded value is counted (no bound property in the data, or all were excluded); no limitation",
+    "FILE_NOT_ASSESSABLE: inconclusive, a file could not be read completely (NOT_READ or INCOMPLETE)",
+    "CODELIST_UNAVAILABLE: error, the pinned snapshot of a binding is not available",
+    "CODELIST_INVALID: error, the pinned snapshot of a binding is not valid JSON or lacks codelist.id, the extensibility or an item's id or status",
+    "CHECK_PARAMETERS_INVALID: error, two bindings name the same property with overlapping featureTypes (or one or both without)",
+    "CHECK_CONFIGURATION_INVALID: error, the check configuration has another member or an invalid value"
+  ],
+  "valueType": "decimal",
+  "unit": "http://qudt.org/vocab/unit/UNITLESS",
+  "range": {
+    "minimum": "0",
+    "maximum": "1"
+  },
+  "requiredDetails": {
+    "countedValues": "Number of counted coded values of all bindings (the denominator), as an integer string.",
+    "validValues": "Number of counted coded values that count as valid (the numerator), as an integer string."
+  }
+}
