@@ -77,9 +77,9 @@ final class Runs {
             .append(name(TN_RO, "RoadLink"))
             .append("], \"nodeTypes\": [")
             .append(name(TN_RO, "RoadNode"))
-            .append("], \"tolerance\": {\"value\": ")
+            .append("], \"tolerance\": {\"value\": \"")
             .append(tolerance)
-            .append(", \"unit\": \"http://qudt.org/vocab/unit/M\"}");
+            .append("\", \"unit\": \"http://qudt.org/vocab/unit/M\"}");
     for (String e : extra) {
       sb.append(", ").append(e);
     }

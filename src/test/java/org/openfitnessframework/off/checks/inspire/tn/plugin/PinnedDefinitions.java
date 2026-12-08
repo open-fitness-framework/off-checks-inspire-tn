@@ -40,7 +40,7 @@ final class PinnedDefinitions {
       new ArtifactRef(
           "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
           new Digest(
-              "sha-256", "1e2deea13c4344478f57b996bec8df46869c5253f6b59b73bdac0ced9a419581"));
+              "sha-256", "14812a3e33367fc9a8f00243550a9d62440d99607efcb64ae2110f602ac652e8"));
 
   /** The pinned definitions of the main JAR. */
   static final Set<ArtifactRef> MAIN =

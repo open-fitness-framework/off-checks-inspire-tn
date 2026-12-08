@@ -49,7 +49,7 @@ pom.xml, docs/stack.md                                                  JTS remo
 ## B) Data Model
 Nothing is stored beyond one `execute` call; nothing is written except the evidence file.
 
-- **Parameters:** link and node type names (order kept), tolerance value (as given) and unit, projected CRS URIs (as given) with their EPSG codes, and PROJ-7's resolution parameters.
+- **Parameters:** link and node type names (order kept), tolerance value (an OFF decimal string such as `"0.5"`, read as an exact decimal and echoed as written in the evidence) and unit, projected CRS URIs (as given) with their EPSG codes, and PROJ-7's resolution parameters.
 - **Node points** (only for objects whose name is in `nodeTypes`): first and second coordinate (two numbers), EPSG code of its CRS, a problem code if the point could not be read, and the position as written (kept compactly as bytes, at most 256 characters, otherwise `{value}`). An array maps an object number to its node slot.
 - **Link** (never stored): judged when its end tag is read; afterwards only the counts, the histogram and the listed occurrences remain.
 - **End of a link:** within, beyond, or not assessable with one of 12 codes (`NODE_MISSING`, `NODE_VOID`, `NODE_NOT_RESOLVED`, `NODE_EXTERNAL`, `NODE_WRONG_TYPE`, `GEOMETRY_MISSING`, `GEOMETRY_BY_REFERENCE`, `GEOMETRY_UNSUPPORTED`, `GEOMETRY_INVALID`, `CRS_MISSING`, `CRS_UNSUPPORTED`, `CRS_MISMATCH`).
@@ -99,3 +99,4 @@ No. A library inside the plug-in JAR.
 - **Decision:** a problem anywhere in a link's geometry makes both ends not assessable | **Alternative:** judge each end from the member it comes from | **Trade-off:** stricter, but follows the answer "a curve that has any other segment type" and keeps the rule simple (2026-12-08)
 - **Decision:** one not-assessable message per code, link type and end, with `geometry: link|node` on the occurrence | **Alternative:** separate groups for link and node geometries | **Trade-off:** the groups stay "per code" as the spec says, the occurrence still tells where the problem is (2026-12-08)
 - **Decision:** a `projectedCrs` entry naming a built-in geographic CRS is `CHECK_PARAMETERS_INVALID` | **Alternative:** ignore it silently | **Trade-off:** a profile with this mistake gets no result, but never wrong planar distances on degrees (2026-12-08)
+- **Decision:** `tolerance.value` is an OFF decimal string (`"0.5"`, pattern without sign, exponent or leading zeros, greater than 0); JSON numbers are refused by the parameter schema | **Alternative:** a JSON integer or a decimal string; integer millimetres | **Trade-off:** OFF 0.3 section 4.1 allows only integer JSON numbers in parameters, so a JSON number could never state 0.5 m; the human chose option A on issue #24 (2026-12-08)
