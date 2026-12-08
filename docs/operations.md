@@ -9,7 +9,7 @@
 | Environment | Where | Trigger | Data |
 |---|---|---|---|
 | test | GitHub runner (CI only), Java 21 and 25 | every PR, push to `main` (PROJ-2) | synthetic TN Road fixtures in `src/test/resources/fixtures/`, the vendored artifacts in `artifacts/`, a generated performance dataset (scaled down) |
-| performance | GitHub runner, manual workflow | before each release (PROJ-10) | the generated dataset at the design target (1 million links) |
+| performance | GitHub-hosted runner (`ubuntu-latest`), the assessment in a container of 2 CPUs and 2 GiB; or a local machine with Docker | by hand for any branch (`.github/workflows/performance.yml`, `workflow_dispatch`), and called by the release workflow (PROJ-12) before anything is published; locally `scripts/performance` (PROJ-10) | the design-target dataset generated at run time from a fixed seed: 1 million road links, 850,000 nodes, 4 million network properties, 5.05 GB in 97 files, valid and with planted defects; never committed, digests recorded in `src/test/resources/performance/datasets.json` |
 | staging | – (none) | – | – |
 | production | – (none). Releases go to **GitHub Releases** and **Maven Central** | release tag `v*` with approval on the GitHub environment `release` (PROJ-12) | – |
 
@@ -85,7 +85,7 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | Runtime state (section 3) | none: no files outside the output directory, no caches across `execute` calls; a feature that needs more records it in section 3 in its own PR |
 | Trust model (off-engine PROJ-19) | the JAR carries the plug-in manifest from the start, and a test keeps manifest, service file and classes consistent. The README states that in OFE releases without PROJ-19 the OFE process runs plug-in code next to the signing key, and that with PROJ-19 and the runner plug-in code runs only in the runner |
 | OFE version | built against OFE 0.1.0 until the first OFE release with PROJ-19; PROJ-9 and PROJ-12 switch to that release; no release of the plug-in on 0.1.0 |
-| Limits | design target 1 million road links (about 5 GB of GML, up to 100 files) per check within 10 minutes on 2 CPUs and 2 GiB runner memory; scaled-down run in CI, full run before each release (PROJ-10); measured figures in the README. GitHub's hosted runners have more CPUs and memory than this budget, so PROJ-10 states how the run is held to 2 CPUs and 2 GiB |
+| Limits | design target 1 million road links (about 5 GB of GML, up to 100 files) per check within 10 minutes on 2 CPUs and 2 GiB runner memory; scaled-down run in CI (`PerformanceScaledIT`, 100,000 links, and the per-check budget tests), full run before each release (PROJ-10, section 13); measured figures in the README. The full run holds itself to 2 CPUs and 2 GiB with a container (`docker run --cpus 2 --memory 2g --memory-swap 2g`), because GitHub's hosted runners have more |
 | Data protection (GDPR) | the plug-in stores nothing outside the job; evidence holds identifiers, positions, counts and measured numbers, never attribute values or element text; the same applies to exception messages and test output (the checks do not log) |
 | Third-party files | INSPIRE schemas (EU, CC BY 4.0 under Decision 2011/833/EU), OGC GML 3.2.1 (OGC Software License), W3C `xlink.xsd` (W3C Document License), ISO 19139 schemas and INSPIRE registry codelists vendored unmodified in `artifacts/`, with source, terms and retrieval date in `NOTICE`. The terms of the ISO 19139 schemas and of the codelists are not confirmed yet (section 11); if either is refused, that group is downloaded by a script and checked against its pinned digest instead of being vendored. Such a script runs at build or installation time, never at check time: the OFE still hands the checks only pinned artifacts from its artifact directory |
 | Maven Central publishing rules (sources, javadoc, signatures, complete POM metadata) | POM metadata in `pom.xml` since `/init`; sources and javadoc JARs, signing and the Central Portal bundle come with PROJ-12, following off-core's and off-engine's release setup |
@@ -119,6 +119,7 @@ Test fixtures contain no secrets; test keys for report verification are generate
 - **New OFE release:** in a PR, raise the OFE version property in `pom.xml` (SPI, core and the `ofe` JAR together), run `./mvnw -B verify` and the end-to-end tests, and note the supported OFE versions in the README and `CHANGELOG.md`.
 - **New INSPIRE schema or codelist version:** a new pinned artifact with its own `ArtifactRef` next to the old one, a `NOTICE` entry with the retrieval date, the example profile updated in the same PR; old artifacts stay as long as released profiles refer to them.
 - **Release (PROJ-12):** tag `v*` → approval on the GitHub environment `release` → Maven Central bundle, GitHub Release with the plug-in JAR, the artifacts archive, `SHA256SUMS` and attestations. Details come with PROJ-12.
+- **Performance run red or "over budget":** open the job summary. *Over budget* without a failure on an unusually slow runner (EC-7): re-run the job; repeated marks are a trend to look at, not a failure. A failure names the variant and the reason: `CHECK_TIMEOUT`/`CHECK_FAILED` or a memory kill means the checks do not fit 2 CPUs and 2 GiB: never raise the limits, the parallelism or change the data to pass; open an issue with the figures (options: reduce memory or time in the checks, document parallelism 1 for 2 GiB runners, or document a larger runner limit). Wrong counts or a digest mismatch point to the generator or a check (see section 13).
 - **Bad release:** Maven Central artifacts cannot be deleted. Publish a fixed patch release and mark the bad version in the release notes and the README.
 - **Vulnerability in a dependency:** merge the Dependabot PR (or upgrade by hand), then make a patch release.
 - **Vulnerability in the plug-in:** handle it through a GitHub security advisory (private fork), make a patch release, publish the advisory.
@@ -153,3 +154,45 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | Secrets | release secrets in the GitHub environment `release` (section 6), names only. Added: the organisation-managed `tf-*` workflows and the organisation secrets they use. No secret value, private key or token in the repository; the offline copy of the signing key is named by reference to off-core's `docs/operations.md` |
 | `docs/stack.md` and `.factory/setup.json` | consistent: the stack names `format`, `build` and `workflows`, `setup.json` has exactly these; no change |
 | Open human steps | section 11 unchanged; the ISO 19139 and codelist terms block PROJ-12, not the features before it |
+
+## 13. Performance job (PROJ-10)
+
+Proves the design target: the four checks in **one assessment** on 1 million road links (about 5 GB of GML) within the OFE's check timeout, held to 2 CPUs and 2 GiB.
+
+**Triggers.** By hand for any branch: Actions → *Performance* → *Run workflow* (`workflow_dispatch`; GitHub offers it once `performance.yml` is on `main`). Called by the release workflow of PROJ-12 (`uses: ./.github/workflows/performance.yml`) before anything is published. Not on pull requests or on a schedule. Job timeout 90 minutes; permissions `contents: read`.
+
+**What a run does** (`scripts/performance`, the one implementation for GitHub and local runs):
+1. checks Docker (at least 2 CPUs and 3 GiB memory for Docker);
+2. builds the plug-in JAR of the checked-out commit (`./mvnw package`) and a measuring image (`scripts/performance-image/Dockerfile`): the OFE's JRE base image at the same digest, the JAR, the engine harness with its libraries, the vendored artifacts and the statements; nothing is downloaded while measuring;
+3. for the **valid dataset**, then the **defect variant**: checks the free disk (dataset plus 1 GiB, EC-1), generates the dataset into a Docker volume with `RoadDatasetGenerator` (seed 20261208), compares every file's SHA-256 with `src/test/resources/performance/datasets.json` (a difference stops the run and names the file), then runs the assessment in a container with `--cpus 2 --memory 2g --memory-swap 2g --network none` and the OFE's JVM options (`-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, i.e. a 1.5 GiB heap). Generating a variant first empties the volume, so only one variant is on disk at a time;
+4. writes `summary.md` (also the job summary) and `results.json`, uploaded as the artifact `performance-results` (30 days).
+
+**The assessment.** The four statements of `.github/workflows/performance-statements.json` (schema conformity with the TN Road bundle and both entry schemas; codelist conformance for `formOfWay`, `surfaceCategory`, `tn:direction` and `restriction`; reference resolution for `net:startNode`, `net:endNode` (target `tn-ro:RoadNode`) and `net:element`; link–node geometry with a tolerance of `"0.5"` m) run through the engine harness (`off-engine-core`, the packaged JAR from a plug-in directory) with the OFE's defaults: check timeout 10 minutes, parallelism = CPUs (two checks at a time). Each check reads the files itself.
+
+**Expected results.** Valid: `earl:passed`, `completed` with value `1`, `earl:passed`, `earl:passed`, no limitations. Defect variant (planted: 0.1 % of the 4 million bound codes wrong, 1,000 dangling node references, 1,000 link ends moved about 1 m, 100 schema errors): `earl:failed`, value exactly `0.999`, `earl:failed`, `earl:failed`; every count in the evidence equals the planted count, and listed groups and occurrences respect the default caps (100/100).
+
+**Budgets and verdict.**
+
+| Figure | Within budget | Marked "over budget" | Run fails |
+|---|---|---|---|
+| each check's wall time (the engine's own `durationMs`) | ≤ 5 min | > 5 and ≤ 10 min | `CHECK_TIMEOUT` (10 min) or `CHECK_FAILED` |
+| peak memory of the container without page cache (sampled every 200 ms) | ≤ 1.6 GiB | > 1.6 GiB | container killed for memory (`OOMKilled`, exit 137) or the JVM out of memory |
+| results | – | – | any outcome, value or count other than expected |
+
+Only each check's time is budgeted; the whole assessment takes longer because two checks share two CPUs (EC-2), and is reported. The memory with page cache is reported for reference: the kernel counts the cached GML in the container but reclaims it at will.
+
+**Reading the summary.** Header: commit, runner (CPUs, memory), container limits, dataset size and seed, budgets. Per variant: files, size, objects, digest check and generation time; the assessment's wall time, parallelism, timeout and the heap the JVM saw; per check its wall time, budget mark and result; the peak memory with its mark and the limits seen inside the container; for the defect variant a table of planted and reported counts. *Why the run failed* lists every problem and names the variant (EC-3).
+
+**Local run.** In a working copy with Docker (Docker Desktop on Windows and macOS included) and a JDK 21+:
+
+```
+scripts/performance                    # the design target (full)
+scripts/performance --size scaled      # 100,000 links, a few minutes
+scripts/performance --size small       # 1,000 links, a smoke test
+```
+
+Minimum: Docker with at least **2 CPUs and 3 GiB memory** (Docker Desktop: Settings → Resources; with less the script stops instead of producing misleading figures, EC-5) and free disk in Docker's storage of about **7 GB** for `full` (1.5 GB for `scaled`). Results go to `target/performance/results/` (`--out` to change). The summary is marked as a local run with the machine's CPUs and memory; local timings are never the budget check, only a GitHub-hosted run is.
+
+**Changing the generator** (EC-4): run `java -cp target/test-classes:<test class path> org.openfitnessframework.off.checks.inspire.tn.performance.PerformanceMain record <work dir>` (needs about 5 GB of free disk), and commit the rewritten `datasets.json` in the same PR; `DatasetDigestsTest` fails until then.
+
+**Measured figures** (GitHub-hosted runner): recorded here with date and commit after the first run on `main`.

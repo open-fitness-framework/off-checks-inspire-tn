@@ -95,6 +95,9 @@ public final class EngineHarness implements AutoCloseable {
   /** The default check timeout. */
   public static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(1);
 
+  /** The default parallelism: one check at a time, so that tests are deterministic. */
+  public static final int DEFAULT_PARALLELISM = 1;
+
   private static final String EVIDENCE_BASE = ISSUER + "/evidence/";
 
   private final Path root;
@@ -253,7 +256,8 @@ public final class EngineHarness implements AutoCloseable {
           new AssessmentSetup(
               registry,
               new ExecutionSettings(
-                  1, Objects.requireNonNullElse(assessment.checkTimeout(), DEFAULT_TIMEOUT)),
+                  assessment.parallelism() > 0 ? assessment.parallelism() : DEFAULT_PARALLELISM,
+                  Objects.requireNonNullElse(assessment.checkTimeout(), DEFAULT_TIMEOUT)),
               new IssuerConfig(
                   ISSUER, IssuerConfig.defaultReportIdBase(ISSUER), ISSUER, null, key.file(), null),
               key,
@@ -475,6 +479,26 @@ public final class EngineHarness implements AutoCloseable {
     static Snapshot directory(Path root, String... files) {
       return new DirectorySnapshot(root, List.of(files));
     }
+
+    /**
+     * A directory used where it is, without a copy (PROJ-10: the design-target dataset is too large
+     * to copy). The engine binds every file in it, so it must hold exactly the snapshot's files;
+     * the harness never deletes it.
+     *
+     * @param root the directory
+     * @return the snapshot
+     */
+    static Snapshot inPlace(Path root) {
+      return new InPlaceSnapshot(root);
+    }
+  }
+
+  /** A directory snapshot used in place. */
+  private record InPlaceSnapshot(Path root) implements Snapshot {
+    @Override
+    public Path materialize(Path target) {
+      return root;
+    }
   }
 
   /** A single-file snapshot. */
@@ -628,6 +652,7 @@ public final class EngineHarness implements AutoCloseable {
    * @param checkTimeout the check timeout, or {@code null} for {@link #DEFAULT_TIMEOUT}
    * @param checkConfiguration the OFE's check configuration: per check id a JSON object text; empty
    *     for none
+   * @param parallelism how many checks run at once, or 0 for {@link #DEFAULT_PARALLELISM}
    */
   public record Assessment(
       Snapshot snapshot,
@@ -635,7 +660,8 @@ public final class EngineHarness implements AutoCloseable {
       List<Artifact> artifacts,
       @Nullable Path artifactDirectory,
       @Nullable Duration checkTimeout,
-      Map<String, String> checkConfiguration) {
+      Map<String, String> checkConfiguration,
+      int parallelism) {
 
     /** Copies the lists. */
     public Assessment {
@@ -652,7 +678,7 @@ public final class EngineHarness implements AutoCloseable {
      * @return the assessment
      */
     public static Assessment of(Snapshot snapshot, Statement... statements) {
-      return new Assessment(snapshot, List.of(statements), List.of(), null, null, Map.of());
+      return new Assessment(snapshot, List.of(statements), List.of(), null, null, Map.of(), 0);
     }
 
     /**
@@ -663,7 +689,13 @@ public final class EngineHarness implements AutoCloseable {
      */
     public Assessment withArtifacts(Artifact... list) {
       return new Assessment(
-          snapshot, statements, List.of(list), artifactDirectory, checkTimeout, checkConfiguration);
+          snapshot,
+          statements,
+          List.of(list),
+          artifactDirectory,
+          checkTimeout,
+          checkConfiguration,
+          parallelism);
     }
 
     /**
@@ -674,7 +706,13 @@ public final class EngineHarness implements AutoCloseable {
      */
     public Assessment withArtifactDirectory(Path directory) {
       return new Assessment(
-          snapshot, statements, artifacts, directory, checkTimeout, checkConfiguration);
+          snapshot,
+          statements,
+          artifacts,
+          directory,
+          checkTimeout,
+          checkConfiguration,
+          parallelism);
     }
 
     /**
@@ -685,7 +723,13 @@ public final class EngineHarness implements AutoCloseable {
      */
     public Assessment withCheckTimeout(Duration timeout) {
       return new Assessment(
-          snapshot, statements, artifacts, artifactDirectory, timeout, checkConfiguration);
+          snapshot,
+          statements,
+          artifacts,
+          artifactDirectory,
+          timeout,
+          checkConfiguration,
+          parallelism);
     }
 
     /**
@@ -699,7 +743,27 @@ public final class EngineHarness implements AutoCloseable {
       Map<String, String> entries = new LinkedHashMap<>(checkConfiguration);
       entries.put(checkId, json);
       return new Assessment(
-          snapshot, statements, artifacts, artifactDirectory, checkTimeout, entries);
+          snapshot, statements, artifacts, artifactDirectory, checkTimeout, entries, parallelism);
+    }
+
+    /**
+     * The same assessment with a parallelism (PROJ-10: the OFE's default, the number of CPUs).
+     *
+     * @param checks how many checks run at once, at least 1
+     * @return the assessment
+     */
+    public Assessment withParallelism(int checks) {
+      if (checks < 1) {
+        throw new IllegalArgumentException("parallelism must be at least 1");
+      }
+      return new Assessment(
+          snapshot,
+          statements,
+          artifacts,
+          artifactDirectory,
+          checkTimeout,
+          checkConfiguration,
+          checks);
     }
   }
 

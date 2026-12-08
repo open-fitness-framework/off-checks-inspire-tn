@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -15,6 +16,11 @@ import java.util.regex.Pattern;
  * with theirs, one form-of-way property per link and one road network, split over several files.
  * Five objects per link. With coded properties (PROJ-6), each link also gets a road surface
  * category, a traffic flow direction and an access restriction, each with its code.
+ *
+ * <p>The design-target layout of PROJ-10 ({@link #generate(Path, Size, long, Variant, int)}) is a
+ * separate, schema-valid layout: seeded, byte-reproducible, split by feature type and region, with
+ * an optional variant with planted defects. The older overloads keep their layout for the per-check
+ * budget tests.
  */
 public final class RoadDatasetGenerator {
 
@@ -34,6 +40,179 @@ public final class RoadDatasetGenerator {
       Pattern.compile("xlink:href=\"(?:links|nodes|properties)-[0-9]+\\.gml#");
 
   private RoadDatasetGenerator() {}
+
+  /** The seed of every recorded PROJ-10 dataset. */
+  public static final long SEED = 20261208L;
+
+  /** The sizes of the design-target layout (PROJ-10). */
+  public enum Size {
+    /** 1,000 links in 2 regions: regenerated in every {@code verify} (AC-8). */
+    SMALL(1_000, 2),
+    /** 100,000 links in 4 regions: the scaled run in every {@code verify} (AC-9). */
+    SCALED(100_000, 4),
+    /** 1,000,000 links in 16 regions: the design target (AC-6). */
+    FULL(1_000_000, 16);
+
+    private final int links;
+    private final int regions;
+
+    Size(int links, int regions) {
+      this.links = links;
+      this.regions = regions;
+    }
+
+    /**
+     * The number of road links.
+     *
+     * @return the links
+     */
+    public int links() {
+      return links;
+    }
+
+    /**
+     * The number of regions; each has one file per feature type.
+     *
+     * @return the regions
+     */
+    public int regions() {
+      return regions;
+    }
+
+    /**
+     * The name used in recorded files and on the command line.
+     *
+     * @return {@code small}, {@code scaled} or {@code full}
+     */
+    public String id() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The size with that name.
+     *
+     * @param id {@code small}, {@code scaled} or {@code full}
+     * @return the size
+     * @throws IllegalArgumentException for another name
+     */
+    public static Size of(String id) {
+      for (Size s : values()) {
+        if (s.id().equals(id)) {
+          return s;
+        }
+      }
+      throw new IllegalArgumentException("unknown size " + id + " (small, scaled, full)");
+    }
+  }
+
+  /** The variants of a design-target dataset. */
+  public enum Variant {
+    /** Valid against the TN Road bundle and every check. */
+    VALID,
+    /** The same dataset with planted defects in exact numbers (AC-7). */
+    DEFECTS;
+
+    /**
+     * The name used in recorded files and on the command line.
+     *
+     * @return {@code valid} or {@code defects}
+     */
+    public String id() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The variant with that name.
+     *
+     * @param id {@code valid} or {@code defects}
+     * @return the variant
+     * @throws IllegalArgumentException for another name
+     */
+    public static Variant of(String id) {
+      for (Variant v : values()) {
+        if (v.id().equals(id)) {
+          return v;
+        }
+      }
+      throw new IllegalArgumentException("unknown variant " + id + " (valid, defects)");
+    }
+  }
+
+  /**
+   * The defects planted in a dataset (all zero for {@link Variant#VALID}).
+   *
+   * @param wrongCodes per wrong code (a full codelist URI) the number of bound values that carry it
+   * @param danglingStartNodes {@code net:startNode} references to a node that does not exist
+   * @param danglingEndNodes {@code net:endNode} references to a node that does not exist
+   * @param movedEnds link ends whose position lies about 1 m from their node
+   * @param schemaErrors road links with one schema error each
+   */
+  public record Planted(
+      Map<String, Long> wrongCodes,
+      long danglingStartNodes,
+      long danglingEndNodes,
+      long movedEnds,
+      long schemaErrors) {
+
+    /** Copies the map. */
+    public Planted {
+      wrongCodes = Map.copyOf(wrongCodes);
+    }
+
+    /**
+     * All wrong codes.
+     *
+     * @return the sum
+     */
+    public long wrongCodeTotal() {
+      return wrongCodes.values().stream().mapToLong(Long::longValue).sum();
+    }
+
+    /**
+     * All dangling node references.
+     *
+     * @return start plus end
+     */
+    public long danglingNodeReferences() {
+      return danglingStartNodes + danglingEndNodes;
+    }
+  }
+
+  /**
+   * A written design-target dataset.
+   *
+   * @param files the snapshot-relative file names, sorted
+   * @param objects per element name (e.g. {@code tn-ro:RoadLink}) the number of objects
+   * @param planted the planted defects
+   */
+  public record Dataset(List<String> files, Map<String, Long> objects, Planted planted) {
+
+    /** Copies the collections. */
+    public Dataset {
+      files = List.copyOf(files);
+      objects = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(objects));
+    }
+  }
+
+  /**
+   * Writes the design-target layout of PROJ-10: per region one file for each of {@code
+   * tn-ro:RoadLink}, {@code tn-ro:RoadNode}, {@code tn-ro:FormOfWay}, {@code
+   * tn-ro:RoadSurfaceCategory}, {@code tn:TrafficFlowDirection} and {@code tn:AccessRestriction},
+   * plus {@code road-network.gml} with the {@code tn:TransportNetwork}; references as {@code
+   * file#id}. The bytes depend only on size, seed and variant, not on {@code threads}.
+   *
+   * @param dir the snapshot directory (created if missing)
+   * @param size the size
+   * @param seed the seed
+   * @param variant valid or with planted defects
+   * @param threads how many files are written at once
+   * @return the files, objects and planted defects
+   * @throws IOException if a file cannot be written
+   */
+  public static Dataset generate(Path dir, Size size, long seed, Variant variant, int threads)
+      throws IOException {
+    return DesignTargetLayout.write(dir, size, seed, variant, threads);
+  }
 
   /**
    * Writes the dataset.

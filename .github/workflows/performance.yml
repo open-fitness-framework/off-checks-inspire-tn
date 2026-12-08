@@ -1,0 +1,61 @@
+# Project-owned performance run for off-checks-inspire-tn (PROJ-10): the four checks in one
+# assessment on the design target (1 million road links, about 5 GB of GML), in a container of
+# 2 CPUs and 2 GiB, on a standard GitHub-hosted runner. Builds and measures only: nothing is
+# published or deployed.
+#
+# Started by hand for any branch (Actions > Performance > Run workflow), and called by the
+# release workflow of PROJ-12 before anything is published (`uses: ./.github/workflows/performance.yml`).
+# Not run on pull requests or on a schedule; the per-check scaled budget tests guard every build.
+#
+# Everything a run does is in scripts/performance, which runs the same way on a local machine
+# with Docker; this workflow only provides Java, the Maven cache and the artifact upload. The
+# statements of the assessment are in performance-statements.json next to this file.
+# How to read the summary: docs/operations.md, section "Performance job".
+name: Performance
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  performance:
+    name: Performance (design target)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      # The same cache as ci.yml, so a run after CI downloads almost nothing.
+      - name: Maven repository and wrapper cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+
+      - name: Run the design target in 2 CPUs and 2 GiB
+        run: scripts/performance --size full --out "$RUNNER_TEMP/performance"
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-results
+          path: ${{ runner.temp }}/performance/
+          if-no-files-found: warn
+          retention-days: 30
