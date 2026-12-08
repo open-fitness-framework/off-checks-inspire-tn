@@ -51,10 +51,12 @@
     <off.spec.version>0.3-draft</off.spec.version>
 
     <!--
-      OFE and off-core: released versions from Maven Central only (docs/stack.md). 0.1.0 until the first
-      OFE release with off-engine PROJ-19; off-engine-spi, off-engine-core and the ofe JAR move together.
+      OFE and off-core: released versions from Maven Central only (docs/stack.md). 0.2.0 is the first
+      OFE release with off-engine PROJ-19 (plug-in manifest v1) and the minimum supported version.
+      off-engine-spi, off-engine-core, the runnable ofe JAR (end-to-end tests, PROJ-9) and the image
+      tag in deploy/derived-image/Dockerfile move together (DerivedImageTest checks the tag).
     -->
-    <off-engine.version>0.1.0</off-engine.version>
+    <off-engine.version>0.2.0</off-engine.version>
     <off-core.version>0.1.0</off-core.version>
     <jspecify.version>1.0.1</jspecify.version>
 
@@ -73,6 +75,9 @@
     <!-- Coverage gates (docs/stack.md) -->
     <coverage.line.minimum>0.90</coverage.line.minimum>
     <coverage.branch.minimum>0.85</coverage.branch.minimum>
+
+    <!-- The service path of the end-to-end tests needs Docker; its CI job sets this to true (PROJ-9) -->
+    <ofe.e2e.service>false</ofe.e2e.service>
 
     <!-- Plugins -->
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -327,6 +332,38 @@
       </plugin>
 
       <!--
+        The released runnable ofe JAR for the end-to-end tests (PROJ-9 AC-12): downloaded by Maven at
+        build time into target/ofe/ofe.jar and started as a separate process by the *IT tests; never
+        on any class path.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ofe-jar</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>pre-integration-test</phase>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.open-fitness-framework</groupId>
+                  <artifactId>off-engine-cli</artifactId>
+                  <version>${off-engine.version}</version>
+                  <classifier>all</classifier>
+                  <type>jar</type>
+                  <outputDirectory>${project.build.directory}/ofe</outputDirectory>
+                  <destFileName>ofe.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!--
         Integration tests (*IT) run after package against the packaged plug-in JAR (PROJ-3 AC-24).
         The main classes stay off their class path: the engine must load the plug-in's classes from
         the JAR in the plug-in directory, not from the class path.
@@ -341,6 +378,9 @@
             <plugin.version>${project.version}</plugin.version>
             <sample.sources>${project.basedir}/src/test/sample</sample.sources>
             <plugin.dependencyReducedPom>${project.build.directory}/dependency-reduced-pom.xml</plugin.dependencyReducedPom>
+            <ofe.jar>${project.build.directory}/ofe/ofe.jar</ofe.jar>
+            <ofe.version>${off-engine.version}</ofe.version>
+            <ofe.e2e.service>${ofe.e2e.service}</ofe.e2e.service>
           </systemPropertyVariables>
         </configuration>
         <executions>
@@ -362,6 +402,7 @@
           <systemPropertyVariables>
             <plugin.version>${project.version}</plugin.version>
             <sample.sources>${project.basedir}/src/test/sample</sample.sources>
+            <ofe.version>${off-engine.version}</ofe.version>
           </systemPropertyVariables>
         </configuration>
       </plugin>
