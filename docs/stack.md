@@ -10,20 +10,20 @@
 - **Login:** none.
 - **Libraries:**
   - `provided` (supplied by the OFE at runtime, never bundled):
-    - `org.open-fitness-framework:off-engine-spi` (0.1.0 at `/init`): the check SPI;
-    - `org.open-fitness-framework:off-core` (0.1.0 at `/init`): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
+    - `org.open-fitness-framework:off-engine-spi` (0.1.0 at `/init`, 0.2.0 since PROJ-9): the check SPI;
+    - `org.open-fitness-framework:off-core` (0.1.0, the version OFE 0.2.0 uses): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
     - `org.jspecify:jspecify` (`@NullMarked`, `@Nullable`);
     - Jackson 3, only through off-core and the SPI; never used directly.
   - bundled: none. A runtime library a later feature needs is shaded and relocated under `org.openfitnessframework.off.checks.inspire.tn.shaded` (PROJ-3's test sample proves the mechanism). JTS was planned for the topology check and dropped with the PROJ-8 spec (2026-12-07): the check needs only end points, a planar and a geodesic distance.
   - from the JDK (`java.xml`): StAX for streaming reads, `javax.xml.validation` for XML Schema validation. Hardened: no DTDs, no external entities, no XInclude, no external schema or DTD loading (`ACCESS_EXTERNAL_*` empty), secure processing on; imports are resolved only from the pinned schema bundle through an `LSResourceResolver`; `xsi:schemaLocation` in the data is ignored.
   - No logging library: checks report only through their results, limitations and evidence.
   - A new runtime library needs a decision in a spec and an entry here; every bundled library is shaded and relocated.
-- **OFE version:** builds against 0.1.0 until PROJ-9 (end-to-end) switches the pin to 0.2.0, the first OFE release with PROJ-19 (released 2026-12-08); PROJ-12 (release) builds against that pin. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
+- **OFE version:** builds against **0.2.0** (pinned by PROJ-9), the first OFE release with PROJ-19 (released 2026-12-08). **Minimum supported OFE version: 0.2.0** (`CHANGELOG.md`); OFE 0.1.0 is not supported (it has no plug-in manifest and runs plug-in code next to the signing key). `off-engine-spi`, `off-engine-core`, the runnable `ofe` JAR of the end-to-end tests and the image tag of `deploy/derived-image/Dockerfile` always use the same version (`off-engine.version` in `pom.xml`; `DerivedImageTest`); PROJ-12 (release) builds against that pin. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
 - **Tests:**
   - JUnit 5 + AssertJ for unit tests;
   - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI): the engine harness (`src/test/java/…/tn/plugin/EngineHarness`, PROJ-3) loads the packaged JAR from a plug-in directory and runs a full, signed `assess`; harness tests are failsafe `*IT` tests after `package`, never against `target/classes`;
   - plug-in JAR tests (PROJ-3, `PluginJarIT`): entry-by-entry content rules, the manifest consistency test (off-engine PROJ-19 format v1 plus our own rules) and the definition pin list `PinnedDefinitions` (every definition `ArtifactRef` of the main JAR); a sample plug-in built from `src/test/sample/` at test time proves them, including one broken sample per consistency rule;
-  - end-to-end tests (failsafe, `*IT`) that start the runnable `ofe` JAR (`org.open-fitness-framework:off-engine-cli:<version>:jar:all` from Maven Central) as a separate process with `--plugin-dir` and `--artifact-dir`, and verify the reports with off-core (PROJ-9);
+  - end-to-end tests (PROJ-9, package `…tn.e2e`): the CLI path (`CliPathIT`, failsafe, in every `verify`) starts the runnable `ofe` JAR (`org.open-fitness-framework:off-engine-cli:<version>:jar:all`, copied from Maven Central into `target/ofe/ofe.jar` by `maven-dependency-plugin` at build time, never on a class path) as a separate process with `--plugin-dir` and `--artifact-dir`, and verifies and evaluates the reports with off-core against the example profile `artifacts/profiles/inspire-tn-road-routing-1.json`; the service path (`ServicePathIT`, only with `-Dofe.e2e.service=true`, CI job `Service path (Docker)`) runs `ofe serve` and `ofe runner` from the derived image `deploy/derived-image/Dockerfile` with `deploy/compose.e2e.yml`. Signing keys, trust policies, the test gateway's key and the HTTPS test CA are generated at test time (JDK `KeyPairGenerator`, `keytool`); the end-to-end fixtures (`src/test/resources/fixtures/e2e/`) are a valid base and seven variants, each rebuilt from the base in `E2eFixturesTest`;
   - a performance test with a synthetic dataset generator: a scaled-down run (about 100,000 links) in every `verify`, the full design target as a manual workflow (PROJ-10);
   - small synthetic GML fixtures in `src/test/resources/fixtures/`, each changing exactly one thing.
 - **Quality** (all in `./mvnw -B verify`):
@@ -65,6 +65,8 @@ src/test/java/…                                 unit, integration (off-engine-
 src/test/resources/fixtures/                    synthetic TN Road datasets
 src/test/sample/                                sample plug-in of the tests (library, checks, definitions); built into a JAR at test time, never on the test class path
 artifacts/                                      pinned artifacts with artifacts.json (OFE format): schema bundle, codelist snapshots, example profile
+deploy/derived-image/Dockerfile                 the released OFE image plus this plug-in and artifacts/ (PROJ-9)
+deploy/compose.e2e.yml                          `ofe serve` and `ofe runner` from the derived image, the service path of the end-to-end tests
 NOTICE                                          sources and terms of the vendored third-party files
 ```
 
@@ -82,4 +84,4 @@ NOTICE                                          sources and terms of the vendore
 
 ## Commands
 
-Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows` = `.github/scripts/actionlint` with pinned actionlint and shellcheck, `reproducible` = `.github/scripts/check-reproducible`). CI (`.github/workflows/ci.yml`) runs exactly these checks on Java 21 and 25 through `.github/scripts/run-checks`. `dev` is not used and `preview` is `false` (no service).
+Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows` = `.github/scripts/actionlint` with pinned actionlint and shellcheck, `reproducible` = `.github/scripts/check-reproducible`, `dockerfile` = `.github/scripts/hadolint` with pinned hadolint, PROJ-9). CI (`.github/workflows/ci.yml`) runs exactly these checks on Java 21 and 25 through `.github/scripts/run-checks`, plus the service path of the end-to-end tests in its own job `Service path (Docker)` (PROJ-9). `dev` is not used and `preview` is `false` (no service).
