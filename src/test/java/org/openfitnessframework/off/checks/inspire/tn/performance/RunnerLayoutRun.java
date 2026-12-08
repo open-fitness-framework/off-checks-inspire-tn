@@ -222,7 +222,7 @@ final class RunnerLayoutRun {
         if (!records.isEmpty()) {
           problems.addAll(Expectations.judge(expected.get(i), record, rows));
         }
-        long ms = log.checkMillis(named.name());
+        long ms = log.checkMillis(i, named.name());
         List<String> limitations = record == null ? List.of() : record.limitationCodes();
         Map<String, Object> c = new LinkedHashMap<>();
         c.put("name", named.name());

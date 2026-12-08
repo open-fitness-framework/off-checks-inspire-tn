@@ -137,13 +137,11 @@ final class OfeLog {
                   JsonTree.optionalString(o, "/source").orElse("?"),
                   JsonTree.optionalNumber(o, "/durationMs").orElse(-1L)));
       case "check.finished" -> {
-        String statement = JsonTree.optionalString(o, "/statement").orElse("?");
+        String statement = statement(o);
         JsonTree.optionalNumber(o, "/durationMs").ifPresent(ms -> checkMillis.put(statement, ms));
       }
-      case "check.timeout" ->
-          checkProblems.put(JsonTree.optionalString(o, "/statement").orElse("?"), "CHECK_TIMEOUT");
-      case "check.failed" ->
-          checkProblems.put(JsonTree.optionalString(o, "/statement").orElse("?"), "CHECK_FAILED");
+      case "check.timeout" -> checkProblems.put(statement(o), "CHECK_TIMEOUT");
+      case "check.failed" -> checkProblems.put(statement(o), "CHECK_FAILED");
       case "job.finished" -> {
         jobStatus = JsonTree.optionalString(o, "/status").orElse(null);
         jobCode = JsonTree.optionalString(o, "/code").orElse(null);
@@ -153,6 +151,14 @@ final class OfeLog {
         // not a figure of the runner layout
       }
     }
+  }
+
+  /** The statement: OFE 0.2.0 logs its index in the order (0, 1, …); an id is taken as well. */
+  private static String statement(JsonValue o) {
+    return JsonTree.optionalNumber(o, "/statement")
+        .map(String::valueOf)
+        .or(() -> JsonTree.optionalString(o, "/statement"))
+        .orElse("?");
   }
 
   private static @Nullable Instant ts(JsonValue o) {
@@ -187,11 +193,12 @@ final class OfeLog {
   /**
    * The run time of a statement as the runner reported it.
    *
-   * @param statement the statement id
+   * @param index the statement's index in the order (OFE 0.2.0 logs it)
+   * @param id the statement's id (logged by an OFE that names statements by id)
    * @return milliseconds, or -1 if not logged
    */
-  long checkMillis(String statement) {
-    return checkMillis.getOrDefault(statement, -1L);
+  long checkMillis(int index, String id) {
+    return checkMillis.getOrDefault(Integer.toString(index), checkMillis.getOrDefault(id, -1L));
   }
 
   /**
