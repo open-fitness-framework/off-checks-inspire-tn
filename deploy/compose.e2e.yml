@@ -15,7 +15,7 @@
 # host network; the runner has no network at all.
 #
 # No plug-in allowlist: `ofe serve` and `ofe runner` log `checks.allowlist_missing` (expected here;
-# the operator Compose example of PROJ-11 sets one).
+# the operator example deploy/compose.yml of PROJ-11 sets one).
 services:
   runner:
     image: ${IMAGE:?IMAGE is the derived image}
@@ -23,8 +23,10 @@ services:
     # Check code runs here: user ofe-runner (sharing the group ofe), no network, no secrets,
     # read-only root filesystem, no capabilities, memory, CPU and process limits. Plug-in and
     # artifact directories come from the image (OFE_PLUGIN_DIR, OFE_ARTIFACT_DIRS), the same as in
-    # the `ofe` service. Memory: runner process (512 MiB heap) plus one check worker each for the
-    # built-in checks and for this plug-in (512 MiB heap each), so 3 GiB.
+    # the `ofe` service. Memory as in off-engine's deploy/compose.test.yml (3 GiB): runner process
+    # (512 MiB heap) plus one check worker per Java source a job uses (512 MiB heap each). The
+    # example profile uses only this plug-in's checks, so its jobs start one worker; a profile that
+    # also used the OFE's built-in checks would start a second one.
     user: "10002:10001"
     network_mode: none
     read_only: true
