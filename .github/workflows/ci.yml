@@ -91,12 +91,15 @@ jobs:
   # (deploy/derived-image/Dockerfile) from the released OFE image, starts `ofe serve` and
   # `ofe runner` with deploy/compose.e2e.yml and assesses fixtures through the job API
   # (ServicePathIT); then starts the operator example deploy/compose.yml with test values, and
-  # once more with a wrong allowlist entry (ComposeExampleIT, PROJ-11 AC-14, AC-15). Needs Docker, which the factory's job image lacks, so it runs here. Not a
-  # required status check; skipped for documentation-only changes like the checks above.
+  # once more with a wrong allowlist entry (ComposeExampleIT, PROJ-11 AC-14, AC-15); then the
+  # performance run at the small size, both variants, in-process and through deploy/compose.yml
+  # (scripts/performance, PROJ-15 AC-10: results are judged, times and memory are not). Needs
+  # Docker, which the factory's job image lacks, so it runs here. Not a required status check;
+  # skipped for documentation-only changes like the checks above.
   service-path:
     name: Service path (Docker)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,3 +145,19 @@ jobs:
           -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
           -Dit.test=ServicePathIT,ComposeExampleIT -Dfailsafe.failIfNoSpecifiedTests=false
           -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
+
+      # PROJ-15 AC-10: a broken runner layout fails the pull request, not only a release. The
+      # small size (1,000 links) through the same script as the performance job; its summary says
+      # that times and memory are not judged at this size.
+      - name: Performance run at the small size (both layouts)
+        if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/performance --size small --out "$RUNNER_TEMP/performance-small"
+
+      - name: Upload the small performance run
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-small
+          path: ${{ runner.temp }}/performance-small/
+          if-no-files-found: warn
+          retention-days: 14
