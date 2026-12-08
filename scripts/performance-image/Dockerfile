@@ -6,7 +6,7 @@
 # The base image and the JVM options are those of the OFE's own image (off-engine's Dockerfile),
 # so the run measures what an OFE container does: -XX:MaxRAMPercentage=75 gives a 1.5 GiB heap
 # in the 2 GiB container, and a JVM out-of-memory ends the process as it would in the OFE.
-FROM eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+FROM eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 
 COPY . /opt/performance/
 WORKDIR /opt/performance
