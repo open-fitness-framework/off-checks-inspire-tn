@@ -53,8 +53,9 @@ class DerivedImageTest {
             "ENV OFE_PLUGIN_DIR=/opt/ofe/plugins \\\n    OFE_ARTIFACT_DIRS=/opt/ofe/artifacts\n")
         .doesNotContain("USER ")
         .doesNotContain("CMD ")
-        .doesNotContain("ENTRYPOINT")
-        .doesNotContain("--chmod");
+        .doesNotContain("ENTRYPOINT");
+    // BuildKit applies --chmod to the directories COPY creates, which hides the plug-in
+    assertThat(instructions()).noneMatch(l -> l.contains("--chmod"));
   }
 
   @Test
