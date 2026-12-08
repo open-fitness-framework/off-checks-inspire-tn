@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.openfitnessframework.off.checks.inspire.tn.gml.RoadDatasetGenerator.Variant;
 import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
 import org.openfitnessframework.off.core.json.JsonObject;
@@ -25,6 +26,13 @@ import org.openfitnessframework.off.core.json.JsonValue;
  * commit, runner, kind, limits), and per variant {@code <variant>-generate.json}, {@code
  * <variant>-assess.json}, {@code <variant>-memory.json} (written inside the container) and {@code
  * <variant>-container.json} (the container's exit as Docker saw it).
+ *
+ * <p>PROJ-15 adds the runner layout per variant: {@code <variant>-runner.json} (written by {@link
+ * RunnerLayoutRun} in the helper container) and {@code <variant>-runner-container.json} (the
+ * script's view of the services: whether they started, Docker's {@code OOMKilled} and restart count
+ * of the runner container). The summary shows it beside the in-process layout; a run passes only if
+ * both layouts pass on both variants. {@code run.json}'s {@code runnerLayout} is {@code run} or the
+ * reason it was skipped (Docker Desktop, AC-8).
  */
 final class Report {
 
@@ -46,6 +54,9 @@ final class Report {
   static boolean write(Path out) throws IOException {
     JsonObject run = readOrEmpty(out.resolve("run.json"));
     boolean local = !JsonTree.optionalString(run, "/kind").orElse("local").equals("github");
+    String runnerLayout = JsonTree.optionalString(run, "/runnerLayout").orElse("run");
+    boolean withRunner = runnerLayout.equals("run");
+    String size = JsonTree.optionalString(run, "/size").orElse("?");
     Map<String, Object> results = new LinkedHashMap<>();
     results.put("run", JsonTree.plain(run));
     List<Object> variants = new ArrayList<>();
@@ -55,12 +66,23 @@ final class Report {
     for (Variant variant : Variant.values()) {
       Map<String, Object> v = new LinkedHashMap<>();
       List<String> problems = variant(out, variant, v, body);
+      boolean generated = !v.containsKey("generationFailed");
+      v.remove("generationFailed");
+      List<String> runnerProblems =
+          withRunner && generated ? runner(out, variant, v, body) : List.of();
+      List<String> all = new ArrayList<>();
+      for (String p : problems) {
+        String prefix = generated ? "in-process layout, " : "";
+        all.add(prefix + label(variant) + ": " + p);
+      }
+      for (String p : runnerProblems) {
+        all.add("runner layout, " + label(variant) + ": " + p);
+      }
       v.put("problems", problems);
       v.put("verdict", problems.isEmpty() ? "passed" : "failed");
+      v.put("verdictBothLayouts", all.isEmpty() ? "passed" : "failed");
       variants.add(v);
-      for (String p : problems) {
-        runProblems.add(label(variant) + ": " + p);
-      }
+      runProblems.addAll(all);
     }
     boolean passed = runProblems.isEmpty();
     results.put("variants", variants);
@@ -78,6 +100,15 @@ final class Report {
           .append(gib(JsonTree.optionalNumber(run, "/runner/memoryBytes").orElse(-1L)))
           .append(" for Docker. Its timings are not the budget check: only a run on a")
           .append(" GitHub-hosted runner checks the budget.\n\n");
+    }
+    if (!withRunner) {
+      md.append("> **Runner layout skipped:** ").append(runnerLayout).append("\n\n");
+    }
+    if (!size.equals("full")) {
+      md.append("> **Size ")
+          .append(size)
+          .append(":** times and memory are not judged at this size, only the result rules;")
+          .append(" the budgets are a check of the full size on a GitHub-hosted runner.\n\n");
     }
     md.append("| | |\n|---|---|\n");
     md.append("| Commit | `")
@@ -101,14 +132,25 @@ final class Report {
         .append(" memory in total (heap, metaspace, threads, buffers); JVM ")
         .append(JsonTree.optionalString(run, "/limits/jvm").orElse("-XX:MaxRAMPercentage=75"))
         .append(" |\n");
+    md.append("| Layouts | ")
+        .append(
+            withRunner
+                ? "in-process (the engine harness in the container above) and runner layout"
+                    + " (`ofe serve` and `ofe runner` of `deploy/compose.yml`, one job through the"
+                    + " job API, data over HTTPS on loopback)"
+                : "in-process only")
+        .append(" |\n");
+    ofeVersion(out)
+        .ifPresent(ver -> md.append("| OFE (runner layout) | ").append(ver).append(" |\n"));
     md.append("| Dataset | ")
-        .append(JsonTree.optionalString(run, "/size").orElse("?"))
+        .append(size)
         .append(", seed ")
-        .append(JsonTree.optionalNumber(run, "/seed").map(String::valueOf).orElse("?"))
+        .append(seed(out, run).map(String::valueOf).orElse("?"))
         .append(" |\n");
     md.append("| Budgets | each check ≤ 5 min (half the OFE's 10-minute check timeout);")
         .append(
-            " peak memory ≤ 1.6 GiB (80 % of 2 GiB). Above: marked *over budget*, not failed |\n");
+            " peak memory ≤ 1.6 GiB (80 % of 2 GiB), in both layouts. Above: marked *over budget*,"
+                + " not failed |\n");
     md.append('\n').append(body);
     if (!runProblems.isEmpty()) {
       md.append("### Why the run failed\n\n");
@@ -118,7 +160,8 @@ final class Report {
       md.append('\n');
     }
     md.append("<sub>The run fails only on CHECK_TIMEOUT or CHECK_FAILED, a memory kill (container")
-        .append(" or JVM) or wrong results. Per-check times are the engine's own figures; two")
+        .append(" or JVM), a failed job (RUNNER_FAILED, a download problem) or wrong results, in")
+        .append(" either layout. Per-check times are the engine's own figures; two")
         .append(" checks share two CPUs, so the assessment takes longer than any one check. Peak")
         .append(" memory is the container's memory without the page cache, sampled every 200 ms.")
         .append(" Details: docs/operations.md, section \"Performance job\".</sub>\n");
@@ -140,6 +183,7 @@ final class Report {
     Path genFile = out.resolve(id + "-generate.json");
     if (!Files.isRegularFile(genFile)) {
       problems.add("not generated");
+      v.put("generationFailed", true);
       md.append("Not generated.\n\n");
       return problems;
     }
@@ -169,8 +213,10 @@ final class Report {
       problems.add(JsonTree.string(p, ""));
     }
     if (!problems.isEmpty()) {
+      v.put("generationFailed", true);
       return problems;
     }
+    md.append("#### In-process layout\n\n");
     JsonObject container = readOrEmpty(out.resolve(id + "-container.json"));
     Optional<Long> exit = JsonTree.optionalNumber(container, "/exitCode");
     boolean oomKilled = JsonTree.bool(container, "/oomKilled");
@@ -273,6 +319,237 @@ final class Report {
       }
     }
     return problems;
+  }
+
+  /** The runner layout of one variant, beside the in-process layout (PROJ-15 AC-3, AC-4). */
+  private static List<String> runner(
+      Path out, Variant variant, Map<String, Object> v, StringBuilder md) throws IOException {
+    List<String> problems = new ArrayList<>();
+    String id = variant.id();
+    md.append("#### Runner layout\n\n");
+    JsonObject services = readOrEmpty(out.resolve(id + "-runner-container.json"));
+    Path file = out.resolve(id + "-runner.json");
+    Map<String, Object> r = new LinkedHashMap<>();
+    r.put("services", JsonTree.plain(services));
+    v.put("runnerLayout", r);
+    JsonObject runner = readOrEmpty(file);
+    JsonObject assess = readOrEmpty(out.resolve(id + "-assess.json"));
+    if (Files.isRegularFile(file)) {
+      r.put("figures", JsonTree.plain(runner));
+    }
+    JsonObject memory =
+        JsonTree.at(runner, "/memory").orElse(null) instanceof JsonObject m
+            ? m
+            : readOrEmpty(out.resolve(id + "-runner-memory.json"));
+    long peak = JsonTree.optionalNumber(memory, "/peakBytes").orElse(-1L);
+    String memoryMark = peak < 0 ? "not measured" : peak > MEMORY_BUDGET ? "over budget" : "within";
+    r.put("memoryBudget", memoryMark);
+
+    md.append("| | In-process layout | Runner layout |\n|---|---|---|\n");
+    md.append("| Settings | ")
+        .append(JsonTree.optionalNumber(assess, "/jvm/cpus").map(c -> c + " CPUs").orElse("–"))
+        .append(", JVM heap ")
+        .append(gib(JsonTree.optionalNumber(assess, "/jvm/maxHeapBytes").orElse(-1L)))
+        .append(", ")
+        .append(JsonTree.optionalNumber(assess, "/parallelism").map(String::valueOf).orElse("?"))
+        .append(" statements at once | ")
+        .append(settings(runner))
+        .append(" |\n");
+    md.append("| Download | – | ").append(download(runner)).append(" |\n");
+    md.append("| Check worker start | – | ").append(workers(runner)).append(" |\n");
+    md.append("| Total | ")
+        .append(duration(seconds(assess, "/wallSeconds")))
+        .append(" (assessment) | ")
+        .append(duration(seconds(runner, "/job/seconds")))
+        .append(" (job, submission to issued report")
+        .append(
+            JsonTree.optionalString(runner, "/job/status")
+                .map(st -> st.equals("succeeded") ? "" : "; job " + st)
+                .orElse(""))
+        .append(JsonTree.optionalString(runner, "/job/code").map(c -> " " + c).orElse(""))
+        .append(") |\n");
+    List<JsonValue> inChecks = JsonTree.array(assess, "/checks");
+    List<JsonValue> runnerChecks = JsonTree.array(runner, "/checks");
+    int n = Math.max(inChecks.size(), runnerChecks.size());
+    for (int i = 0; i < n; i++) {
+      @Nullable JsonValue a = i < inChecks.size() ? inChecks.get(i) : null;
+      @Nullable JsonValue b = i < runnerChecks.size() ? runnerChecks.get(i) : null;
+      JsonValue named = b != null ? b : java.util.Objects.requireNonNull(a);
+      String title = JsonTree.optionalString(named, "/title").orElse("check " + (i + 1));
+      md.append("| ").append(title).append(" | ").append(cell(a)).append(" | ").append(cell(b));
+      md.append(" |\n");
+    }
+    md.append("| Memory before the job (runner idle) | – | ")
+        .append(gib(JsonTree.optionalNumber(memory, "/idleBytes").orElse(-1L)))
+        .append(" |\n");
+    JsonObject inMemory =
+        JsonTree.at(assess, "/memory").orElse(null) instanceof JsonObject m
+            ? m
+            : readOrEmpty(out.resolve(id + "-memory.json"));
+    long inPeak = JsonTree.optionalNumber(inMemory, "/peakBytes").orElse(-1L);
+    md.append("| Peak memory without page cache | ")
+        .append(inPeak < 0 ? "not measured" : gib(inPeak))
+        .append(" ")
+        .append(mark(inPeak < 0 ? "" : inPeak > MEMORY_BUDGET ? "over budget" : "within"))
+        .append(" | ")
+        .append(peak < 0 ? "not measured" : gib(peak))
+        .append(" ")
+        .append(mark(peak < 0 ? "" : memoryMark))
+        .append(" |\n");
+    md.append("| Peak memory with page cache | ")
+        .append(gib(JsonTree.optionalNumber(inMemory, "/peakWithCacheBytes").orElse(-1L)))
+        .append(" | ")
+        .append(gib(JsonTree.optionalNumber(memory, "/peakWithCacheBytes").orElse(-1L)))
+        .append(" |\n\n");
+
+    if (variant == Variant.DEFECTS) {
+      List<JsonValue> rows = JsonTree.array(runner, "/counts");
+      if (!rows.isEmpty()) {
+        md.append("| Check | Count | Planted | Reported (runner layout) | |\n")
+            .append("|---|---|---:|---:|---|\n");
+        for (JsonValue row : rows) {
+          long reported = JsonTree.optionalNumber(row, "/reported").orElse(-1L);
+          md.append("| ")
+              .append(JsonTree.optionalString(row, "/statement").orElse(""))
+              .append(" | ")
+              .append(JsonTree.optionalString(row, "/label").orElse(""))
+              .append(" | ")
+              .append(
+                  String.format(
+                      Locale.ROOT, "%,d", JsonTree.optionalNumber(row, "/planted").orElse(0L)))
+              .append(" | ")
+              .append(reported < 0 ? "missing" : String.format(Locale.ROOT, "%,d", reported))
+              .append(" | ")
+              .append(JsonTree.bool(row, "/ok") ? "✅" : "❌")
+              .append(" |\n");
+        }
+        md.append('\n');
+      }
+    }
+
+    if (!JsonTree.bool(services, "/started") && !services.members().isEmpty()) {
+      problems.add("the services of deploy/compose.yml did not become healthy");
+    }
+    if (JsonTree.bool(services, "/oomKilled")) {
+      problems.add("the runner container was killed for memory (2 GiB limit)");
+    }
+    long restarts = JsonTree.optionalNumber(services, "/restarts").orElse(0L);
+    if (restarts > 0) {
+      problems.add("the runner container restarted " + restarts + " times during the job");
+    }
+    if (Files.isRegularFile(file)) {
+      for (JsonValue p : JsonTree.array(runner, "/problems")) {
+        String text = JsonTree.string(p, "");
+        if (!problems.contains(text)) {
+          problems.add(text);
+        }
+      }
+    } else if (problems.isEmpty()) {
+      problems.add(
+          "the runner layout ended without results (helper exit code "
+              + JsonTree.optionalNumber(services, "/helperExitCode")
+                  .map(String::valueOf)
+                  .orElse("unknown")
+              + ")");
+    }
+    r.put("problems", problems);
+    r.put("verdict", problems.isEmpty() ? "passed" : "failed");
+    return problems;
+  }
+
+  /** One check's cell: time, mark, result. */
+  private static String cell(@Nullable JsonValue c) {
+    if (c == null) {
+      return "–";
+    }
+    StringBuilder b = new StringBuilder();
+    b.append(duration(seconds(c, "/durationSeconds")))
+        .append(" ")
+        .append(mark(JsonTree.optionalString(c, "/budget").orElse("")))
+        .append(" · ")
+        .append(JsonTree.optionalString(c, "/result").orElse(""));
+    List<JsonValue> limitations = JsonTree.array(c, "/limitations");
+    if (!limitations.isEmpty()) {
+      b.append(" (");
+      for (int i = 0; i < limitations.size(); i++) {
+        b.append(i > 0 ? ", " : "").append(JsonTree.string(limitations.get(i), ""));
+      }
+      b.append(')');
+    }
+    return b.toString();
+  }
+
+  private static String settings(JsonObject runner) {
+    if (!(JsonTree.at(runner, "/settings").orElse(null) instanceof JsonObject s)) {
+      return "not recorded";
+    }
+    return JsonTree.optionalString(s, "/cpus").orElse("?")
+        + " CPUs, container "
+        + gib(JsonTree.optionalNumber(s, "/memoryBytes").orElse(-1L))
+        + ", runner heap "
+        + gib(JsonTree.optionalNumber(s, "/runnerHeapBytes").orElse(-1L))
+        + ", checkWorkerMaxHeap "
+        + gib(JsonTree.optionalNumber(s, "/workerMaxHeapBytes").orElse(-1L))
+        + ", "
+        + JsonTree.optionalString(s, "/runnerParallelism").orElse("?")
+        + " statements at once (ofe: "
+        + JsonTree.optionalString(s, "/ofeParallelism").orElse("?")
+        + ")";
+  }
+
+  private static String download(JsonObject runner) {
+    double secs = seconds(runner, "/log/download/seconds");
+    long files = JsonTree.optionalNumber(runner, "/log/download/files").orElse(0L);
+    if (files == 0) {
+      List<JsonValue> failures = JsonTree.array(runner, "/log/download/failures");
+      return failures.isEmpty() ? "–" : "failed: " + JsonTree.string(failures.get(0), "");
+    }
+    return duration(secs)
+        + ", "
+        + files
+        + " files, "
+        + gb(JsonTree.optionalNumber(runner, "/log/download/bytes").orElse(0L));
+  }
+
+  private static String workers(JsonObject runner) {
+    List<JsonValue> starts = JsonTree.array(runner, "/log/workerStarts");
+    if (starts.isEmpty()) {
+      return "–";
+    }
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < starts.size(); i++) {
+      b.append(i > 0 ? "; " : "")
+          .append(duration(seconds(starts.get(i), "/seconds")))
+          .append(" (")
+          .append(JsonTree.optionalString(starts.get(i), "/source").orElse("?"))
+          .append(')');
+    }
+    return b.toString();
+  }
+
+  private static Optional<String> ofeVersion(Path out) throws IOException {
+    for (Variant variant : Variant.values()) {
+      Optional<String> v =
+          JsonTree.optionalString(
+              readOrEmpty(out.resolve(variant.id() + "-runner.json")), "/log/ofeVersion");
+      if (v.isPresent() && !v.get().equals("unknown")) {
+        return v;
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** The dataset's seed: from the generation step files (AC-13), or from run.json. */
+  private static Optional<Long> seed(Path out, JsonObject run) throws IOException {
+    for (Variant variant : Variant.values()) {
+      Optional<Long> seed =
+          JsonTree.optionalNumber(
+              readOrEmpty(out.resolve(variant.id() + "-generate.json")), "/seed");
+      if (seed.isPresent()) {
+        return seed;
+      }
+    }
+    return JsonTree.optionalNumber(run, "/seed");
   }
 
   private static JsonObject readOrEmpty(Path file) throws IOException {

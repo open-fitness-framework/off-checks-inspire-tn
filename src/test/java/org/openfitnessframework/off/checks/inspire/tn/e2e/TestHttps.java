@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -29,18 +31,40 @@ import javax.net.ssl.SSLContext;
  * store password; the CA certificate is handed to the OFE as {@code OFE_DOWNLOAD_CA_FILE}. Nothing
  * of it is committed.
  */
-final class TestHttps implements AutoCloseable {
+public final class TestHttps implements AutoCloseable {
+
+  /** Requests served at once; the OFE downloads up to four files at a time. */
+  private static final int THREADS = 8;
 
   private final Path caPem;
   private final HttpsServer server;
+  private final ExecutorService executor;
 
   /**
-   * Generates the certificates and serves the files.
+   * Generates the certificates and serves the files, each held in memory (small fixtures).
    *
    * @param dir an empty temporary folder
    * @param files the URL path (starting with {@code /}) and file of each served file
    */
   TestHttps(Path dir, Map<String, Path> files) {
+    this(dir, server -> inMemory(server, files));
+  }
+
+  /**
+   * Generates the certificates and serves every file below a directory, streamed from disk
+   * (PROJ-15: the design target's 5 GB do not fit in memory). A file {@code a/b.gml} below the root
+   * is served at {@code <prefix>/a/b.gml}.
+   *
+   * @param dir an empty temporary folder for the certificates
+   * @param prefix the URL path prefix, starting with {@code /} and not ending with one
+   * @param root the directory whose files are served
+   * @return the started server
+   */
+  public static TestHttps directory(Path dir, String prefix, Path root) {
+    return new TestHttps(dir, server -> streamed(server, prefix, root));
+  }
+
+  private TestHttps(Path dir, java.util.function.Consumer<HttpsServer> contexts) {
     try {
       String password = HexFormat.of().formatHex(new SecureRandom().generateSeed(16));
       Path ca = dir.resolve("ca.p12");
@@ -169,24 +193,59 @@ final class TestHttps implements AutoCloseable {
 
       server = HttpsServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       server.setHttpsConfigurator(new HttpsConfigurator(tls));
-      for (Map.Entry<String, Path> e : files.entrySet()) {
-        byte[] bytes = Files.readAllBytes(e.getValue());
-        server.createContext(
-            e.getKey(),
-            exchange -> {
-              exchange.getResponseHeaders().set("Content-Type", "application/gml+xml");
-              exchange.sendResponseHeaders(200, bytes.length);
-              try (OutputStream out = exchange.getResponseBody()) {
-                out.write(bytes);
-              }
-            });
-      }
+      executor = Executors.newFixedThreadPool(THREADS);
+      server.setExecutor(executor);
+      contexts.accept(server);
       server.start();
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException(e);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static void inMemory(HttpsServer server, Map<String, Path> files) {
+    for (Map.Entry<String, Path> e : files.entrySet()) {
+      byte[] bytes;
+      try {
+        bytes = Files.readAllBytes(e.getValue());
+      } catch (IOException x) {
+        throw new UncheckedIOException(x);
+      }
+      server.createContext(
+          e.getKey(),
+          exchange -> {
+            exchange.getResponseHeaders().set("Content-Type", "application/gml+xml");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+              out.write(bytes);
+            }
+          });
+    }
+  }
+
+  private static void streamed(HttpsServer server, String prefix, Path root) {
+    Path base = root.toAbsolutePath().normalize();
+    server.createContext(
+        prefix + "/",
+        exchange -> {
+          try (exchange) {
+            String relative = exchange.getRequestURI().getPath().substring(prefix.length() + 1);
+            Path file = base.resolve(relative).normalize();
+            if (!exchange.getRequestMethod().equals("GET")
+                || relative.isEmpty()
+                || !file.startsWith(base)
+                || !Files.isRegularFile(file)) {
+              exchange.sendResponseHeaders(404, -1);
+              return;
+            }
+            exchange.getResponseHeaders().set("Content-Type", "application/gml+xml");
+            exchange.sendResponseHeaders(200, Files.size(file));
+            try (OutputStream out = exchange.getResponseBody()) {
+              Files.copy(file, out);
+            }
+          }
+        });
   }
 
   private static void keytool(Path dir, String... args) throws IOException {
@@ -216,7 +275,7 @@ final class TestHttps implements AutoCloseable {
    *
    * @return the file
    */
-  Path caPem() {
+  public Path caPem() {
     return caPem;
   }
 
@@ -226,12 +285,13 @@ final class TestHttps implements AutoCloseable {
    * @param path the path
    * @return the URL
    */
-  String url(String path) {
+  public String url(String path) {
     return "https://localhost:" + server.getAddress().getPort() + path;
   }
 
   @Override
   public void close() {
     server.stop(0);
+    executor.shutdownNow();
   }
 }

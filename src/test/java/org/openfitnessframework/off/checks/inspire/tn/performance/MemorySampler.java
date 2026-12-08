@@ -19,6 +19,11 @@ import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
  * cgroup but reclaims it at will. The peaks so far are written to a file every two seconds, so that
  * a container killed for memory still leaves its last figures. Supports cgroup v2 and v1; without a
  * cgroup (outside a container) nothing is sampled.
+ *
+ * <p>PROJ-15: the same sampler watches another container, the check runner of {@code
+ * deploy/compose.yml}, through its cgroup directory in the host's cgroup tree (mounted read-only
+ * into the helper container); it then also counts the cgroup's OOM kills, so a check worker killed
+ * for memory is seen even when the runner process survives.
  */
 final class MemorySampler {
 
@@ -27,6 +32,7 @@ final class MemorySampler {
   private static final Path V1 = Path.of("/sys/fs/cgroup/memory");
 
   private final @Nullable Path progress;
+  private final Path dir;
   private final boolean v2;
   private final boolean available;
   private final Thread thread;
@@ -36,10 +42,16 @@ final class MemorySampler {
   private final java.util.concurrent.atomic.AtomicLong samples =
       new java.util.concurrent.atomic.AtomicLong();
 
-  private MemorySampler(@Nullable Path progress) {
+  private MemorySampler(@Nullable Path progress, @Nullable Path cgroup) {
     this.progress = progress;
-    this.v2 = Files.isRegularFile(V2.resolve("memory.current"));
-    this.available = v2 || Files.isRegularFile(V1.resolve("memory.usage_in_bytes"));
+    if (cgroup != null) {
+      this.dir = cgroup;
+      this.v2 = Files.isRegularFile(cgroup.resolve("memory.current"));
+    } else {
+      this.v2 = Files.isRegularFile(V2.resolve("memory.current"));
+      this.dir = v2 ? V2 : V1;
+    }
+    this.available = v2 || Files.isRegularFile(dir.resolve("memory.usage_in_bytes"));
     this.thread = new Thread(this::loop, "performance-memory-sampler");
     this.thread.setDaemon(true);
   }
@@ -51,7 +63,37 @@ final class MemorySampler {
    * @return the running sampler
    */
   static MemorySampler start(@Nullable Path progress) {
-    MemorySampler s = new MemorySampler(progress);
+    return begin(new MemorySampler(progress, null));
+  }
+
+  /**
+   * Starts sampling another cgroup, e.g. the check runner container's (PROJ-15).
+   *
+   * @param progress the file the peaks so far are written to, or {@code null}
+   * @param cgroup the cgroup directory (v2: with {@code memory.current}; v1: the memory
+   *     controller's directory with {@code memory.usage_in_bytes})
+   * @return the running sampler
+   */
+  static MemorySampler start(@Nullable Path progress, Path cgroup) {
+    return begin(new MemorySampler(progress, cgroup));
+  }
+
+  /**
+   * One reading of a cgroup's memory without its page cache, e.g. the runner idle before a job.
+   *
+   * @param cgroup the cgroup directory
+   * @return bytes, or -1 if it cannot be read
+   */
+  static long current(Path cgroup) {
+    MemorySampler s = new MemorySampler(null, cgroup);
+    if (!s.available) {
+      return -1;
+    }
+    s.sample();
+    return s.peak;
+  }
+
+  private static MemorySampler begin(MemorySampler s) {
     if (s.available) {
       s.sample();
       s.thread.start();
@@ -81,13 +123,13 @@ final class MemorySampler {
       long current;
       long cache;
       if (v2) {
-        current = readLong(V2.resolve("memory.current"));
-        cache = stat(V2.resolve("memory.stat"), "file").orElse(0L);
+        current = readLong(dir.resolve("memory.current"));
+        cache = stat(dir.resolve("memory.stat"), "file").orElse(0L);
       } else {
-        current = readLong(V1.resolve("memory.usage_in_bytes"));
+        current = readLong(dir.resolve("memory.usage_in_bytes"));
         cache =
-            stat(V1.resolve("memory.stat"), "total_cache")
-                .or(() -> stat(V1.resolve("memory.stat"), "cache"))
+            stat(dir.resolve("memory.stat"), "total_cache")
+                .or(() -> stat(dir.resolve("memory.stat"), "cache"))
                 .orElse(0L);
       }
       long without = Math.max(0, current - cache);
@@ -130,9 +172,25 @@ final class MemorySampler {
     m.put("peakBytes", peak);
     m.put("peakWithCacheBytes", peakWithCache);
     m.put("kernelPeakWithCacheBytes", kernelPeak().orElse(-1L));
-    m.put("memoryLimitBytes", memoryLimit().orElse(-1L));
-    m.put("cpuLimit", cpuLimit().orElse("none"));
+    if (dir.equals(V2) || dir.equals(V1)) {
+      m.put("memoryLimitBytes", memoryLimit().orElse(-1L));
+      m.put("cpuLimit", cpuLimit().orElse("none"));
+    } else {
+      m.put("memoryLimitBytes", limit(dir).orElse(-1L));
+      m.put("oomKills", oomKills().orElse(-1L));
+    }
     return m;
+  }
+
+  /**
+   * The cgroup's count of processes killed for memory since it was created.
+   *
+   * @return the count, if the cgroup reports it
+   */
+  Optional<Long> oomKills() {
+    return v2
+        ? stat(dir.resolve("memory.events"), "oom_kill")
+        : stat(dir.resolve("memory.oom_control"), "oom_kill");
   }
 
   long peak() {
@@ -145,7 +203,7 @@ final class MemorySampler {
 
   private Optional<Long> kernelPeak() {
     try {
-      Path f = v2 ? V2.resolve("memory.peak") : V1.resolve("memory.max_usage_in_bytes");
+      Path f = v2 ? dir.resolve("memory.peak") : dir.resolve("memory.max_usage_in_bytes");
       return Files.isRegularFile(f) ? Optional.of(readLong(f)) : Optional.empty();
     } catch (IOException | RuntimeException e) {
       return Optional.empty();
@@ -158,11 +216,15 @@ final class MemorySampler {
    * @return bytes
    */
   static Optional<Long> memoryLimit() {
+    return limit(Files.isRegularFile(V2.resolve("memory.max")) ? V2 : V1);
+  }
+
+  private static Optional<Long> limit(Path cgroup) {
     try {
       Path f =
-          Files.isRegularFile(V2.resolve("memory.max"))
-              ? V2.resolve("memory.max")
-              : V1.resolve("memory.limit_in_bytes");
+          Files.isRegularFile(cgroup.resolve("memory.max"))
+              ? cgroup.resolve("memory.max")
+              : cgroup.resolve("memory.limit_in_bytes");
       if (!Files.isRegularFile(f)) {
         return Optional.empty();
       }

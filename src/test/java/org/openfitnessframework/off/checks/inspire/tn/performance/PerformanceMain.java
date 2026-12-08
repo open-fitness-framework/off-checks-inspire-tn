@@ -23,9 +23,15 @@ import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
  * implementation of a run, on GitHub and locally):
  *
  * <pre>
- * generate SIZE VARIANT DATA OUT        free-space check, generation, digest check
+ * generate SIZE VARIANT DATA OUT [COPIES]
+ *                                       free-space check (COPIES copies of the dataset, 2 with
+ *                                       the runner layout: the job's downloaded copy), generation,
+ *                                       digest check
  * assess   SIZE VARIANT DATA OUT JAR ARTIFACTS STATEMENTS
  *                                       one assessment of the four statements, judged
+ * runner   SIZE VARIANT DATA OUT WORK STATEMENTS ARTIFACTS CGROUPS
+ *                                       the runner layout of PROJ-15 (RunnerLayoutRun): one job
+ *                                       through deploy/compose.yml, judged
  * report   OUT                          summary.md and results.json; exit 1 if the run failed
  * record   WORK [SIZE...]               regenerates sizes and rewrites datasets.json (developers)
  * </pre>
@@ -52,8 +58,9 @@ public final class PerformanceMain {
     } else {
       code =
           switch (args[0]) {
-            case "generate" -> args.length == 5 ? generate(args) : usage();
+            case "generate" -> args.length == 5 || args.length == 6 ? generate(args) : usage();
             case "assess" -> args.length == 8 ? assess(args) : usage();
+            case "runner" -> args.length == 9 ? runner(args) : usage();
             case "report" -> args.length == 2 ? (Report.write(Path.of(args[1])) ? 0 : 1) : usage();
             case "record" -> args.length >= 2 ? record(args) : usage();
             default -> usage();
@@ -64,8 +71,9 @@ public final class PerformanceMain {
 
   private static int usage() {
     System.err.println(
-        "usage: generate SIZE VARIANT DATA OUT | assess SIZE VARIANT DATA OUT JAR ARTIFACTS"
-            + " STATEMENTS | report OUT | record WORK [SIZE...]");
+        "usage: generate SIZE VARIANT DATA OUT [COPIES] | assess SIZE VARIANT DATA OUT JAR"
+            + " ARTIFACTS STATEMENTS | runner SIZE VARIANT DATA OUT WORK STATEMENTS ARTIFACTS"
+            + " CGROUPS | report OUT | record WORK [SIZE...]");
     return 2;
   }
 
@@ -78,6 +86,7 @@ public final class PerformanceMain {
     Variant variant = Variant.of(args[2]);
     Path data = Path.of(args[3]);
     Path out = Files.createDirectories(Path.of(args[4]));
+    int copies = args.length == 6 ? Integer.parseInt(args[5]) : 1;
     Datasets datasets = Datasets.load();
     Recorded recorded = datasets.get(size, variant);
     Files.createDirectories(data);
@@ -89,19 +98,21 @@ public final class PerformanceMain {
     m.put("links", size.links());
     List<String> problems = new ArrayList<>();
     long free = Files.getFileStore(data).getUsableSpace();
-    long needed = recorded.bytes() + DISK_MARGIN;
+    long needed = copies * recorded.bytes() + DISK_MARGIN;
     m.put("freeBytes", free);
     m.put("neededBytes", needed);
+    m.put("copies", copies);
     if (free < needed) {
       problems.add(
           String.format(
               java.util.Locale.ROOT,
               "not enough free disk for the %s dataset: %.2f GiB free, %.2f GiB needed (%.2f GB"
-                  + " of GML plus 1 GiB)",
+                  + " of GML%s plus 1 GiB)",
               variant.id(),
               free / 1073741824.0,
               needed / 1073741824.0,
-              recorded.bytes() / 1e9));
+              recorded.bytes() / 1e9,
+              copies > 1 ? ", the runner layout's downloaded copy of it" : ""));
       m.put("digestCheck", "not run");
       m.put("problems", problems);
       write(out.resolve(variant.id() + "-generate.json"), m);
@@ -209,6 +220,19 @@ public final class PerformanceMain {
       System.err.println("  " + p);
     }
     return result.passed() ? 0 : 1;
+  }
+
+  private static int runner(String[] args) throws IOException, InterruptedException {
+    Size size = Size.of(args[1]);
+    Variant variant = Variant.of(args[2]);
+    Path out = Files.createDirectories(Path.of(args[4]));
+    Path artifacts = Path.of(args[7]);
+    StatementsFile statements = StatementsFile.load(Path.of(args[6]), artifacts);
+    Recorded recorded = Datasets.load().get(size, variant);
+    boolean passed =
+        RunnerLayoutRun.run(
+            recorded, Path.of(args[3]), out, Path.of(args[5]), statements, Path.of(args[8]));
+    return passed ? 0 : 1;
   }
 
   /** Regenerates the given sizes (default: all) and rewrites the recorded datasets. */
