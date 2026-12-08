@@ -200,15 +200,22 @@ Minimum: Docker with at least **2 CPUs and 3 GiB memory** (Docker Desktop: Setti
 
 **Changing the generator** (EC-4): run `java -cp target/test-classes:<test class path> org.openfitnessframework.off.checks.inspire.tn.performance.PerformanceMain record <work dir>` (needs about 5 GB of free disk), and commit the rewritten `datasets.json` in the same PR; `DatasetDigestsTest` fails until then.
 
-**Measured figures** (GitHub-hosted runner): recorded here with date and commit after the first run on `main`.
+**Measured figures** (GitHub-hosted runner). The first full run on `main` after PROJ-14: **2026-12-08, commit `550ec74`** ([run 48131099480](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48131099480)). Setup: runner with 4 CPUs and 15.6 GiB; container with 2 CPUs and 2 GiB, JVM heap 1.5 GiB, parallelism 2. Dataset: 97 files, 5.05 GB, 1,000,000 road links, 5,850,001 objects. **Passed** on both variants with the expected results; every count of the defect variant equals the planted count.
 
-**Known shortfall (2026-12-08, issue #28).** The design target does not yet fit the 2 GiB limit, so the full run is expected to fail with the JVM out of memory until the follow-up memory work lands. Figures from the factory job (full valid dataset, 1,000,000 links, 5.05 GB in 97 files; 2 CPUs; OFE JVM options, 1.5 GiB heap; each check alone, parallelism 1):
+| Check | Valid: wall time | Valid: result | Defect: wall time | Defect: result |
+|---|---|---|---|---|
+| XML schema conformity | 2 min 32 s | `earl:passed` | 2 min 35 s | `earl:failed` |
+| Codelist conformance | 1 min 12 s | value 1 | 1 min 19 s | value 0.999 |
+| Reference resolution | 2 min 16 s | `earl:passed` | 2 min 26 s | `earl:failed` |
+| Link–node geometry | 1 min 28 s | `earl:passed` | 1 min 32 s | `earl:failed` |
+| Whole assessment | 4 min 5 s | | 4 min 12 s | |
+| Peak memory without page cache | 1.57 GiB (within 1.6 GiB) | | 1.61 GiB (marked over budget) | |
 
-| Check | Wall time | Memory | Result |
-|---|---|---|---|
-| schema conformity | 139 s | heap peak 0.45 GiB | passed |
-| codelist conformance | 64 s | heap peak 0.10 GiB | value 1 |
-| reference resolution | 90 s (larger heap) | out of memory at 1.5 GiB heap; live heap up to 1.62 GiB | passed with a larger heap |
-| link–node geometry | 102 s (2.5 GiB heap) | out of memory at 1.5 GiB heap; live heap up to 1.79 GiB | passed with a larger heap |
+Every check is within the 5-minute budget on both variants. The peak memory is the container's, with the JVM allowed a 1.5 GiB heap: it shows that the design target fits the 2 GiB limit, not how small a heap would do. A smaller heap was measured only for the two resolution checks, each alone (PROJ-14's QA report, factory job with 4 CPUs):
+- reference resolution passes with 0.4 GiB (and with 320 MiB);
+- link–node geometry passes with 0.4 GiB and runs out of memory at 320 MiB;
+- PROJ-14's worst-case reference statement (no `targetTypes`, every `inspireId` indexed) needs between 480 and 614 MiB.
 
-All four together (parallelism 2, 1.5 GiB heap): out of memory. Times are well within the 5-minute budget; the memory is in the shared object index (PROJ-4) used by reference resolution and link–node geometry. Decision of the project owner (issue #28, option B): the measuring job is merged as built and reports the failure honestly; a separate spec introduces a lean resolution index (references resolved in a second reading pass, ids and identifiers as 128-bit hashes, only possible targets indexed; each of the two checks at most about 0.4 GiB live at the design target, PROJ-4's scaled budget test tightened). The full run is repeated on `main` once that has landed. Until then a red performance run also blocks the release workflow (PROJ-12) by design.
+Nothing has been measured in the check runner's worker layout (`checkWorkerMaxHeap`).
+
+**Earlier shortfall (2026-12-08, issue #28, resolved by PROJ-14).** The first measurement in the factory job ran out of memory at a 1.5 GiB heap in reference resolution and link–node geometry. Their live heap reached 1.62 and 1.79 GiB, held in PROJ-4's shared object index. Schema conformity took 139 s with a heap peak of 0.45 GiB; codelist conformance took 64 s with 0.10 GiB. PROJ-14 (issue #35) replaced that index with a lean resolution index: references resolved in a second reading pass, ids and identifiers as fixed-size hashed keys. The run above is the first full run on `main` after it.
