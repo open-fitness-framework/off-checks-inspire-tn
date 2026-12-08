@@ -28,7 +28,7 @@ The first version delivers four checks, each implementing one OFF `AssertionDefi
 - No check opens a network connection or starts a process: forbidden-apis rules in the build and a test without network.
 - **Limits:** each check assesses the design target, 1 million road links with their nodes and network properties (about 5 GB of GML in up to 100 files), within the OFE's default deadline of 10 minutes on 2 CPUs and within a 2 GiB runner memory limit. A scaled-down run proves the scaling on every pull request; the full run is a manual workflow before each release. The README documents the measured figures.
 - A plug-in author can build their own plug-in from the README and this repository alone.
-- Every redistributed schema and codelist carries its source and terms in `NOTICE`, and the open terms (ISO 19139 schemas, INSPIRE codelists) are confirmed before the first release.
+- Every redistributed schema and codelist carries its source and terms in `NOTICE`, and the open terms (ISO 19139 schemas, INSPIRE codelists) are asked for; until they are confirmed, `NOTICE` and the release notes of every release that ships those files say that their terms are still being clarified (decided on PROJ-12).
 
 ## Constraints
 
