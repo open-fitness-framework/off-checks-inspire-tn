@@ -24,8 +24,11 @@ public final class Findings {
    * @param line the 1-based line, or 0 if unknown
    * @param column the 1-based column, or 0 if unknown
    * @param path the path, or {@code null} if unknown
+   * @param target the referenced target as it may appear in the evidence, or {@code null} if the
+   *     check reports none
    */
-  public record Occurrence(String file, int line, int column, @Nullable ElementPath path) {}
+  public record Occurrence(
+      String file, int line, int column, @Nullable ElementPath path, @Nullable String target) {}
 
   /** One group. */
   public static final class Group {
@@ -133,13 +136,38 @@ public final class Findings {
       int line,
       int column,
       PathSource path) {
+    add(code, message, fileIndex, file, line, column, path, null);
+  }
+
+  /**
+   * Adds one occurrence with its target.
+   *
+   * @param code the code (a check's own code, a reading-problem code or a constraint)
+   * @param message the masked message
+   * @param fileIndex the number of the file in reading order
+   * @param file the snapshot-relative path
+   * @param line the line, or 0
+   * @param column the column, or 0
+   * @param path builds the path if the occurrence is listed
+   * @param target the target as it may appear in the evidence, or {@code null}
+   * @return whether the occurrence is listed (not only counted)
+   */
+  public boolean add(
+      String code,
+      String message,
+      int fileIndex,
+      String file,
+      int line,
+      int column,
+      PathSource path,
+      @Nullable String target) {
     String key = code + '\u0000' + message;
     Group group = groups.get(key);
     if (group == null) {
       if (groups.size() >= maxGroups) {
         omitted.add(hash(key));
         truncated = true;
-        return;
+        return false;
       }
       group = new Group(code, message);
       groups.put(key, group);
@@ -150,10 +178,11 @@ public final class Findings {
       group.files++;
     }
     if (group.occurrences.size() < maxOccurrences) {
-      group.occurrences.add(new Occurrence(file, line, column, path.path()));
-    } else {
-      truncated = true;
+      group.occurrences.add(new Occurrence(file, line, column, path.path(), target));
+      return true;
     }
+    truncated = true;
+    return false;
   }
 
   /**
