@@ -37,10 +37,10 @@ class IdentifiersTest {
 
   @Test
   void indexesGmlIdentifierAndCompositeRulesAcrossFiles() throws Exception {
-    GmlSnapshot result =
-        GmlReader.withRules(List.of(INSPIRE_ID))
-            .read(
-                SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml", "nodes.gml")));
+    Streamed result =
+        Streamed.read(
+            GmlReader.withRules(List.of(INSPIRE_ID)),
+            SnapshotFiles.of(Fixtures.dir("road-network"), List.of("roads.gml", "nodes.gml")));
     assertThat(result.objectsByIdentifier("http://data.example.org/tn", "RoadLink_1"))
         .extracting(GmlObject::gmlId)
         .containsExactly("RoadLink_1");
@@ -67,7 +67,7 @@ class IdentifiersTest {
 
   @Test
   void trimsAndComparesExactly() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -98,7 +98,7 @@ class IdentifiersTest {
 
   @Test
   void anIdentifierWithoutCodeSpaceIsIndexedWithNone() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -112,7 +112,7 @@ class IdentifiersTest {
 
   @Test
   void duplicatesAreKeptAndCounted() {
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.readOne(
             dir,
             Snapshots.collection(
@@ -142,7 +142,7 @@ class IdentifiersTest {
     IdentifierRule other =
         IdentifierRule.of(
             new QName("urn:x-test:tn", "code"), List.of(new QName("urn:x-test:tn", "v")), "c:{v}");
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(
             List.of(full, versioned, other),
             Snapshots.in(dir)
@@ -191,7 +191,7 @@ class IdentifiersTest {
             new QName(TBASE, "inspireId"),
             List.of(new QName(TBASE, "localId"), new QName(TBASE, "namespace")),
             "{namespace}/{localId}");
-    GmlSnapshot result =
+    Streamed result =
         Snapshots.read(
             List.of(a, b),
             Snapshots.in(dir)

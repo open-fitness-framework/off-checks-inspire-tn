@@ -25,6 +25,12 @@ final class Interner<T> {
     return n;
   }
 
+  /** The number of a value, or -1 if it has none. */
+  int find(T value) {
+    Integer n = numbers.get(value);
+    return n == null ? -1 : n;
+  }
+
   @Nullable T value(int number) {
     return number < 0 ? null : values.get(number);
   }

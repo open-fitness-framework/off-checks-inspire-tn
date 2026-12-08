@@ -19,8 +19,9 @@ class EncodingTest {
 
   @TempDir Path dir;
 
-  private static GmlSnapshot fixture(String name) throws InterruptedException {
-    return GmlReader.create().read(SnapshotFiles.of(Fixtures.dir("encodings"), List.of(name)));
+  private static Streamed fixture(String name) throws InterruptedException {
+    return Streamed.read(
+        GmlReader.create(), SnapshotFiles.of(Fixtures.dir("encodings"), List.of(name)));
   }
 
   @ParameterizedTest
@@ -33,8 +34,8 @@ class EncodingTest {
         "iso-8859-1.gml"
       })
   void readsEachEncodingLikeItsUtf8Equivalent(String name) throws Exception {
-    GmlSnapshot utf8 = fixture("utf-8.gml");
-    GmlSnapshot other = fixture(name);
+    Streamed utf8 = fixture("utf-8.gml");
+    Streamed other = fixture(name);
     assertThat(other.files()).extracting(FileResult::outcome).containsExactly(FileOutcome.READ);
     assertThat(other.problems()).isEmpty();
     int shift = name.contains("no-declaration") ? -1 : 0;
@@ -52,7 +53,7 @@ class EncodingTest {
 
   @Test
   void aByteOrderMarkThatContradictsTheDeclarationIsAnEncodingError() throws Exception {
-    GmlSnapshot result = fixture("bom-contradiction.gml");
+    Streamed result = fixture("bom-contradiction.gml");
     assertThat(result.files())
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.NOT_READ);
@@ -63,7 +64,7 @@ class EncodingTest {
 
   @Test
   void anUnsupportedEncodingIsAnEncodingError() throws Exception {
-    GmlSnapshot result = fixture("unsupported-encoding.gml");
+    Streamed result = fixture("unsupported-encoding.gml");
     assertThat(result.files())
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.NOT_READ);
@@ -74,7 +75,7 @@ class EncodingTest {
 
   @Test
   void undecodableBytesStopAtTheirPosition() throws Exception {
-    GmlSnapshot result = fixture("invalid-utf-8.gml");
+    Streamed result = fixture("invalid-utf-8.gml");
     assertThat(result.files())
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.INCOMPLETE);
@@ -93,7 +94,7 @@ class EncodingTest {
   private static final String DOC =
       "<a xmlns:gml=\"http://www.opengis.net/gml/3.2\"><b gml:id=\"b\"/></a>";
 
-  private GmlSnapshot read(byte[] bytes) {
+  private Streamed read(byte[] bytes) {
     return Snapshots.read(Snapshots.in(dir).file("data.gml", bytes).single("data.gml"));
   }
 
@@ -113,13 +114,13 @@ class EncodingTest {
   }
 
   private void assertRead(byte[] bytes) {
-    GmlSnapshot result = read(bytes);
+    Streamed result = read(bytes);
     assertThat(result.problems()).isEmpty();
     assertThat(result.objects()).extracting(GmlObject::gmlId).containsExactly("b");
   }
 
   private void assertEncodingError(byte[] bytes, int line, int column) {
-    GmlSnapshot result = read(bytes);
+    Streamed result = read(bytes);
     assertThat(result.problems())
         .extracting(ReadingProblem::code, ReadingProblem::line, ReadingProblem::column)
         .containsExactly(tuple(ProblemCode.ENCODING_ERROR, line, column));
@@ -205,7 +206,7 @@ class EncodingTest {
   @Test
   void aTruncatedCharacterAtTheEndIsAnEncodingError() {
     byte[] doc = (DOC + "<!--").getBytes(StandardCharsets.UTF_8);
-    GmlSnapshot result = read(concat(doc, bytes(0xC3)));
+    Streamed result = read(concat(doc, bytes(0xC3)));
     assertThat(result.problems())
         .extracting(ReadingProblem::code)
         .containsExactly(ProblemCode.ENCODING_ERROR);
@@ -225,7 +226,7 @@ class EncodingTest {
         "<a xmlns:gml=\"http://www.opengis.net/gml/3.2\">\r\n"
             + "<!-- 😀 -->\r"
             + "😀<b gml:id=\"b\"/>\n<c gml:id=\"c\"/></a>";
-    GmlSnapshot result = read(doc.getBytes(StandardCharsets.UTF_8));
+    Streamed result = read(doc.getBytes(StandardCharsets.UTF_8));
     assertThat(result.objects())
         .extracting(GmlObject::gmlId, GmlObject::line, GmlObject::column)
         .containsExactly(tuple("b", 3, 2), tuple("c", 4, 1));

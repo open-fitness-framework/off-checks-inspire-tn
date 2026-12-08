@@ -35,6 +35,7 @@ import org.openfitnessframework.off.checks.inspire.tn.gml.LinkElement;
 import org.openfitnessframework.off.checks.inspire.tn.gml.NodeProperty;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ProblemCode;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ReadingProblem;
+import org.openfitnessframework.off.checks.inspire.tn.gml.Reference;
 import org.openfitnessframework.off.checks.inspire.tn.gml.SnapshotFiles;
 import org.openfitnessframework.off.checks.inspire.tn.resolution.ReferenceResolver;
 import org.openfitnessframework.off.checks.inspire.tn.resolution.ReferenceTargets;
@@ -52,9 +53,9 @@ import org.openfitnessframework.off.engine.spi.CheckResult;
 import org.openfitnessframework.off.engine.spi.EvidenceFile;
 
 /**
- * One run of the link–node geometry check: check configuration, parameters, reading (PROJ-4's
- * index, then the node points, then the links), the judgement of every link end, outcome and
- * evidence.
+ * One run of the link–node geometry check: check configuration, parameters, two reading passes
+ * (first PROJ-4's lean index with the node points, then the links, each judged when it ends and
+ * then forgotten), outcome and evidence.
  *
  * <p>Precedence (AC-12): an invalid check configuration ({@code CHECK_CONFIGURATION_INVALID}), an
  * invalid identifier rule or a {@code projectedCrs} entry naming a built-in geographic CRS ({@code
@@ -205,13 +206,12 @@ public final class LinkNodeGeometry {
     }
 
     SnapshotFiles files = SnapshotFiles.of(context);
-    GmlSnapshot snapshot = resolution.reader().read(files);
-    ReferenceResolver resolver = new ReferenceResolver(snapshot, resolution);
     Findings findings = new Findings(settings.maxErrorGroups(), settings.maxOccurrencesPerGroup());
     report.findings = findings;
-    Assessment assessment = new Assessment(report, parameters, snapshot, resolver, findings);
-    assessment.nodes(files);
-    assessment.links(files);
+    Assessment assessment = new Assessment(report, parameters, findings);
+    GmlSnapshot snapshot = assessment.index(resolution, files);
+    ReferenceResolver resolver = new ReferenceResolver(snapshot, resolution);
+    assessment.links(files, snapshot, resolver);
 
     CheckResult.Test result;
     if (report.beyond > 0 || report.swapped > 0) {
@@ -300,24 +300,17 @@ public final class LinkNodeGeometry {
   /** Reads the node points and then the links, and judges every link end. */
   private static final class Assessment {
     private final Report report;
-    private final GmlSnapshot snapshot;
-    private final ReferenceResolver resolver;
     private final Findings findings;
     private final List<QName> nodeTypes;
     private final Set<Integer> projected;
     private final GeometryReader reader;
     private final double tolerance;
-    private @Nullable NodeTable nodeTable;
+    private final NodeTable nodeTable = new NodeTable();
+    private @Nullable GmlSnapshot snapshot;
+    private @Nullable ReferenceResolver resolver;
 
-    Assessment(
-        Report report,
-        Parameters parameters,
-        GmlSnapshot snapshot,
-        ReferenceResolver resolver,
-        Findings findings) {
+    Assessment(Report report, Parameters parameters, Findings findings) {
       this.report = report;
-      this.snapshot = snapshot;
-      this.resolver = resolver;
       this.findings = findings;
       this.nodeTypes = parameters.nodeTypes();
       this.projected = new HashSet<>(parameters.projectedCodes());
@@ -350,87 +343,60 @@ public final class LinkNodeGeometry {
               || projected.contains(code));
     }
 
-    /** Pass 2: the points of the nodes, from the files that hold node objects. */
-    void nodes(SnapshotFiles files) throws InterruptedException {
-      Set<QName> types = new HashSet<>(nodeTypes);
-      int objects = snapshot.objects().size();
-      int count = 0;
-      for (int i = 0; i < objects; i++) {
-        if (types.contains(snapshot.objectElement(i))) {
-          count++;
-        }
-      }
-      int[] nodes = new int[count];
-      int n = 0;
-      for (int i = 0; i < objects; i++) {
-        if (types.contains(snapshot.objectElement(i))) {
-          nodes[n++] = i;
-        }
-      }
-      NodeTable table = new NodeTable(objects, nodes);
-      nodeTable = table;
-      List<FileResult> results = snapshot.files();
-      for (int f = 0; f < results.size(); f++) {
-        if (!holds(f, types)) {
-          continue;
-        }
-        reader.read(
-            files,
-            results.get(f).path(),
-            snapshot.firstObject(f),
-            false,
-            true,
-            new GeometryReader.Sink() {
-              @Override
-              public void node(int object, EndPoints point) {
-                table.put(object, point);
-              }
+    /** Pass 1: PROJ-4's lean index, and from the same events the points of the nodes. */
+    GmlSnapshot index(ResolutionParameters resolution, SnapshotFiles files)
+        throws InterruptedException {
+      GeometryReader.Sink nodes =
+          new GeometryReader.Sink() {
+            @Override
+            public void node(int object, EndPoints point) {
+              nodeTable.put(object, point);
+            }
 
-              @Override
-              public void link(LinkElement link) {
-                // links are read in pass 3
-              }
-            });
-      }
+            @Override
+            public void link(LinkElement link) {
+              // links are read in pass 2
+            }
+          };
+      GmlSnapshot read =
+          resolution
+              .reader()
+              .read(files, (file, path, first) -> reader.pass(first, false, true, nodes));
+      nodeTable.seal();
+      return read;
     }
 
-    private boolean holds(int file, Set<QName> types) {
-      for (int i = snapshot.firstObject(file); i < snapshot.objectEnd(file); i++) {
-        if (types.contains(snapshot.objectElement(i))) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    /** Pass 3: the links, file by file in reading order, each judged when it ends. */
-    void links(SnapshotFiles files) throws InterruptedException {
+    /** Pass 2: the links, file by file in reading order, each judged when it ends. */
+    void links(SnapshotFiles files, GmlSnapshot read, ReferenceResolver resolution)
+        throws InterruptedException {
+      this.snapshot = read;
+      this.resolver = resolution;
       Set<QName> types = new HashSet<>(report.parameters.linkTypes());
       Map<String, List<ReadingProblem>> stops = new HashMap<>();
-      for (ReadingProblem p : snapshot.problems()) {
+      for (ReadingProblem p : read.problems()) {
         if (STOPPING.contains(p.code())) {
           stops.computeIfAbsent(p.file(), k -> new ArrayList<>()).add(p);
         }
       }
-      List<FileResult> results = snapshot.files();
+      List<FileResult> results = read.files();
       for (int f = 0; f < results.size(); f++) {
         if (Thread.interrupted()) {
           throw new InterruptedException("the assessment was interrupted");
         }
         FileResult file = results.get(f);
         long[] links = new long[1];
-        if (holds(f, types)) {
+        if (read.holds(f, types)) {
           int fileIndex = f;
           reader.read(
               files,
               file.path(),
-              snapshot.firstObject(f),
+              read.firstObject(f),
               true,
               false,
               new GeometryReader.Sink() {
                 @Override
                 public void node(int object, EndPoints point) {
-                  // nodes were read in pass 2
+                  // nodes were read in pass 1
                 }
 
                 @Override
@@ -451,7 +417,7 @@ public final class LinkNodeGeometry {
 
     private void judge(LinkElement link, int fileIndex, String file) {
       report.links++;
-      QName type = snapshot.objectElement(link.object());
+      QName type = link.element();
       End start = end(link, true, fileIndex);
       End end = end(link, false, fileIndex);
       for (End e : List.of(start, end)) {
@@ -513,7 +479,7 @@ public final class LinkNodeGeometry {
     }
 
     private EndDetail detail(End e) {
-      NodeTable table = Objects.requireNonNull(nodeTable);
+      NodeTable table = nodeTable;
       return new EndDetail(
           millimetres(e.distance),
           Objects.requireNonNull(e.node),
@@ -540,7 +506,7 @@ public final class LinkNodeGeometry {
       if (crs != other.crs) {
         return false;
       }
-      NodeTable table = Objects.requireNonNull(nodeTable);
+      NodeTable table = nodeTable;
       double d =
           distance(
               crs,
@@ -572,12 +538,17 @@ public final class LinkNodeGeometry {
         return e;
       }
       e.node = ReferenceTargets.evidence(Objects.requireNonNull(href));
-      int reference = snapshot.referenceAt(fileIndex, property.line(), property.column());
-      if (reference < 0) {
-        e.code = EndCode.NODE_NOT_RESOLVED;
-        return e;
-      }
-      Resolution resolution = resolver.resolve(snapshot.references().get(reference), nodeTypes);
+      GmlSnapshot read = Objects.requireNonNull(snapshot);
+      Reference reference =
+          read.reference(
+              fileIndex,
+              property.line(),
+              property.column(),
+              isStart ? START_NODE : END_NODE,
+              link.object(),
+              link.gmlId(),
+              href);
+      Resolution resolution = Objects.requireNonNull(resolver).resolve(reference, nodeTypes);
       switch (resolution.kind()) {
         case RESOLVED -> e.nodeObject = resolution.target();
         case EXTERNAL -> e.code = EndCode.NODE_EXTERNAL;
@@ -607,7 +578,7 @@ public final class LinkNodeGeometry {
       }
       e.linkPoint = point;
 
-      NodeTable table = Objects.requireNonNull(nodeTable);
+      NodeTable table = nodeTable;
       GeometryProblem nodeProblem =
           table.isNode(e.nodeObject) ? table.problem(e.nodeObject) : GeometryProblem.MISSING;
       if (nodeProblem != null) {

@@ -43,7 +43,7 @@ public final class XmlReferenceResolutionCheck implements Check {
 
   /** The SHA-256 of the definition document; the document never changes. */
   static final String DEFINITION_SHA_256 =
-      "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70";
+      "5069fefab8e573bd165c22082a10eb56dc7a8ed8602395ffc163c7fd274d6f0a";
 
   /** The definition this check implements. */
   public static final ArtifactRef DEFINITION =

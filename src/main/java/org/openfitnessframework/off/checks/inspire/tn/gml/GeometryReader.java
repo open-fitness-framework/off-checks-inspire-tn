@@ -152,10 +152,22 @@ public final class GeometryReader {
       throws InterruptedException {
     Pass pass = new Pass(firstObject, links, nodes, sink);
     HardenedXml.Result result = xml.read(files, path, pass);
-    if (result.outcome() == FileOutcome.INCOMPLETE) {
-      pass.flush();
-    }
+    pass.ended(result.outcome());
     return result;
+  }
+
+  /**
+   * The receiver of one file's events when another reader reads the file (PROJ-4's first pass, see
+   * {@link GmlReader.Companion}); the same rules as {@link #read}.
+   *
+   * @param firstObject the number of the file's first object in the snapshot
+   * @param links whether to hand on links
+   * @param nodes whether to hand on nodes
+   * @param sink the receiver
+   * @return the receiver of the events
+   */
+  public FilePass pass(int firstObject, boolean links, boolean nodes, Sink sink) {
+    return new Pass(firstObject, links, nodes, sink);
   }
 
   /** What an element is to the reader. */
@@ -272,6 +284,8 @@ public final class GeometryReader {
     final boolean node;
     final int line;
     final int column;
+    final QName element;
+    final String gmlId;
     final @Nullable ElementPath path;
     boolean geometrySeen;
     @Nullable EndPoints geometry;
@@ -290,7 +304,11 @@ public final class GeometryReader {
         boolean node,
         int line,
         int column,
+        QName element,
+        String gmlId,
         @Nullable ElementPath path) {
+      this.element = element;
+      this.gmlId = gmlId;
       this.depth = depth;
       this.object = object;
       this.link = link;
@@ -484,7 +502,7 @@ public final class GeometryReader {
   }
 
   /** One file. */
-  private final class Pass implements HardenedXml.Events {
+  private final class Pass implements FilePass {
     private final boolean links;
     private final boolean nodes;
     private final Sink sink;
@@ -531,7 +549,7 @@ public final class GeometryReader {
       String ns = x.getNamespaceURI();
       String namespace = ns == null ? "" : ns;
       String local = x.getLocalName();
-      boolean object = false;
+      String gmlId = null;
       String srsName = null;
       String srsDimension = null;
       String orientation = null;
@@ -540,7 +558,7 @@ public final class GeometryReader {
         String attribute = x.getAttributeLocalName(i);
         if (Xml.GML_32.equals(attributeNs)) {
           if (attribute.equals("id")) {
-            object = true;
+            gmlId = x.getAttributeValue(i);
           }
         } else if (Xml.XLINK.equals(attributeNs)) {
           if (attribute.equals("href")) {
@@ -575,7 +593,7 @@ public final class GeometryReader {
         startGeometry(frame, orientation);
       }
 
-      if (object) {
+      if (gmlId != null) {
         int index = nextObject++;
         QName name = new QName(namespace, local);
         boolean link = links && names.linkTypes().contains(name);
@@ -583,7 +601,15 @@ public final class GeometryReader {
         if (link || node) {
           features.add(
               new Feature(
-                  depth, index, link, node, line, column, link && p != null ? p.openPath() : null));
+                  depth,
+                  index,
+                  link,
+                  node,
+                  line,
+                  column,
+                  name,
+                  gmlId,
+                  link && p != null ? p.openPath() : null));
         }
       }
     }
@@ -846,6 +872,8 @@ public final class GeometryReader {
         sink.link(
             new LinkElement(
                 f.object,
+                f.element,
+                f.gmlId,
                 f.line,
                 f.column,
                 Objects.requireNonNull(f.path),
@@ -854,6 +882,13 @@ public final class GeometryReader {
                 f.end));
       } else {
         sink.node(f.object, geometry);
+      }
+    }
+
+    @Override
+    public void ended(FileOutcome outcome) {
+      if (outcome == FileOutcome.INCOMPLETE) {
+        flush();
       }
     }
 

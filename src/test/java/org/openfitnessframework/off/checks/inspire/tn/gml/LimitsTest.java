@@ -15,17 +15,17 @@ class LimitsTest {
 
   @TempDir Path dir;
 
-  private GmlSnapshot read(String doc) {
+  private Streamed read(String doc) {
     return Snapshots.readOne(dir, doc);
   }
 
-  private static void assertReadNormally(GmlSnapshot result) {
+  private static void assertReadNormally(Streamed result) {
     assertThat(result.problems()).isEmpty();
     assertThat(result.files()).extracting(FileResult::outcome).containsExactly(FileOutcome.READ);
   }
 
   private static void assertLimit(
-      GmlSnapshot result, Limit limit, int line, int column, FileOutcome outcome) {
+      Streamed result, Limit limit, int line, int column, FileOutcome outcome) {
     assertThat(result.problems())
         .extracting(
             ReadingProblem::code,
@@ -173,7 +173,7 @@ class LimitsTest {
 
   @Test
   void markupInsideCommentsCdataAndValuesIsNotMistakenForTags() {
-    GmlSnapshot result =
+    Streamed result =
         read(
             "<?xml version='1.0'?><?pi a?b ?>\n<a "
                 + GML
@@ -184,7 +184,7 @@ class LimitsTest {
         .extracting(FileResult::outcome)
         .containsExactly(FileOutcome.NOT_READ);
     // '<' in an attribute value is not well-formed; what the guard counts stays aligned
-    GmlSnapshot ok =
+    Streamed ok =
         read(
             "<?xml version='1.0'?><?pi a?b ?>\n<a "
                 + GML
@@ -211,7 +211,7 @@ class LimitsTest {
           "<a " + GML + " gml:id='a'><!x></a>",
           "<a " + GML + " gml:id='a'>&" + "x".repeat(40) + "</a>",
         }) {
-      GmlSnapshot result = read(doc);
+      Streamed result = read(doc);
       assertThat(result.files())
           .as(doc)
           .extracting(FileResult::outcome)

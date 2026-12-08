@@ -33,14 +33,14 @@ public final class PinnedDefinitions {
       new ArtifactRef(
           "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
           new Digest(
-              "sha-256", "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70"));
+              "sha-256", "5069fefab8e573bd165c22082a10eb56dc7a8ed8602395ffc163c7fd274d6f0a"));
 
   /** Link–node geometry 1.0 (PROJ-8). */
   static final ArtifactRef INSPIRE_TN_LINK_NODE_GEOMETRY_1_0 =
       new ArtifactRef(
           "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
           new Digest(
-              "sha-256", "14812a3e33367fc9a8f00243550a9d62440d99607efcb64ae2110f602ac652e8"));
+              "sha-256", "49988e6587fff96f5c3ddfead9f9212d45c30c935226f13a65074adfee4a7391"));
 
   /** The pinned definitions of the main JAR. */
   public static final Set<ArtifactRef> MAIN =

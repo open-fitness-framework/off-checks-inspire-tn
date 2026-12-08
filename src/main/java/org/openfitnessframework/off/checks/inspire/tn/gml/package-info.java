@@ -1,7 +1,9 @@
 /**
- * Shared GML reading for the checks (PROJ-4): the files of a snapshot, hardened streaming parsing
- * with fixed limits, an index of objects by {@code gml:id} and identifier, and the references and
- * void properties of the data, classified but never resolved.
+ * Shared GML reading for the checks (PROJ-4, PROJ-14): the files of a snapshot, hardened streaming
+ * parsing with fixed limits, in two passes: the first gives file outcomes, reading problems and a
+ * lean index of objects by hashed {@code gml:id} and identifier; the second hands on the objects,
+ * identifiers, references and void properties of a file as they are read, references classified but
+ * never resolved.
  *
  * <p>Entry point is {@link org.openfitnessframework.off.checks.inspire.tn.gml.GmlReader}; its
  * result is a {@link org.openfitnessframework.off.checks.inspire.tn.gml.GmlSnapshot}. The reader

@@ -53,7 +53,7 @@ class ReferenceResolverTest {
             .read(dir, ResolutionParameters.DEFAULTS);
     Resolution r = only(read, List.of(NODE));
     assertResolution(r, ResolutionClass.RESOLVED, null);
-    assertThat(read.snapshot().object(r.target()).gmlId()).isEqualTo("N1");
+    assertThat(read.object(r.target()).gmlId()).isEqualTo("N1");
     assertThat(r.fails()).isFalse();
     assertThat(read.resolver().parameters()).isEqualTo(ResolutionParameters.DEFAULTS);
   }
@@ -78,7 +78,7 @@ class ReferenceResolverTest {
             .read(dir, SNAPSHOT_SCOPE);
     Resolution r = only(read, List.of(NODE));
     assertResolution(r, ResolutionClass.RESOLVED, null);
-    assertThat(read.snapshot().object(r.target()).file()).isEqualTo("a.gml");
+    assertThat(read.object(r.target()).file()).isEqualTo("a.gml");
   }
 
   @Test
@@ -203,7 +203,7 @@ class ReferenceResolverTest {
             .read(dir, prefixed);
     Resolution r = only(read, List.of(NODE));
     assertResolution(r, ResolutionClass.RESOLVED, null);
-    assertThat(read.snapshot().object(r.target()).gmlId()).isEqualTo("N2");
+    assertThat(read.object(r.target()).gmlId()).isEqualTo("N2");
   }
 
   @Test
@@ -247,7 +247,8 @@ class ReferenceResolverTest {
             .read(dir, ResolutionParameters.DEFAULTS);
     Resolution r = read.all(List.of(NODE)).get(0);
     assertResolution(r, ResolutionClass.UNRESOLVED, ResolutionCode.WRONG_TARGET_TYPE);
-    assertThat(read.snapshot().object(r.target()).element()).isEqualTo(LINK);
+    assertThat(read.object(r.target()).element()).isEqualTo(LINK);
+    assertThat(r.element()).isEqualTo(LINK);
   }
 
   @Test
@@ -337,10 +338,16 @@ class ReferenceResolverTest {
   @Test
   void theResolutionChecksItsComponents() {
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new Resolution(ResolutionClass.RESOLVED, ResolutionCode.NO_FRAGMENT, -1))
+            () -> new Resolution(ResolutionClass.RESOLVED, ResolutionCode.NO_FRAGMENT, -1, null))
         .isInstanceOf(IllegalArgumentException.class);
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new Resolution(ResolutionClass.UNRESOLVED, null, -1))
+            () -> new Resolution(ResolutionClass.UNRESOLVED, null, -1, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new Resolution(ResolutionClass.RESOLVED, null, 3, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new Resolution(ResolutionClass.RESOLVED, null, -1, LINK))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(ReferenceResolver.trim(" \t\r\nx \n")).isEqualTo("x");
   }
