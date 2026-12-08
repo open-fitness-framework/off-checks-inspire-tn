@@ -77,6 +77,29 @@ class EvidencePartsTest {
   }
 
   @Test
+  void findingsTellWhetherAnOccurrenceIsListedAndKeepItsTarget() {
+    Findings f = new Findings(1, 1);
+    assertThat(f.add("A", "m", 0, "a.gml", 1, 1, () -> null, "#x")).isTrue();
+    assertThat(f.add("A", "m", 0, "a.gml", 2, 1, () -> null, "#y")).isFalse();
+    assertThat(f.add("B", "m", 0, "a.gml", 3, 1, () -> null, null)).isFalse();
+    Findings.Group g = f.groups().iterator().next();
+    assertThat(g.count()).isEqualTo(2);
+    assertThat(g.occurrences()).extracting(Findings.Occurrence::target).containsExactly("#x");
+    assertThat(f.truncated()).isTrue();
+  }
+
+  @Test
+  void plainUrisAndMessageNamesFollowTheEvidenceRule() {
+    assertThat(PlainUris.isPlainAbsoluteUri("urn:x:y")).isTrue();
+    assertThat(PlainUris.isPlainAbsoluteUri("https://h/p?q")).isFalse();
+    assertThat(PlainUris.isPlainAbsoluteUri("x".repeat(PlainUris.MAX_LENGTH + 1))).isFalse();
+    PathNamespaces n = new PathNamespaces();
+    assertThat(n.qualified("urn:a", "x")).isEqualTo("ns:x");
+    assertThat(n.qualified("urn:a", "y")).isEqualTo("ns:y");
+    assertThat(n.map()).containsEntry("ns", "urn:a");
+  }
+
+  @Test
   void findingsWithinTheCapsAreNotTruncated() {
     Findings f = new Findings(5, 5);
     f.add("c", "m", 0, "a", 1, 1, () -> null);

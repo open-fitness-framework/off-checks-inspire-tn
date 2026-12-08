@@ -63,6 +63,27 @@ public final class PathNamespaces {
     return sb.toString();
   }
 
+  /**
+   * Writes an element name for a message: {@code prefix:local} with a prefix already in the map for
+   * its namespace (the first by code points, the empty prefix last), else with a new alias {@code
+   * ns} (numbered if taken) that is added to the map. A name without namespace is its local name.
+   *
+   * @param namespace the namespace URI ({@code ""} for none)
+   * @param local the local name
+   * @return the text
+   */
+  public String qualified(String namespace, String local) {
+    if (namespace.isEmpty()) {
+      return local;
+    }
+    for (Map.Entry<String, String> e : map.entrySet()) {
+      if (!e.getKey().isEmpty() && e.getValue().equals(namespace)) {
+        return e.getKey() + ":" + local;
+      }
+    }
+    return alias("ns", namespace) + ":" + local;
+  }
+
   private String name(String prefix, String namespace, String local) {
     if (namespace.isEmpty()) {
       return local;
