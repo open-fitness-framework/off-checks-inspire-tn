@@ -1,0 +1,124 @@
+# deploy/compose.yml: operator example for `ofe serve` with the check runner and this plug-in
+# (PROJ-11). An example to adapt, not a tested production setup: the README, section 7, explains
+# every input; ComposeExampleIT starts this file in the CI job "Service path (Docker)".
+#
+# Both services run the released OFF Engine image at the version this plug-in is built and tested
+# against (off-engine.version in pom.xml; "New OFE release" in docs/operations.md raises both). The
+# runner settings follow off-engine 0.2.0 (its deploy/compose.test.yml and docs/operations.md,
+# section 1). Plug-in code runs only in the runner: no network, no secrets, read-only root
+# filesystem, no capabilities. The `ofe` service reads only the plug-in manifests.
+#
+# Inputs, all required (docker compose stops with the message if one is missing):
+#   OFE_PLUGIN_SOURCE       host directory with the plug-in JAR, mounted read-only into both services
+#   OFE_ARTIFACT_SOURCE     host directory with the pinned artifacts (this repository's artifacts/),
+#                           mounted read-only into both services
+#   OFE_PLUGIN_ALLOWLIST    the JAR's allowlist entry sha-256:<hex>, from `ofe checks list`
+#   OFE_SIGNING_KEY_SOURCE  the issuer's private signing key (a private JWK) outside the repository,
+#                           owned by uid 10001 with mode 0600; never generated at container start,
+#                           so reports stay verifiable with the published key
+# Both services must see identical bytes in the plug-in and artifact directories: the runner and the
+# OFE compare their registries at startup, and a difference keeps /readyz at 503.
+services:
+  runner:
+    image: ghcr.io/open-fitness-framework/off-engine:0.2.0
+    command: ["ofe", "runner"]
+    user: "10002:10001"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Sizing rule of off-engine 0.2.0: runner process (512 MiB heap + about 150 MiB) plus one check
+    # worker per Java source a job uses (checkWorkerMaxHeap 1 GiB + about 150 MiB each), so about
+    # 1.8 GiB for a job that uses only this plug-in's checks, as the example profile does.
+    # A profile that also uses the OFE's built-in checks starts a second worker: add about 1.2 GiB.
+    # Calculated from PROJ-10's measured figures, not measured in the runner (README, section 9).
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 1024
+    environment:
+      OFE_JOB_DIR: /var/lib/ofe/jobs
+      OFE_PLUGIN_DIR: /opt/ofe/plugins
+      OFE_ARTIFACT_DIRS: /opt/ofe/artifacts
+      OFE_PLUGIN_ALLOWLIST: ${OFE_PLUGIN_ALLOWLIST:?set OFE_PLUGIN_ALLOWLIST to the JAR's entry from ofe checks list}
+      OFE_CHECK_WORKER_MAX_HEAP: "1073741824"
+      JAVA_OPTS: "-Xmx512m -XX:+ExitOnOutOfMemoryError -XX:+DisableAttachMechanism -XX:-UsePerfData"
+    volumes:
+      - jobs:/var/lib/ofe/jobs
+      - ${OFE_PLUGIN_SOURCE:?set OFE_PLUGIN_SOURCE to the plug-in directory}:/opt/ofe/plugins:ro
+      - ${OFE_ARTIFACT_SOURCE:?set OFE_ARTIFACT_SOURCE to the artifact directory}:/opt/ofe/artifacts:ro
+    healthcheck:
+      # Alive with its registry loaded; uses neither network nor the socket.
+      test: ["CMD", "ofe", "runner", "--probe"]
+      interval: 10s
+      timeout: 15s
+      retries: 30
+      start_period: 10s
+
+  ofe:
+    image: ghcr.io/open-fitness-framework/off-engine:0.2.0
+    command: ["ofe", "serve"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    tmpfs:
+      - /tmp:size=64m
+    environment:
+      PORT: "8080"
+      OFE_BIND: 0.0.0.0
+      OFE_DATA_DIR: /var/lib/ofe/data
+      OFE_JOB_DIR: /var/lib/ofe/jobs
+      OFE_PLUGIN_DIR: /opt/ofe/plugins
+      OFE_ARTIFACT_DIRS: /opt/ofe/artifacts
+      OFE_PLUGIN_ALLOWLIST: ${OFE_PLUGIN_ALLOWLIST:?set OFE_PLUGIN_ALLOWLIST to the JAR's entry from ofe checks list}
+      OFE_SIGNING_KEY_FILE: /run/secrets/ofe_signing_key
+      # Placeholder: your issuer identity, the HTTPS URI the signing key was generated for.
+      OFE_ISSUER: https://ofe.example.org/issuer
+      # Placeholder: the public HTTPS address of this OFE behind your reverse proxy.
+      OFE_PUBLIC_BASE_URL: https://ofe.example.org/
+      # Placeholder: the issuer of your authentication gateway's tokens.
+      OFE_GATEWAY_ISSUER: https://gateway.example.org
+      # Placeholder: the audience the gateway's tokens carry for this OFE.
+      OFE_GATEWAY_AUDIENCE: https://ofe.example.org/
+      # Placeholder: the gateway's JWKS, which the OFE fetches to verify tokens.
+      OFE_GATEWAY_JWKS_URL: https://gateway.example.org/.well-known/jwks.json
+      # Placeholder: the token claim with the roles, and the role that may submit jobs.
+      OFE_GATEWAY_ROLE_CLAIM: roles
+      OFE_GATEWAY_ROLE_VALUE: "ofe:submit"
+      # Checks run in the runner (the default of serve); /readyz is 200 only after the runner's
+      # hello matches.
+      OFE_CHECKS_RUNNER: remote
+    secrets:
+      - ofe_signing_key
+    volumes:
+      # Back up the data volume: it holds the issued reports and their evidence.
+      - data:/var/lib/ofe/data
+      - jobs:/var/lib/ofe/jobs
+      - ${OFE_PLUGIN_SOURCE:?set OFE_PLUGIN_SOURCE to the plug-in directory}:/opt/ofe/plugins:ro
+      - ${OFE_ARTIFACT_SOURCE:?set OFE_ARTIFACT_SOURCE to the artifact directory}:/opt/ofe/artifacts:ro
+    ports:
+      # Loopback only: put your reverse proxy (TLS) in front of it.
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # Liveness only; the image has no curl, so its Python 3 makes the request.
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/livez', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    depends_on:
+      runner:
+        condition: service_healthy
+
+secrets:
+  ofe_signing_key:
+    file: ${OFE_SIGNING_KEY_SOURCE:?set OFE_SIGNING_KEY_SOURCE to the signing key file outside the repository}
+
+volumes:
+  data:
+  jobs:
