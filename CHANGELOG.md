@@ -19,6 +19,9 @@ OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code i
 - The README as the template guide for profile authors, operators and plug-in authors, in eleven sections; its runnable commands, links and walk-through names are tested in every build (PROJ-11).
 - Operator example `deploy/compose.yml`: `ofe serve` and `ofe runner` from the released OFE 0.2.0 image with the plug-in and artifact directories mounted read-only, the plug-in allowlist, the signing key as a Compose secret and the runner sized for one check worker; started in CI (PROJ-11).
 
+- The performance job also runs the design target as one job through `ofe serve` and the check runner of `deploy/compose.yml` (the runner layout), side by side with the in-process run; both layouts run at the small size on every pull request (PROJ-15).
+
 ### Changed
+- `deploy/compose.yml` runs at most two statements at once in both services (`OFE_CHECK_PARALLELISM: "2"`), the measured setting for its 1 GiB check worker (PROJ-15).
 - Built against OFE 0.2.0 (`off-engine-spi`, `off-engine-core`) instead of 0.1.0 (PROJ-9).
 - `README.md` is no longer a documentation-only change in CI (PROJ-11).

@@ -80,7 +80,7 @@ The README is the guide for plug-in authors, operators and profile authors, with
 6. Tests: unit, integration through `off-engine-core`, end-to-end with the `ofe` JAR (including the README's commands), the service path in CI, the scaled budget tests, the performance job, and how to run each.
 7. Installing in an OFE: minimum OFE version, a locally built JAR, the CLI path, `ofe serve` with the check runner through `deploy/compose.yml` (plug-in and artifact directories mounted read-only into both containers, identical bytes, plug-in allowlist from `ofe checks list`, signing key as a Compose secret), the derived image.
 8. Trust: what runs where (CLI and `checks.runner=local`, the runner, OFE releases without PROJ-19), the allowlist, installing a JAR as a trust decision.
-9. Measured limits: the design target, the figures exactly as in `docs/operations.md` section 13, the runner sizing, calculated and not measured.
+9. Measured limits: the design target, the figures exactly as in `docs/operations.md` section 13, the runner sizing, measured by the performance job in the runner layout (PROJ-15) with its figures exactly as in section 13 (or the note that they follow the first run on `main`), and what stays calculated.
 10. Replacing the checks with your own: five steps from copying the repository to a first check from the sample plug-in.
 11. Third-party files and their terms, as in `NOTICE`.
 
