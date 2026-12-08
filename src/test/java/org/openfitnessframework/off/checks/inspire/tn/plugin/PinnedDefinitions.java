@@ -35,7 +35,18 @@ final class PinnedDefinitions {
           new Digest(
               "sha-256", "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70"));
 
+  /** Link–node geometry 1.0 (PROJ-8). */
+  static final ArtifactRef INSPIRE_TN_LINK_NODE_GEOMETRY_1_0 =
+      new ArtifactRef(
+          "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+          new Digest(
+              "sha-256", "1e2deea13c4344478f57b996bec8df46869c5253f6b59b73bdac0ced9a419581"));
+
   /** The pinned definitions of the main JAR. */
   static final Set<ArtifactRef> MAIN =
-      Set.of(XML_SCHEMA_CONFORMITY_1_0, CODELIST_CONFORMANCE_1_0, XML_REFERENCE_RESOLUTION_1_0);
+      Set.of(
+          XML_SCHEMA_CONFORMITY_1_0,
+          CODELIST_CONFORMANCE_1_0,
+          XML_REFERENCE_RESOLUTION_1_0,
+          INSPIRE_TN_LINK_NODE_GEOMETRY_1_0);
 }

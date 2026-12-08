@@ -1,0 +1,177 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "AssertionDefinition",
+  "id": "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+  "version": "1.0",
+  "kind": "test",
+  "name": "Link-node geometry topology of an INSPIRE transport network within a tolerance in metres",
+  "assessedProperty": "https://open-fitness-framework.org/properties/inspire-tn/link-node-geometry",
+  "parameterSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": [
+      "linkTypes",
+      "nodeTypes",
+      "tolerance"
+    ],
+    "properties": {
+      "linkTypes": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "required": [
+            "namespace",
+            "localName"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string"
+            },
+            "localName": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\s:]+$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "nodeTypes": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "required": [
+            "namespace",
+            "localName"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string"
+            },
+            "localName": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\s:]+$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "tolerance": {
+        "type": "object",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "const": "http://qudt.org/vocab/unit/M"
+          }
+        },
+        "additionalProperties": false
+      },
+      "projectedCrs": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^(http://www\\.opengis\\.net/def/crs/EPSG/0/|urn:ogc:def:crs:EPSG:([0-9]+(\\.[0-9]+)*)?:)[1-9][0-9]{0,8}$"
+        }
+      },
+      "fragmentScope": {
+        "enum": [
+          "file",
+          "snapshot"
+        ],
+        "default": "file"
+      },
+      "internalUriPrefixes": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^([hH][tT][tT][pP][sS]?://|[uU][rR][nN]:)\\S+$"
+        }
+      },
+      "identifierRules": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "property",
+            "parts",
+            "template"
+          ],
+          "properties": {
+            "property": {
+              "type": "object",
+              "required": [
+                "namespace",
+                "localName"
+              ],
+              "properties": {
+                "namespace": {
+                  "type": "string"
+                },
+                "localName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\s:]+$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "namespace",
+                  "localName"
+                ],
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "localName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s:]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "interpretation": "Whether every link of a transport network following the INSPIRE Generic Network Model 4.0 starts at its start node and ends at its end node within a tolerance in metres. The definition reads these properties of the namespace http://inspire.ec.europa.eu/schemas/net/4.0: net:centrelineGeometry, net:startNode and net:endNode on links, and net:geometry on nodes. INPUT: a directory snapshot reads exactly its listed files, each once, in ascending order of their snapshot-relative paths by Unicode code points; a single-file snapshot reads that file. Each file is read with a hardened streaming XML parser: the encoding comes from the byte order mark, else the XML declaration, else UTF-8, and any encoding the platform supports is accepted; a DOCTYPE declaration is refused; nothing external is ever accessed and no reference is followed; fixed limits apply: element nesting depth 100, attributes per element 100 (namespace declarations not counted), 1,000 characters per element name, attribute name or prefix, 16,777,216 characters per text node or attribute value. Each file has one outcome: READ (well-formed XML that uses the GML 3.2 namespace http://www.opengis.net/gml/3.2, read to its end), INCOMPLETE (reading stopped at a problem after the root element started; what was read before it counts), NOT_GML_32 (well-formed XML without any element or attribute in the GML 3.2 namespace; nothing in it counts) or NOT_READ (the file could not be read at all). A file is read completely if its outcome is READ or NOT_GML_32. An object is an element that carries a gml:id. LINKS AND ENDS: every object whose element name (namespace and local name) is one of linkTypes is a link, and every object whose element name is one of nodeTypes is a node. A link has two ends, each judged on its own: its start (the first point of its centreline and the node of net:startNode) and its end (the last point of its centreline and the node of net:endNode). Only direct children of the link count, and of several properties with the same name only the first. Each end is exactly one of: within (its distance is at most tolerance.value), beyond (its distance is greater; ENDPOINT_BEYOND_TOLERANCE) or not assessable (with one code, in this order of precedence: the node reference, then the link's geometry and CRS, then the node's geometry and CRS, then CRS_MISMATCH). NODE REFERENCES: an end's node reference is the xlink:href of its node property; it resolves exactly as in the definition https://open-fitness-framework.org/defs/xml-reference-resolution/1.0 with this statement's fragmentScope (file by default, or snapshot), internalUriPrefixes and identifierRules, with nodeTypes as the allowed target types: a reference #id looks for that gml:id in the referencing file, with fragmentScope snapshot then in every file; path#id in that file; an absolute reference is internal only if it starts with one of internalUriPrefixes and then looks up the identifiers of the objects (gml:identifier and the identifierRules), then its fragment as a gml:id; all comparisons are exact. The end is not assessable with NODE_MISSING if the link has no such property or the property has neither an xlink:href nor is void, NODE_VOID if the property is void (xsi:nil true or 1, or no child element, only whitespace and a nilReason), NODE_NOT_RESOLVED if the reference is unresolved, ambiguous, invalid or not assessable by those rules (its target could lie in a file not read completely), NODE_EXTERNAL if it points outside the snapshot, and NODE_WRONG_TYPE if the one object it reaches is not of a node type. Reference problems are never failures of this definition. GEOMETRIES: a link's geometry is the inline content of its net:centrelineGeometry: gml:LineString with gml:posList or a sequence of gml:pos (at least two positions); gml:Curve whose gml:segments hold only gml:LineStringSegment, gml:ArcString, gml:Arc, gml:Circle, gml:ArcStringByBulge, gml:ArcByBulge, gml:GeodesicString, gml:Geodesic, gml:CubicSpline or gml:Bezier segments, each with gml:posList or gml:pos (at least two positions), its first point being the first point of the first segment and its last point the last point of the last segment (a gml:Circle ends at its first position); gml:CompositeCurve, from the first point of its first gml:curveMember to the last point of its last; gml:OrientableCurve, its gml:baseCurve, reversed with orientation=\"-\"; members and base curves may be any of these curves. A node's point is the inline gml:Point of its net:geometry with exactly one gml:pos. Descriptive GML children (gml:name, gml:description and the like) are ignored. An end is not assessable with GEOMETRY_MISSING if the link or its node has no such property, or the property is void or empty; GEOMETRY_BY_REFERENCE if the property, a curve member or a base curve has an xlink:href instead of inline content; GEOMETRY_UNSUPPORTED for any other geometry type (for example gml:MultiCurve or a gml:Point as centreline), any other segment type (for example gml:ArcByCenterPoint, gml:CircleByCenterPoint, gml:Clothoid, gml:OffsetCurve or gml:BSpline), gml:coordinates, gml:pointProperty or gml:pointRep; GEOMETRY_INVALID for a coordinate that is not an xs:double literal or not finite (INF, NaN, overflow), a coordinate count that is not a multiple of the dimension, a gml:pos with another count, a srsDimension that is not an integer of at least 2, an orientation other than + or -, too few positions, a gml:Point without or with several gml:pos, or, in a geographic CRS, a latitude beyond -90 to 90 or a longitude beyond -180 to 180 degrees at the point judged. A problem anywhere in a geometry concerns both ends that use it; the first problem in document order counts. A geometry counts only if its element ended before reading stopped; a link or node in a file that stopped early is judged with what was read. CRS AND DISTANCE: a position's CRS is the srsName on its gml:pos or gml:posList or on the nearest enclosing geometry element that has one, and its dimension the srsDimension found the same way, otherwise the CRS's dimension (3 for EPSG 4937 and 4979, 2 for every other accepted CRS, including those of projectedCrs; a three-dimensional projected or compound CRS needs srsDimension in the data). Only these srsName forms are accepted, compared exactly after removing surrounding whitespace, with a code of digits without leading zero: http://www.opengis.net/def/crs/EPSG/0/<code>, urn:ogc:def:crs:EPSG::<code> and urn:ogc:def:crs:EPSG:<version>:<code> (version digits separated by dots); both forms of a code name the same CRS and no other equivalence is assumed (EPSG 4937 and 4258 differ). Built-in geographic CRSs: EPSG 4258 and 4937 (ETRS89, GRS80 ellipsoid, a = 6378137 m, 1/f = 298.257222101) and EPSG 4326 and 4979 (WGS 84, a = 6378137 m, 1/f = 298.257223563), coordinates in latitude, longitude order. Built-in projected CRSs: EPSG 3034, 3035, 3038 to 3051 and 25828 to 25838 (ETRS89 projections), and the CRSs listed in projectedCrs. An end is not assessable with CRS_MISSING if a position has no srsName, CRS_UNSUPPORTED if it has another form or a CRS that is neither built in nor in projectedCrs, and CRS_MISMATCH if the link point and the node point are in different CRSs. No CRS is transformed and no CRS database is used. In a geographic CRS the distance is the geodesic distance on the CRS's ellipsoid by Vincenty's inverse formula (1975), iterated to 1e-12 radians, which agrees with established implementations to well below 1 mm for distances from 1 mm to 1 km in Europe; for nearly antipodal points, where it does not converge, the great-circle distance on a sphere of radius (2a + b) / 3 is used instead (good to about 0.5 percent). In a projected CRS the distance is the planar Euclidean distance of the first two coordinates, taken as metres. Heights are ignored. Distances are computed at full double precision and compared with tolerance.value as given; the evidence rounds them half up to millimetres. JUDGEMENT: a link is swapped (ENDS_SWAPPED) if its start and end nodes are different objects, both of its ends are beyond, and its first point is within the tolerance of its end node and its last point within the tolerance of its start node (each pair in the same CRS); a swapped link is reported once instead of two ENDPOINT_BEYOND_TOLERANCE findings, and its two ends count as assessed but neither as within nor as beyond. A link whose start and end node are the same object is never swapped. Each end of a closed link (first and last point equal) is judged against its own node. OUTCOME, in this order: earl:cantTell with reason EXECUTION_ERROR and the limitation CHECK_CONFIGURATION_INVALID if the check configuration is invalid, or CHECK_PARAMETERS_INVALID if an identifier rule is invalid (a placeholder that names no part, an unmatched brace, no placeholder, or parts that share a local name) or a projectedCrs entry names a built-in geographic CRS (the data is not read); earl:failed if at least one end is beyond the tolerance or one link is swapped; earl:cantTell with reason INCONCLUSIVE and the limitation FILE_NOT_ASSESSABLE if some file was not read completely (NOT_READ or INCOMPLETE); earl:inapplicable if there is no link; earl:cantTell with reason INCONCLUSIVE and the limitation NO_ASSESSABLE_LINK if there are links but no end could be assessed; earl:passed otherwise, when every assessed end is within the tolerance, with the limitation LINKS_NOT_ASSESSABLE if at least one end was not assessable. The limitation code is the record's single limitation line and is also in the evidence. The details give links, endsAssessed, within, beyond, swappedLinks and notAssessable. A deadline that passes stops reading; the engine records the timeout. EVIDENCE: one JSON file (application/json, role LOG) per run, also for cantTell results: the definition id; the check configuration used; the limitation and the problem, if any, with its code, the member of the check configuration, or the index (0-based) of the invalid identifier rule or projectedCrs entry; the effective parameters linkTypes, nodeTypes, tolerance (value and unit), projectedCrs, fragmentScope, internalUriPrefixes and identifierRules (empty lists when absent); the built-in CRS lists (geographic with their ellipsoids, and projected); the counts links, ends, endsAssessed, within, beyond, swappedLinks, notAssessable and notAssessableByCode (NODE_MISSING, NODE_VOID, NODE_NOT_RESOLVED, NODE_EXTERNAL, NODE_WRONG_TYPE, GEOMETRY_MISSING, GEOMETRY_BY_REFERENCE, GEOMETRY_UNSUPPORTED, GEOMETRY_INVALID, CRS_MISSING, CRS_UNSUPPORTED, CRS_MISMATCH); one line per file (snapshot-relative path, outcome, links found in it, the reading problem code if reading stopped); the distance histogram, which counts every assessed end (also those of swapped links), whatever the caps, in the smallest of these buckets that holds its distance: at most 0.001 m, 0.01 m, 0.1 m, 1 m, 10 m, 100 m, and above 100 m; the totals files, read, incomplete, notRead, notGml32, groups, groupsOmitted and truncated; a namespaces map from the prefixes used in paths and messages to their namespace URIs; and the groups of findings. Groups: ENDPOINT_BEYOND_TOLERANCE per link type and end and ENDS_SWAPPED per link type (kind failure); one group per not-assessable code, link type and end (kind notAssessable); and the reading problems that stopped a file (XML_NOT_WELL_FORMED, ENCODING_ERROR, DTD_NOT_ALLOWED, LIMIT_EXCEEDED, FILE_UNREADABLE; kind readingProblem), with a fixed English message. A group is keyed by its code and an English message that names the link type and the end with their properties, never a value, for example 'tn-ro:RoadLink start: first point of the centreline is beyond the tolerance from the node of net:startNode' or 'tn-ro:RoadLink end (net:endNode): not assessable, no srsName'; element names are written with the prefixes of the namespaces map (the document's prefixes, or ns if a namespace has none there). Each group has the code, kind, message, the exact number of occurrences, the number of files and its listed occurrences; groups are listed in the order of their first occurrence. An occurrence has the file, line and column of the link's start tag and its path, which starts at the link, written prefix:name[@gml:id='id']. A failure occurrence of ENDPOINT_BEYOND_TOLERANCE has distance (metres, a JSON number with three decimals), node (the node reference) and linkPoint and nodePoint, each with position (the coordinates as written, separated by single spaces, or {value} if longer than 256 characters) and srsName; one of ENDS_SWAPPED has start and end, each with these members. A not-assessable occurrence has node where the end has a node reference, and geometry (link or node) where the code concerns a geometry or its CRS. node is the reference exactly as written if, without surrounding whitespace, it has at most 256 characters and is either a fragment reference (# and a valid NCName, optionally after a relative path of ASCII letters, digits, '.', '-', '_' and '/') or a plain absolute URI (scheme http or https with an authority, or urn:<nid>:<nss>; only RFC 3986 characters with valid percent escapes; no whitespace, no user information (@) and no query (?)) optionally followed by # and a valid NCName; otherwise node is {value}. The statement's check configuration may set maxErrorGroups (default 100) and maxOccurrencesPerGroup (default 100), integers from 1 to 10,000; failure, not-assessable and reading-problem groups share maxErrorGroups: further distinct groups are counted in groupsOmitted, further occurrences only in their group's count, truncated says whether anything was left out, totals and the histogram stay exact. Another member or an invalid value gives CHECK_CONFIGURATION_INVALID. The evidence never contains element text or attribute values other than gml:id in paths, the unmasked node references, the positions and the accepted srsName values above. The same snapshot, parameters and check configuration give identical evidence bytes. NOT SAID: nothing about heights (the distance is horizontal; a three-dimensional rule would be a later definition version), CRS transformations or CRSs other than the built-in ones and those of projectedCrs, srsName short forms such as EPSG:4258 and other non-EPSG forms, geometries given by reference, gml:MultiCurve or gml:coordinates, further topology rules (duplicate nodes, dangling links, connectivity of the whole network, planarity, self-intersections, gaps between the segments or members of one curve), or the node references themselves (their failures belong to reference resolution); no threshold.",
+  "indeterminateCases": [
+    "inapplicable: there is no link (no object whose element name is one of linkTypes); no limitation",
+    "FILE_NOT_ASSESSABLE: no end is beyond the tolerance and no link is swapped, but at least one file could not be read completely (NOT_READ or INCOMPLETE)",
+    "NO_ASSESSABLE_LINK: there are links, but no end of any link could be assessed",
+    "CHECK_PARAMETERS_INVALID: an identifier rule is invalid, or a projectedCrs entry names a built-in geographic CRS",
+    "CHECK_CONFIGURATION_INVALID: the check configuration has another member or an invalid value"
+  ]
+}
