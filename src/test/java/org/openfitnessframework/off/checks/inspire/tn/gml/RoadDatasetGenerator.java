@@ -12,7 +12,8 @@ import java.util.Locale;
 /**
  * Generates a synthetic TN Road dataset at test time: road links with their geometry, road nodes
  * with theirs, one form-of-way property per link and one road network, split over several files.
- * Five objects per link.
+ * Five objects per link. With coded properties (PROJ-6), each link also gets a road surface
+ * category, a traffic flow direction and an access restriction, each with its code.
  */
 public final class RoadDatasetGenerator {
 
@@ -21,6 +22,7 @@ public final class RoadDatasetGenerator {
           + "<wfs:FeatureCollection xmlns:wfs=\"http://www.opengis.net/wfs/2.0\""
           + " xmlns:gml=\"http://www.opengis.net/gml/3.2\""
           + " xmlns:tn-ro=\"http://inspire.ec.europa.eu/schemas/tn-ro/4.0\""
+          + " xmlns:tn=\"http://inspire.ec.europa.eu/schemas/tn/4.0\""
           + " xmlns:net=\"http://inspire.ec.europa.eu/schemas/net/4.0\""
           + " xmlns:base=\"http://inspire.ec.europa.eu/schemas/base/3.3\""
           + " xmlns:xlink=\"http://www.w3.org/1999/xlink\""
@@ -40,14 +42,41 @@ public final class RoadDatasetGenerator {
    * @throws IOException if a file cannot be written
    */
   public static List<String> generate(Path dir, int links, int filesPerKind) throws IOException {
+    return generate(dir, links, filesPerKind, false);
+  }
+
+  /**
+   * Writes the dataset, optionally with the coded properties of PROJ-6: per link a {@code
+   * tn-ro:RoadSurfaceCategory} ({@code surfaceCategory}), a {@code tn:TrafficFlowDirection} ({@code
+   * tn:direction}) and a {@code tn:AccessRestriction} ({@code restriction}) in the property files,
+   * all with valid codes.
+   *
+   * @param dir the snapshot directory
+   * @param links the number of road links
+   * @param filesPerKind how many files the links, the nodes and the properties are each split into
+   * @param codedProperties whether to add the coded properties
+   * @return the snapshot-relative paths written
+   * @throws IOException if a file cannot be written
+   */
+  public static List<String> generate(
+      Path dir, int links, int filesPerKind, boolean codedProperties) throws IOException {
     List<String> paths = new ArrayList<>();
     int perFile = (links + filesPerKind - 1) / filesPerKind;
     for (int f = 0; f < filesPerKind; f++) {
       int from = f * perFile;
       int to = Math.min(links, from + perFile);
-      paths.add(write(dir, "links-" + f + ".gml", from, to, links, perFile, Kind.LINK));
-      paths.add(write(dir, "nodes-" + f + ".gml", from, to, links, perFile, Kind.NODE));
-      paths.add(write(dir, "properties-" + f + ".gml", from, to, links, perFile, Kind.PROPERTY));
+      paths.add(write(dir, "links-" + f + ".gml", from, to, links, perFile, Kind.LINK, false));
+      paths.add(write(dir, "nodes-" + f + ".gml", from, to, links, perFile, Kind.NODE, false));
+      paths.add(
+          write(
+              dir,
+              "properties-" + f + ".gml",
+              from,
+              to,
+              links,
+              perFile,
+              Kind.PROPERTY,
+              codedProperties));
     }
     return paths;
   }
@@ -59,7 +88,14 @@ public final class RoadDatasetGenerator {
   }
 
   private static String write(
-      Path dir, String name, int from, int to, int links, int perFile, Kind kind)
+      Path dir,
+      String name,
+      int from,
+      int to,
+      int links,
+      int perFile,
+      Kind kind,
+      boolean codedProperties)
       throws IOException {
     try (BufferedWriter w = Files.newBufferedWriter(dir.resolve(name), StandardCharsets.UTF_8)) {
       w.write(HEAD);
@@ -77,7 +113,12 @@ public final class RoadDatasetGenerator {
         switch (kind) {
           case LINK -> link(w, i, (i + 1) % links, perFile);
           case NODE -> node(w, i);
-          case PROPERTY -> property(w, i);
+          case PROPERTY -> {
+            property(w, i);
+            if (codedProperties) {
+              codedProperties(w, i);
+            }
+          }
         }
       }
       w.write(TAIL);
@@ -140,6 +181,28 @@ public final class RoadDatasetGenerator {
         "<tn-ro:formOfWay xlink:href=\"http://inspire.ec.europa.eu/codelist/FormOfWayValue/singleCarriageway\"/>");
     w.write("<net:validTo nilReason=\"unknown\" xsi:nil=\"true\"/>");
     w.write("</tn-ro:FormOfWay></wfs:member>\n");
+  }
+
+  private static void codedProperties(BufferedWriter w, int i) throws IOException {
+    String element =
+        "<net:networkRef><net:NetworkReference><net:element xlink:href=\"links-0.gml#RoadLink_"
+            + i
+            + "\"/></net:NetworkReference></net:networkRef>";
+    w.write("<wfs:member><tn-ro:RoadSurfaceCategory gml:id=\"RoadSurfaceCategory_" + i + "\">");
+    w.write(element);
+    w.write(
+        "<tn-ro:surfaceCategory xlink:href=\"http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/paved\"/>");
+    w.write("</tn-ro:RoadSurfaceCategory></wfs:member>\n");
+    w.write("<wfs:member><tn:TrafficFlowDirection gml:id=\"TrafficFlowDirection_" + i + "\">");
+    w.write(element);
+    w.write(
+        "<tn:direction xlink:href=\"http://inspire.ec.europa.eu/codelist/LinkDirectionValue/bothDirections\"/>");
+    w.write("</tn:TrafficFlowDirection></wfs:member>\n");
+    w.write("<wfs:member><tn:AccessRestriction gml:id=\"AccessRestriction_" + i + "\">");
+    w.write(element);
+    w.write(
+        "<tn:restriction xlink:href=\"http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/publicAccess\"/>");
+    w.write("</tn:AccessRestriction></wfs:member>\n");
   }
 
   private static String coordinates(int i) {

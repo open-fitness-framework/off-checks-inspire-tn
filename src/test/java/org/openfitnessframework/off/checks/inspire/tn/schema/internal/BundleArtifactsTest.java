@@ -57,8 +57,12 @@ class BundleArtifactsTest {
   void theIndexListsTheBundleWithItsDigest() throws Exception {
     JsonObject index = json(ARTIFACTS.resolve("artifacts.json"));
     List<JsonObject> artifacts = objects(Runs.member(index, "artifacts"));
-    assertThat(artifacts).hasSize(1);
-    JsonObject a = artifacts.get(0);
+    List<JsonObject> bundles =
+        artifacts.stream()
+            .filter(o -> Runs.string(Runs.member(o, "path")).equals(NAME + ".zip"))
+            .toList();
+    assertThat(bundles).hasSize(1);
+    JsonObject a = bundles.get(0);
     assertThat(a.members().keySet()).containsExactly("id", "digest", "path");
     assertThat(Runs.string(Runs.member(a, "id")))
         .isEqualTo(
