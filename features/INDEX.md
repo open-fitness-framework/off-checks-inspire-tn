@@ -19,7 +19,7 @@ Next free ID: PROJ-15
 | PROJ-11 | Template guide: README in eleven sections for plug-in authors, operators and profile authors, walk-through from the sample plug-in, operator Compose example (`serve` with the runner, read-only mounts, plug-in allowlist, runner sizing) beside the derived image; README commands, Compose example and links tested | Product | Planned | [PROJ-11-template-documentation](PROJ-11-template-documentation/) |
 | PROJ-12 | Release: one tag and one approval; gates incl. Docker service path and the full performance run; Maven Central (JAR, sources, javadoc, SBOM, signatures) and GitHub Release (JAR, artifacts archive, definitions, `SHA256SUMS`, attestations, notes with digests and figures); released definitions frozen; dry run; README downloads | Product | Planned | [PROJ-12-release](PROJ-12-release/) |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
-| PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Planned | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
+| PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Done | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
 
 **Build order:**
 ```
