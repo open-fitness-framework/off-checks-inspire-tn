@@ -16,7 +16,7 @@ Next free ID: PROJ-15
 | PROJ-8 | Link–node geometry topology: link ends within a tolerance in metres of their nodes (geodesic for ETRS89/WGS 84, planar for projected CRSs), `ENDS_SWAPPED`, not-assessable ends, distance histogram; node references resolved as in PROJ-7; no geometry library | Product | Done | [PROJ-8-link-node-geometry](PROJ-8-link-node-geometry/) |
 | PROJ-9 | Example profile (routing, five requirements), seven fixtures each breaking one requirement, end-to-end with the released OFE: CLI (`checks list`, `--verify`, `assess`) in every build, `serve` with the runner from a derived image in CI; reports verified and evaluated with off-core (FIT / NOT_FIT) | Product | Planned | [PROJ-9-example-profile-e2e](PROJ-9-example-profile-e2e/) |
 | PROJ-10 | Performance at the design target: the four checks in one assessment (1 million links, about 5 GB) in a 2-CPU, 2 GiB container, valid and defect variants with recorded digests, tiered budgets, manual workflow, local Docker run and release gate | Product | Done | [PROJ-10-performance](PROJ-10-performance/) |
-| PROJ-11 | Template documentation and installation examples (CLI, Compose with the runner, derived image) | Product | Roadmap | – |
+| PROJ-11 | Template guide: README in eleven sections for plug-in authors, operators and profile authors, walk-through from the sample plug-in, operator Compose example (`serve` with the runner, read-only mounts, plug-in allowlist, runner sizing) beside the derived image; README commands, Compose example and links tested | Product | Planned | [PROJ-11-template-documentation](PROJ-11-template-documentation/) |
 | PROJ-12 | Release: GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, attestations) and Maven Central | Product | Roadmap | – |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
 | PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Planned | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
@@ -24,11 +24,11 @@ Next free ID: PROJ-15
 **Build order:**
 ```
 P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 → PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
-P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 → PROJ-12 → PROJ-13
+P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 (after PROJ-9 and the first full run after PROJ-14) → PROJ-12 → PROJ-13
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10, 14 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 3, 9, 10, 14 and an OFE release with off-engine PROJ-19, PROJ-20 and PROJ-21 · PROJ-12 ← 9, 10, 14 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
