@@ -462,6 +462,17 @@ class ReferenceResolutionTest {
   }
 
   @Test
+  void anInterruptedThreadStopsTheCheck() {
+    Runs.Setup s = setup().file("a.gml", network()).nodeEntries();
+    Thread.currentThread().interrupt();
+    try {
+      assertThatThrownBy(() -> s.run(tmp)).isInstanceOf(InterruptedException.class);
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
+  @Test
   void parametersOfAnotherShapeAreRejected() {
     assertThatThrownBy(() -> setup().file("a.gml", network()).run(tmp))
         .isInstanceOf(IllegalArgumentException.class);
