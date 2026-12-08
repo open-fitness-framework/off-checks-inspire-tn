@@ -19,6 +19,23 @@
       ]
     },
     {
+      "id": "https://open-fitness-framework.org/ofe/checks/xml-reference-resolution",
+      "version": "0.1.0-SNAPSHOT",
+      "definitions": [
+        {
+          "definition": {
+            "id": "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+            "digest": {
+              "algorithm": "sha-256",
+              "value": "0c9a5f11d5a2149f0cf70f0aae8a4a779d5a5fbbbf494ae404d64d47479e1d70"
+            }
+          },
+          "path": "definitions/xml-reference-resolution-1.0.json",
+          "definitionPlugin": false
+        }
+      ]
+    },
+    {
       "id": "https://open-fitness-framework.org/ofe/checks/xml-schema-conformity",
       "version": "0.1.0-SNAPSHOT",
       "definitions": [
