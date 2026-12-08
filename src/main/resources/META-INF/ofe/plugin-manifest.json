@@ -19,6 +19,23 @@
       ]
     },
     {
+      "id": "https://open-fitness-framework.org/ofe/checks/inspire-tn/link-node-geometry",
+      "version": "0.1.0-SNAPSHOT",
+      "definitions": [
+        {
+          "definition": {
+            "id": "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+            "digest": {
+              "algorithm": "sha-256",
+              "value": "1e2deea13c4344478f57b996bec8df46869c5253f6b59b73bdac0ced9a419581"
+            }
+          },
+          "path": "definitions/inspire-tn-link-node-geometry-1.0.json",
+          "definitionPlugin": false
+        }
+      ]
+    },
+    {
       "id": "https://open-fitness-framework.org/ofe/checks/xml-reference-resolution",
       "version": "0.1.0-SNAPSHOT",
       "definitions": [

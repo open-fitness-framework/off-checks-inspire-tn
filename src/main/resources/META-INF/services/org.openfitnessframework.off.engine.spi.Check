@@ -1,3 +1,4 @@
 org.openfitnessframework.off.checks.inspire.tn.codelist.CodelistConformanceCheck
 org.openfitnessframework.off.checks.inspire.tn.reference.XmlReferenceResolutionCheck
 org.openfitnessframework.off.checks.inspire.tn.schema.XmlSchemaConformityCheck
+org.openfitnessframework.off.checks.inspire.tn.topology.LinkNodeGeometryCheck
