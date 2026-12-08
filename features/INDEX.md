@@ -2,7 +2,7 @@
 
 > Central overview. `/init` created the feature map, `/write-spec` writes the specs, the factory maintains the status.
 
-Next free ID: PROJ-15
+Next free ID: PROJ-16
 
 | ID | Feature | Type | Status | Folder |
 |----|---------|------|--------|--------|
@@ -20,15 +20,16 @@ Next free ID: PROJ-15
 | PROJ-12 | Release: one tag and one approval; gates incl. Docker service path and the full performance run; Maven Central (JAR, sources, javadoc, SBOM, signatures) and GitHub Release (JAR, artifacts archive, definitions, `SHA256SUMS`, attestations, notes with digests and figures); released definitions frozen; dry run; README downloads | Product | Planned | [PROJ-12-release](PROJ-12-release/) |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
 | PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Done | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
+| PROJ-15 | Performance in the check runner's worker layout: every performance run also assesses each variant through `ofe serve` and the runner of `deploy/compose.yml` (2 CPUs, two statements at once, 1 GiB worker, 2 GiB container), data downloaded over HTTPS; both layouts side by side; small size in CI; README sizing measured | Product | Planned | [PROJ-15-runner-layout-performance](PROJ-15-runner-layout-performance/) |
 
 **Build order:**
 ```
 P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 → PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
-P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and OFE 0.2.0, the first release with off-engine PROJ-19) → PROJ-11 (after PROJ-9 and the first full run after PROJ-14) → PROJ-12 → PROJ-13
+P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and OFE 0.2.0, the first release with off-engine PROJ-19) → PROJ-11 (after PROJ-9 and the first full run after PROJ-14) → PROJ-15 (after PROJ-11: measures the runner of its Compose example) → PROJ-12 → PROJ-13
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and OFE 0.2.0 (the first release with off-engine PROJ-19) · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 3, 9, 10, 14 and OFE 0.2.0 (off-engine PROJ-19, PROJ-20 and PROJ-21) · PROJ-12 ← 9, 10, 11, 14 (unconfirmed terms of the ISO 19139 schemas and the INSPIRE codelists do not block it; the release notes name them) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and OFE 0.2.0 (the first release with off-engine PROJ-19) · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 3, 9, 10, 14 and OFE 0.2.0 (off-engine PROJ-19, PROJ-20 and PROJ-21) · PROJ-12 ← 9, 10, 11, 14, 15 (unconfirmed terms of the ISO 19139 schemas and the INSPIRE codelists do not block it; the release notes name them) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10 · PROJ-15 ← 9, 10, 11, 14 and OFE 0.2.0 (off-engine PROJ-20, check workers)
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
