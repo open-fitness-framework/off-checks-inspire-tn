@@ -24,17 +24,17 @@ Next free ID: PROJ-15
 **Build order:**
 ```
 P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 → PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
-P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 (after PROJ-9 and the first full run after PROJ-14) → PROJ-12 → PROJ-13
+P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and OFE 0.2.0, the first release with off-engine PROJ-19) → PROJ-11 (after PROJ-9 and the first full run after PROJ-14) → PROJ-12 → PROJ-13
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 3, 9, 10, 14 and an OFE release with off-engine PROJ-19, PROJ-20 and PROJ-21 · PROJ-12 ← 9, 10, 11, 14 (unconfirmed terms of the ISO 19139 schemas and the INSPIRE codelists do not block it; the release notes name them) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and OFE 0.2.0 (the first release with off-engine PROJ-19) · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 3, 9, 10, 14 and OFE 0.2.0 (off-engine PROJ-19, PROJ-20 and PROJ-21) · PROJ-12 ← 9, 10, 11, 14 (unconfirmed terms of the ISO 19139 schemas and the INSPIRE codelists do not block it; the release notes name them) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
 - PROJ-6: test or measurement; how extensible codelists and void values (`nilReason`) count; the codelist snapshot format (the registry's own JSON export).
 - PROJ-7: which reference forms count as internal (local `#id`, the dataset's identifier URIs); how references outside the snapshot count (proposal: counted and reported, never a failure).
 - PROJ-8: CRS handling and the unit of the tolerance (metres on geographic coordinates such as ETRS89); multi-part and 3D geometries.
-- PROJ-9 and PROJ-12: the OFE version to pin, once off-engine PROJ-19 is released.
+- PROJ-9 and PROJ-12: the OFE version to pin (settled: OFE 0.2.0, released 2026-12-08, is the first release with off-engine PROJ-19).
 
 **Status:** Roadmap (no spec yet) → Planned (spec written) → Done (merged; the factory sets it on the default branch). The progress in between is shown on the board.
