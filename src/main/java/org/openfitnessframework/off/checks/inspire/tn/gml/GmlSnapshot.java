@@ -501,6 +501,68 @@ public final class GmlSnapshot {
   }
 
   /**
+   * The index of the first object of a file; the file's objects are numbered consecutively in
+   * document order up to {@link #objectEnd(int)}.
+   *
+   * @param file the file's number in reading order (the index into {@link #files()})
+   * @return the index of its first object
+   */
+  public int firstObject(int file) {
+    return objectStart.get(file);
+  }
+
+  /**
+   * The index after the last object of a file.
+   *
+   * @param file the file's number in reading order
+   * @return the exclusive end of its objects
+   */
+  public int objectEnd(int file) {
+    return file + 1 < objectStart.size() ? objectStart.get(file + 1) : objectIds.size();
+  }
+
+  /**
+   * The element name of an object, without creating the object's record.
+   *
+   * @param index the object's index
+   * @return its namespace and local name
+   */
+  public QName objectElement(int index) {
+    Objects.checkIndex(index, objectIds.size());
+    return nameOf(objectName.get(index));
+  }
+
+  /**
+   * The reference carried by the element whose start tag is at a position of a file.
+   *
+   * @param file the file's number in reading order
+   * @param line the 1-based line of the element's start tag
+   * @param column the 1-based column of the element's start tag
+   * @return the index into {@link #references()}, or -1 if no reference starts there
+   */
+  public int referenceAt(int file, int line, int column) {
+    int low = referenceStart.get(file);
+    int high =
+        (file + 1 < referenceStart.size() ? referenceStart.get(file + 1) : referenceValue.size())
+            - 1;
+    while (low <= high) {
+      int mid = (low + high) >>> 1;
+      int l = referenceLine.get(mid);
+      int c = referenceColumn.get(mid);
+      int cmp = l != line ? Integer.compare(l, line) : Integer.compare(c, column);
+      if (cmp == 0) {
+        return mid;
+      }
+      if (cmp < 0) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return -1;
+  }
+
+  /**
    * All references in file and document order.
    *
    * @return the references

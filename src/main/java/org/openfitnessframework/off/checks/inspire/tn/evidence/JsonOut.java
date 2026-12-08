@@ -2,6 +2,7 @@ package org.openfitnessframework.off.checks.inspire.tn.evidence;
 
 import java.io.IOException;
 import java.io.Writer;
+import java.math.BigDecimal;
 
 /**
  * A minimal streaming JSON writer with two-space indentation and a fixed member order, so that the
@@ -115,6 +116,19 @@ public final class JsonOut {
   }
 
   /**
+   * Writes a decimal number in plain notation (no exponent), independent of the locale.
+   *
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut value(BigDecimal value) throws IOException {
+    value();
+    out.write(value.toPlainString());
+    return this;
+  }
+
+  /**
    * Writes a boolean.
    *
    * @param value the value
@@ -148,6 +162,18 @@ public final class JsonOut {
    * @throws IOException if writing fails
    */
   public JsonOut member(String name, long value) throws IOException {
+    return name(name).value(value);
+  }
+
+  /**
+   * A member with a decimal number value in plain notation.
+   *
+   * @param name the name
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut member(String name, BigDecimal value) throws IOException {
     return name(name).value(value);
   }
 
