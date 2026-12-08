@@ -6,7 +6,7 @@
 ## Dependencies
 - PROJ-5, PROJ-6, PROJ-7, PROJ-8: the four checks, their definitions and the vendored artifacts
 - PROJ-3: the plug-in JAR and its manifest
-- **An OFE release that contains off-engine PROJ-19** (plug-in manifest v1, runner protocol v3), published on Maven Central (`off-engine-spi`, `off-engine-core`, `off-engine-cli` with its runnable JAR) and as the image `ghcr.io/open-fitness-framework/off-engine` on GHCR. off-engine 0.1.0 does not qualify.
+- **An OFE release that contains off-engine PROJ-19** (plug-in manifest v1), published on Maven Central (`off-engine-spi`, `off-engine-core`, `off-engine-cli` with its runnable JAR) and as the image `ghcr.io/open-fitness-framework/off-engine` on GHCR. off-engine 0.1.0 does not qualify.
 
 ## User Stories
 - As a profile author, I want an example profile for routing on INSPIRE TN Road data that pins the four definitions and the vendored artifacts, so that I can copy and adapt it instead of writing one from scratch.
@@ -99,6 +99,7 @@
 - The example profile serves routing on a national road network with five requirements: schema validity, strict codes for direction and access restriction (value 1), tolerant descriptive codes (≥ 0.99), references with `fragmentScope` `snapshot`, and link–node geometry within 1 cm; only generic evidence constraints. Two codelist requirements show what profiles can do and keep a wrong direction code from slipping through (2026-12-08).
 - The INSPIRE ATS and Reference Validator correspondence lives in the requirements' descriptions, as decided in PROJ-5 (2026-12-08).
 - Seven fixtures derived from one valid base, each changing exactly one requirement's outcome; other records may show the defect in counts or limitations (2026-12-08).
-- End-to-end through the released OFE on two paths: the CLI in every build, and `ofe serve` with the runner from a derived image in a CI job with Docker; the derived image is also the README's installation example (2026-12-08).
+- End-to-end through the released OFE on two paths: the CLI in every build, and `ofe serve` with the runner from a derived image in a CI job with Docker; the derived image is also one of the README's installation examples, beside PROJ-11's Compose example (2026-12-08).
+- The spec fixes no runner protocol version: off-engine PROJ-20 (check workers) moved the runner protocol from v3 to v4 on off-engine's `main` before either was released, so the service path follows the protocol and runner settings of the pinned release (2026-12-08).
 - Reports are verified with off-core and evaluated with off-core against the example profile (FIT / NOT_FIT), like off-engine's Appendix A test. The briefing's "off-conformance issuer checks" are dropped: off-conformance tests implementations, and the OFE already passes it (2026-12-08).
 - The OFE pin moves to the latest release with PROJ-19 at build time; the minimum supported version is documented (2026-12-08).
