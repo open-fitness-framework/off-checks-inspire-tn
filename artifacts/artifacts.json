@@ -59,6 +59,11 @@
       "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/ConditionOfFacilityValue/2026-12-08",
       "digest": {"algorithm": "sha-256", "value": "b5cc6425d3d5bff2251f6170d146005800c08f3b10a0f26b81a04ff4cebc6889"},
       "path": "inspire-codelist-ConditionOfFacilityValue-2026-12-08.en.json"
+    },
+    {
+      "id": "https://open-fitness-framework.org/profiles/inspire-tn-road-routing/1",
+      "digest": {"algorithm": "sha-256", "value": "b045bded8eb80895f0ca5ebebfffee9953d65f8a86e676c1ea11e92a54eb4df7"},
+      "path": "profiles/inspire-tn-road-routing-1.json"
     }
   ]
 }
