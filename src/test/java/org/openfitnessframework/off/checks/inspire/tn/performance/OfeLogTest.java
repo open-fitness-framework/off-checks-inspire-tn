@@ -21,9 +21,10 @@ class OfeLogTest {
       {"ts":"2026-12-08T10:01:42.250Z","level":"INFO","event":"download.finished","jobId":"%1$s","file":"b.gml","bytes":2000,"durationMs":41750}
       {"ts":"2026-12-08T10:01:43.000Z","level":"INFO","event":"download.finished","jobId":"%2$s","file":"c.gml","bytes":5,"durationMs":1}
       {"ts":"2026-12-08T10:01:45.000Z","level":"INFO","event":"runner.worker_started","jobId":"%1$s","source":"plug-in off-checks-inspire-tn.jar","durationMs":1830}
-      {"ts":"2026-12-08T10:04:45.000Z","level":"INFO","event":"check.finished","jobId":"%1$s","statement":"schema","check":"c1","result":"earl:passed","replaced":"none","durationMs":170123}
-      {"ts":"2026-12-08T10:04:46.000Z","level":"WARN","event":"check.failed","jobId":"%1$s","statement":"reference","check":"c3","definition":"d","cause":"WORKER_DIED"}
-      {"ts":"2026-12-08T10:04:46.000Z","level":"INFO","event":"check.finished","jobId":"%1$s","statement":"reference","check":"c3","result":"error","replaced":"CHECK_FAILED"}
+      {"ts":"2026-12-08T10:04:45.000Z","level":"INFO","event":"check.finished","jobId":"%1$s","statement":0,"check":"c1","result":"earl:passed","replaced":"none","durationMs":170123}
+      {"ts":"2026-12-08T10:04:45.500Z","level":"INFO","event":"check.finished","jobId":"%1$s","statement":"codelist","check":"c2","result":"completed","replaced":"none","durationMs":90000}
+      {"ts":"2026-12-08T10:04:46.000Z","level":"WARN","event":"check.failed","jobId":"%1$s","statement":2,"check":"c3","definition":"d","cause":"WORKER_DIED"}
+      {"ts":"2026-12-08T10:04:46.000Z","level":"INFO","event":"check.finished","jobId":"%1$s","statement":2,"check":"c3","result":"error","replaced":"CHECK_FAILED"}
       {"ts":"2026-12-08T10:08:00.000Z","level":"INFO","event":"job.finished","jobId":"%1$s","client":"x","status":"succeeded","durationMs":420000,"statements":4,"reportId":"https://r"}
       """
           .formatted(JOB, OTHER);
@@ -33,8 +34,9 @@ class OfeLogTest {
     OfeLog log = OfeLog.parse(LOG, JOB);
     assertThat(log.version()).hasValue("0.2.0");
     assertThat(log.downloadSeconds()).isEqualTo(42.25);
-    assertThat(log.checkMillis("schema")).isEqualTo(170123);
-    assertThat(log.checkMillis("reference")).isEqualTo(-1);
+    assertThat(log.checkMillis(0, "schema")).isEqualTo(170123);
+    assertThat(log.checkMillis(2, "reference")).isEqualTo(-1);
+    assertThat(log.checkMillis(1, "codelist")).isEqualTo(90000);
     assertThat(log.workers())
         .containsExactly(new OfeLog.WorkerStart("plug-in off-checks-inspire-tn.jar", 1830));
     assertThat(log.jobStatus()).hasValue("succeeded");
@@ -42,7 +44,7 @@ class OfeLogTest {
     assertThat(log.tree().toString())
         .contains("ofeParallelism=2", "ofeCheckTimeoutSeconds=600")
         .contains("files=2", "bytes=3000")
-        .contains("reference=CHECK_FAILED");
+        .contains("2=CHECK_FAILED");
   }
 
   @Test
