@@ -43,14 +43,14 @@ class StorageTest {
   }
 
   @Test
-  void hash128IsMurmurHash3OfTheUtf8Bytes() {
+  void hash128IsTheFirstHalfOfSha256OfTheUtf8Bytes() {
     Hash128 h = new Hash128();
     h.hash("");
-    assertThat(h.high()).isZero();
-    assertThat(h.low()).isZero();
-    h.hash("The quick brown fox jumps over the lazy dog");
-    assertThat(h.high()).isEqualTo(0xe34bbc7bbc071b6cL);
-    assertThat(h.low()).isEqualTo(0x7a433ca9c49a9347L);
+    assertThat(h.high()).isEqualTo(0xe3b0c44298fc1c14L);
+    assertThat(h.low()).isEqualTo(0x9afbf4c8996fb924L);
+    h.hash("abc");
+    assertThat(h.high()).isEqualTo(0xba7816bf8f01cfeaL);
+    assertThat(h.low()).isEqualTo(0x414140de5dae2223L);
     // every tail length gives a different key, and the bytes are UTF-8
     java.util.Set<String> keys = new java.util.HashSet<>();
     for (int i = 0; i <= 40; i++) {

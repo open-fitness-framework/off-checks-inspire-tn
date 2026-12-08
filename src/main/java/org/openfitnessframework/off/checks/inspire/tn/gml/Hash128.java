@@ -1,20 +1,30 @@
 package org.openfitnessframework.off.checks.inspire.tn.gml;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 
 /**
- * MurmurHash3 x64/128 (seed 0) of the exact UTF-8 bytes of a string: the key of an id or an
- * identifier value in the lean index. The two halves are read after {@link #hash(String)}.
+ * The 128-bit key of an id or an identifier value in the lean index: the first 128 bits of the
+ * SHA-256 digest of its exact UTF-8 bytes. A collision-resistant hash, so that a snapshot cannot be
+ * made to match two different values on purpose; by chance two values match with a probability
+ * below 10⁻²⁰ up to 100 million values. The two halves are read after {@link #hash(String)}.
  *
  * <p>An instance keeps the last result; it is used by one thread at a time.
  */
 final class Hash128 {
 
-  private static final long C1 = 0x87c37b91114253d5L;
-  private static final long C2 = 0x4cf5ad432745937fL;
-
+  private final MessageDigest sha256;
   private long high;
   private long low;
+
+  Hash128() {
+    try {
+      sha256 = MessageDigest.getInstance("SHA-256");
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("every Java platform has SHA-256", e);
+    }
+  }
 
   /**
    * Hashes a string.
@@ -33,60 +43,9 @@ final class Hash128 {
    * @return this, with the result
    */
   Hash128 hash(byte[] data) {
-    int length = data.length;
-    long h1 = 0;
-    long h2 = 0;
-    int blocks = length >>> 4;
-    for (int i = 0; i < blocks; i++) {
-      long k1 = littleEndian(data, i << 4);
-      long k2 = littleEndian(data, (i << 4) + 8);
-      k1 *= C1;
-      k1 = Long.rotateLeft(k1, 31);
-      k1 *= C2;
-      h1 ^= k1;
-      h1 = Long.rotateLeft(h1, 27);
-      h1 += h2;
-      h1 = h1 * 5 + 0x52dce729;
-      k2 *= C2;
-      k2 = Long.rotateLeft(k2, 33);
-      k2 *= C1;
-      h2 ^= k2;
-      h2 = Long.rotateLeft(h2, 31);
-      h2 += h1;
-      h2 = h2 * 5 + 0x38495ab5;
-    }
-    int tail = blocks << 4;
-    int rest = length & 15;
-    long k1 = 0;
-    long k2 = 0;
-    for (int i = rest - 1; i >= 8; i--) {
-      k2 ^= (data[tail + i] & 0xffL) << ((i - 8) * 8);
-    }
-    if (rest > 8) {
-      k2 *= C2;
-      k2 = Long.rotateLeft(k2, 33);
-      k2 *= C1;
-      h2 ^= k2;
-    }
-    for (int i = Math.min(rest, 8) - 1; i >= 0; i--) {
-      k1 ^= (data[tail + i] & 0xffL) << (i * 8);
-    }
-    if (rest > 0) {
-      k1 *= C1;
-      k1 = Long.rotateLeft(k1, 31);
-      k1 *= C2;
-      h1 ^= k1;
-    }
-    h1 ^= length;
-    h2 ^= length;
-    h1 += h2;
-    h2 += h1;
-    h1 = mix(h1);
-    h2 = mix(h2);
-    h1 += h2;
-    h2 += h1;
-    high = h1;
-    low = h2;
+    byte[] digest = sha256.digest(data);
+    high = bigEndian(digest, 0);
+    low = bigEndian(digest, 8);
     return this;
   }
 
@@ -108,7 +67,7 @@ final class Hash128 {
     return low;
   }
 
-  /** The finalisation mix of MurmurHash3; a bijection on 64 bits. */
+  /** The finalisation mix of MurmurHash3: a bijection on 64 bits that spreads every bit. */
   static long mix(long value) {
     long k = value;
     k ^= k >>> 33;
@@ -119,9 +78,9 @@ final class Hash128 {
     return k;
   }
 
-  private static long littleEndian(byte[] b, int at) {
+  private static long bigEndian(byte[] b, int at) {
     long v = 0;
-    for (int i = 7; i >= 0; i--) {
+    for (int i = 0; i < 8; i++) {
       v = (v << 8) | (b[at + i] & 0xffL);
     }
     return v;

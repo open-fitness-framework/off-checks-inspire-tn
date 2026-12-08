@@ -16,7 +16,7 @@ tn.gml (PROJ-4's reading layer, rebuilt)
 |   +-- Emitter               pass 2: records for the caller
 +-- LeanIndex                 three hash tables of 128-bit keys (see B), plus per file: first object number,
 |                             outcome, the element names of its objects
-+-- Hash128                   MurmurHash3 x64/128 of the exact UTF-8 bytes
++-- Hash128                   first 128 bits of SHA-256 of the exact UTF-8 bytes (JDK)
 +-- GeometryReader            unchanged rules; its per-file pass can also run as the pass-1 companion
 |
 tn.resolution (shared, PROJ-7 AC-20)
@@ -52,7 +52,7 @@ Node table (link–node only): about 50 bytes per node (850,000 at the design ta
 - **Two reading passes instead of storing references:** a reference is judged when the second pass reads it, so only the bounded evidence grows. The index is complete before any reference is judged, so references to later files (EC-2) resolve exactly as before.
 - **One parser for both passes:** the second pass uses the same `FileParser` as the first, so objects, identifiers, references, void properties and "before the first GML element" behave identically; a file's outcome is that of the first pass (only READ and INCOMPLETE files are read again; reading stops at the same point, EC-3).
 - **Document order kept:** a reference on an element with `nilReason` is decided when its first child starts or it ends (void or not), and at most one such element is pending at a time, so findings come in the order of start tags as before.
-- **Hash of the id, not of (file, id), as the main key:** a lookup across all files (`fragmentScope` snapshot, the fragment of an internal absolute reference) is one probe; per-file lookups use the first-file entry, and the rare ids in several files get per-file entries. Keys are compared as 128-bit MurmurHash3 values of the exact UTF-8 bytes; a false match is below 10⁻²⁰ up to the design target (EC-1), as the definitions now say.
+- **Hash of the id, not of (file, id), as the main key:** a lookup across all files (`fragmentScope` snapshot, the fragment of an internal absolute reference) is one probe; per-file lookups use the first-file entry, and the rare ids in several files get per-file entries. Keys are compared as the first 128 bits of the SHA-256 of the exact UTF-8 bytes (collision-resistant, so that data cannot be crafted to make two ids match); a false match is below 10⁻²⁰ up to the design target (EC-1), as the definitions now say.
 - **Every object stays as hash and element name,** so `WRONG_TARGET_TYPE` stays distinct from `TARGET_NOT_FOUND`, and the found element name is part of the resolution (no stored object needed for the message).
 - **Link–node in two passes too:** the node points are read in the first pass from the same events as the index (the old separate node pass disappears); the second pass streams the links. Files without links are not read a second time (nothing in them can change a result).
 - **Definitions:** two edits per definition (two passes; the hash sentence), version stays 1.0; the digests are updated in the check classes, the manifest, `PinnedDefinitions` and `performance-statements.json`.
@@ -72,6 +72,7 @@ No: a library inside the OFE's JVM.
 
 ## Decision Log
 - **Decision:** open-addressing hash tables with growth | **Alternative:** append keys and sort once at the end of pass 1 (no slot table) | **Trade-off:** sorting saves about 6 bytes per object, but needs per-file duplicate tables anyway for `DUPLICATE_GML_ID` and slower lookups; the hash table meets the targets and keeps the counts incremental (2026-12-08)
+- **Decision:** SHA-256 (first 128 bits) as the key hash | **Alternative:** MurmurHash3 x64/128 (first build) | **Trade-off:** MurmurHash3 is faster, but collisions can be constructed on purpose, so a producer could make a dangling reference look resolved; SHA-256 from the JDK costs a few seconds at the design target (2026-12-08)
 - **Decision:** reuse `FileParser` for pass 2 through a collector | **Alternative:** a separate light reference parser | **Trade-off:** pass 2 does a little more work per element, but cannot drift from PROJ-4's rules (2026-12-08)
 - **Decision:** keep the position as written in the node table | **Alternative:** re-read the positions of listed failures in a third pass | **Trade-off:** about 20 bytes per node versus a third pass and more code (2026-12-08)
 - **Decision:** the targeted reading of paths for listed reference occurrences stays | **Alternative:** compute paths in pass 2 | **Trade-off:** a path's sibling indexes need the following siblings; the targeted read touches only files with listed occurrences, bounded by the caps, as before (2026-12-08)
