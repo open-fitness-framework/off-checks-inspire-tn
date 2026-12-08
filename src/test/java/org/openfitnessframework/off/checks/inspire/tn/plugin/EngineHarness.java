@@ -865,7 +865,16 @@ public final class EngineHarness implements AutoCloseable {
     private final @Nullable String description;
     private final byte[] bytes;
 
-    Evidence(
+    /**
+     * One evidence file of a record, e.g. of a report issued by {@code ofe serve} (PROJ-15).
+     *
+     * @param id the evidence item id
+     * @param mediaType the media type
+     * @param role the role
+     * @param description the description, or {@code null}
+     * @param bytes the stored bytes
+     */
+    public Evidence(
         String id,
         String mediaType,
         EvidenceRole role,

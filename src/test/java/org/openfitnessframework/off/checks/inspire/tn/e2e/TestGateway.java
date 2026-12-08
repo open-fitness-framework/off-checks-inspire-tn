@@ -24,7 +24,7 @@ import java.util.Base64;
  * key generated at test time, its JWKS served over plain HTTP on loopback (which the OFE accepts
  * only there), and bearer tokens signed with it. Nothing of it is committed.
  */
-final class TestGateway implements AutoCloseable {
+public final class TestGateway implements AutoCloseable {
 
   /** The gateway's issuer, as configured in {@code deploy/compose.e2e.yml}. */
   static final String ISSUER = "https://gateway.test.example";
@@ -42,7 +42,7 @@ final class TestGateway implements AutoCloseable {
   private final HttpServer server;
 
   /** Generates the key and serves the JWKS. */
-  TestGateway() {
+  public TestGateway() {
     try {
       KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
       generator.initialize(new ECGenParameterSpec("secp256r1"));
@@ -71,7 +71,7 @@ final class TestGateway implements AutoCloseable {
    *
    * @return the URL
    */
-  String jwksUrl() {
+  public String jwksUrl() {
     return "http://127.0.0.1:" + server.getAddress().getPort() + "/jwks";
   }
 
@@ -103,7 +103,7 @@ final class TestGateway implements AutoCloseable {
    * @param subject the subject
    * @return the compact JWS
    */
-  String token(String subject) {
+  public String token(String subject) {
     long now = Instant.now().getEpochSecond();
     String header = "{\"alg\":\"ES256\",\"kid\":\"" + KID + "\",\"typ\":\"JWT\"}";
     String claims =

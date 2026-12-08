@@ -11,8 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * PROJ-10 AC-11 to AC-15, EC-3, EC-5, EC-7: the summary and results of a run from its step files.
- * The container itself only runs on a machine with Docker; these step files stand in for it.
+ * PROJ-10 AC-11 to AC-15, EC-3, EC-5, EC-7 and PROJ-15 AC-3, AC-4, AC-8, AC-10, AC-13, EC-1, EC-2,
+ * EC-4 to EC-6: the summary and results of a run from its step files. The containers themselves
+ * only run on a machine with Docker; these step files stand in for them.
  */
 class ReportTest {
 
@@ -46,6 +47,35 @@ class ReportTest {
         .formatted(variant, schemaSeconds, budget, problems);
   }
 
+  private static String runner(String variant, String status, String result, String problems) {
+    return """
+    {"size": "full", "variant": "%s",
+     "settings": {"image": "ghcr.io/open-fitness-framework/off-engine:0.2.0", "cpus": "2",
+                  "memoryBytes": 2147483648, "runnerHeapBytes": 536870912,
+                  "workerMaxHeapBytes": 1073741824, "runnerParallelism": "2",
+                  "ofeParallelism": "2"},
+     "memory": {"source": "cgroup v2", "samples": 3000, "peakBytes": 1503238553,
+                "peakWithCacheBytes": 2147483648, "idleBytes": 268435456, "oomKills": 0},
+     "job": {"status": "%s", "seconds": 401.5, "clientSeconds": 402.0},
+     "log": {"ofeVersion": "0.2.0",
+             "download": {"files": 97, "bytes": 5050915483, "seconds": 38.2, "failures": []},
+             "workerStarts": [{"source": "plug-in off-checks-inspire-tn.jar", "seconds": 1.8}]},
+     "checks": [
+       {"name": "schema", "title": "XML schema conformity", "durationSeconds": 170.0,
+        "budget": "within", "result": "%s", "limitations": []},
+       {"name": "codelist", "title": "Codelist conformance", "durationSeconds": 90.0,
+        "budget": "within", "result": "completed with value 1", "limitations": []}],
+     "counts": [{"statement": "codelist", "label": "invalid coded values",
+                 "pointer": "/counts/invalidValues", "planted": 4000, "reported": 4000,
+                 "ok": true}],
+     "problems": [%s]}
+    """
+        .formatted(variant, status, result, problems);
+  }
+
+  private static final String SERVICES =
+      "{\"started\": true, \"oomKilled\": false, \"restarts\": 0, \"helperExitCode\": 0}";
+
   @BeforeEach
   void github() throws Exception {
     write(
@@ -53,8 +83,28 @@ class ReportTest {
         """
         {"kind": "github", "commit": "abc123", "ref": "main", "size": "full",
          "runner": {"cpus": 4, "memoryBytes": 16766976000, "os": "Ubuntu 24.04"},
-         "limits": {"cpus": "2", "memory": "2g", "jvm": "-XX:MaxRAMPercentage=75"}}
+         "limits": {"cpus": "2", "memory": "2g", "jvm": "-XX:MaxRAMPercentage=75"},
+         "runnerLayout": "run"}
         """);
+  }
+
+  private void runnerLayout(String variant, @Nullable String runner, String services)
+      throws Exception {
+    if (runner != null) {
+      write(variant + "-runner.json", runner);
+    }
+    write(variant + "-runner-container.json", services);
+  }
+
+  private void bothLayoutsPass() throws Exception {
+    variant(
+        "valid", assess("valid", 241.0, "within", ""), "{\"exitCode\": 0, \"oomKilled\": false}");
+    variant(
+        "defects",
+        assess("defects", 250.0, "within", ""),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    runnerLayout("valid", runner("valid", "succeeded", "earl:passed", ""), SERVICES);
+    runnerLayout("defects", runner("defects", "succeeded", "earl:failed", ""), SERVICES);
   }
 
   private void write(String name, String text) throws Exception {
@@ -71,6 +121,12 @@ class ReportTest {
       write(variant + "-assess.json", assess);
     }
     write(variant + "-container.json", container);
+    if (!Files.exists(out.resolve(variant + "-runner.json"))) {
+      runnerLayout(
+          variant,
+          runner(variant, "succeeded", variant.equals("valid") ? "earl:passed" : "earl:failed", ""),
+          SERVICES);
+    }
   }
 
   @Test
@@ -176,5 +232,160 @@ class ReportTest {
     assertThat(summary())
         .contains("> **Local run** on 8 CPUs and 8.00 GiB for Docker")
         .contains("only a run on a GitHub-hosted runner checks the budget");
+  }
+
+  @Test
+  void bothLayoutsAreShownSideBySide() throws Exception {
+    bothLayoutsPass();
+    assertThat(Report.write(out)).isTrue();
+    assertThat(summary())
+        .contains("| Dataset | full, seed 20261208 |")
+        .contains("| OFE (runner layout) | 0.2.0 |")
+        .contains("#### In-process layout", "#### Runner layout")
+        .contains("| | In-process layout | Runner layout |")
+        .contains(
+            "| Settings | 2 CPUs, JVM heap 1.50 GiB, 2 statements at once | 2 CPUs, container 2.00"
+                + " GiB, runner heap 0.50 GiB, checkWorkerMaxHeap 1.00 GiB, 2 statements at once"
+                + " (ofe: 2) |")
+        .contains("| Download | – | 38.2 s, 97 files, 5.05 GB |")
+        .contains("| Check worker start | – | 1.8 s (plug-in off-checks-inspire-tn.jar) |")
+        .contains(
+            "| Total | 8 min 32 s (assessment) | 6 min 42 s (job, submission to issued report) |")
+        .contains(
+            "| XML schema conformity | 4 min 1 s ✅ within · earl:passed | 2 min 50 s ✅ within ·"
+                + " earl:passed |")
+        .contains("| Memory before the job (runner idle) | – | 0.25 GiB |")
+        .contains("| Peak memory without page cache | 1.20 GiB ✅ within | 1.40 GiB ✅ within |")
+        .contains("| codelist | invalid coded values | 4,000 | 4,000 | ✅ |")
+        .doesNotContain("Runner layout skipped")
+        .doesNotContain("not judged at this size");
+    String results = Files.readString(out.resolve("results.json"), StandardCharsets.UTF_8);
+    assertThat(results)
+        .contains("\"runnerLayout\"", "\"verdictBothLayouts\": \"passed\"")
+        .contains("\"memoryBudget\": \"within\"");
+  }
+
+  @Test
+  void aWorkerOutOfMemoryInTheDefectVariantFailsAndNamesLayoutVariantAndStatement()
+      throws Exception {
+    bothLayoutsPass();
+    runnerLayout(
+        "defects",
+        runner(
+                "defects",
+                "succeeded",
+                "error",
+                "\"reference: CHECK_FAILED, the check threw or broke the SPI\"")
+            .replace("\"limitations\": []}],", "\"limitations\": [\"CHECK_FAILED\"]}],"),
+        SERVICES);
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains("failed ❌")
+        .contains("runner layout, defect variant: reference: CHECK_FAILED")
+        .contains("(CHECK_FAILED)");
+  }
+
+  @Test
+  void aRunnerFailedJobFails() throws Exception {
+    bothLayoutsPass();
+    runnerLayout(
+        "valid",
+        runner(
+                "valid",
+                "failed",
+                "no record",
+                "\"the job ended failed with RUNNER_FAILED; no check results to judge\"")
+            .replace(
+                "\"status\": \"failed\",", "\"status\": \"failed\", \"code\": \"RUNNER_FAILED\","),
+        SERVICES);
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains("runner layout, valid dataset: the job ended failed with RUNNER_FAILED")
+        .contains("job failed RUNNER_FAILED");
+  }
+
+  @Test
+  void aRunnerContainerKilledForMemoryFails() throws Exception {
+    bothLayoutsPass();
+    runnerLayout(
+        "valid",
+        runner("valid", "succeeded", "earl:passed", ""),
+        "{\"started\": true, \"oomKilled\": true, \"restarts\": 1}");
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains("runner layout, valid dataset: the runner container was killed for memory")
+        .contains("runner layout, valid dataset: the runner container restarted 1 times");
+  }
+
+  @Test
+  void servicesThatDoNotStartFail() throws Exception {
+    bothLayoutsPass();
+    Files.delete(out.resolve("valid-runner.json"));
+    runnerLayout("valid", null, "{\"started\": false, \"helperExitCode\": 1}");
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains(
+            "runner layout, valid dataset: the services of deploy/compose.yml did not become");
+  }
+
+  @Test
+  void aMissingRunnerResultFails() throws Exception {
+    bothLayoutsPass();
+    Files.delete(out.resolve("defects-runner.json"));
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains("runner layout, defect variant: the runner layout ended without results");
+  }
+
+  @Test
+  void theInProcessFailureStillShowsTheRunnerLayout() throws Exception {
+    bothLayoutsPass();
+    write(
+        "valid-assess.json",
+        assess(
+            "valid", 241.0, "within", "\"topology: outcome earl:failed, expected earl:passed\""));
+    assertThat(Report.write(out)).isFalse();
+    assertThat(summary())
+        .contains("in-process layout, valid dataset: topology: outcome earl:failed")
+        .contains("| Download | – | 38.2 s, 97 files, 5.05 GB |")
+        .doesNotContain("runner layout, valid dataset");
+  }
+
+  @Test
+  void theRunnerLayoutIsSkippedOnDockerDesktop() throws Exception {
+    write(
+        "run.json",
+        "{\"kind\": \"local\", \"commit\": \"abc\", \"size\": \"small\", \"runner\": {\"cpus\": 8,"
+            + " \"memoryBytes\": 8589934592}, \"runnerLayout\": \"Docker Desktop has no host"
+            + " networking for the loopback gateway and data server; only the in-process layout"
+            + " ran\"}");
+    variant(
+        "valid", assess("valid", 24.0, "within", ""), "{\"exitCode\": 0, \"oomKilled\": false}");
+    variant(
+        "defects",
+        assess("defects", 25.0, "within", ""),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    Files.delete(out.resolve("valid-runner.json"));
+    Files.delete(out.resolve("defects-runner.json"));
+    assertThat(Report.write(out)).isTrue();
+    assertThat(summary())
+        .contains(
+            "> **Runner layout skipped:** Docker Desktop has no host networking for the loopback"
+                + " gateway and data server; only the in-process layout ran")
+        .contains("| Layouts | in-process only |")
+        .doesNotContain("#### Runner layout");
+  }
+
+  @Test
+  void theSmallSizeSaysTimesAndMemoryAreNotJudged() throws Exception {
+    write(
+        "run.json",
+        "{\"kind\": \"github\", \"commit\": \"abc\", \"size\": \"small\", \"runnerLayout\":"
+            + " \"run\"}");
+    bothLayoutsPass();
+    assertThat(Report.write(out)).isTrue();
+    assertThat(summary())
+        .contains("> **Size small:** times and memory are not judged at this size")
+        .contains("#### Runner layout");
   }
 }
