@@ -1,16 +1,17 @@
 package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import javax.xml.XMLConstants;
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.validation.Schema;
 import javax.xml.validation.ValidatorHandler;
 import org.jspecify.annotations.Nullable;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.Findings;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPath;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPaths;
 import org.openfitnessframework.off.checks.inspire.tn.gml.HardenedXml;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.Locator;
@@ -29,47 +30,19 @@ import org.xml.sax.helpers.AttributesImpl;
  */
 final class FileValidation implements HardenedXml.Events {
 
-  /** The most distinct child names per element whose sibling positions are kept. */
-  static final int MAX_CHILD_NAMES = 10_000;
-
-  private static final String GML = HardenedXml.gmlNamespace();
-
-  /** An open element. */
+  /** An open element: what the validator and the masking need. */
   private static final class Frame {
     final String prefix;
     final String namespace;
     final String localName;
-    final int index;
-    final ElementPath.@Nullable Counter siblings;
-    @Nullable String idPrefix;
-    @Nullable String id;
     final List<String> prefixes = new ArrayList<>();
     final List<String> values = new ArrayList<>();
     final StringBuilder text = new StringBuilder();
-    @Nullable Map<String, ElementPath.Counter> children;
 
-    Frame(
-        String prefix,
-        String namespace,
-        String localName,
-        int index,
-        ElementPath.@Nullable Counter siblings) {
+    Frame(String prefix, String namespace, String localName) {
       this.prefix = prefix;
       this.namespace = namespace;
       this.localName = localName;
-      this.index = index;
-      this.siblings = siblings;
-    }
-
-    ElementPath.Step step(boolean anchor) {
-      return new ElementPath.Step(
-          prefix,
-          namespace,
-          localName,
-          index,
-          siblings,
-          anchor ? idPrefix : null,
-          anchor ? id : null);
     }
   }
 
@@ -78,7 +51,7 @@ final class FileValidation implements HardenedXml.Events {
   private final int fileIndex;
   private final String file;
   private final List<Frame> open = new ArrayList<>();
-  private @Nullable Frame root;
+  private final ElementPaths paths = new ElementPaths();
   private int line;
   private int column;
   private long errors;
@@ -149,7 +122,7 @@ final class FileValidation implements HardenedXml.Events {
    * @return the path, or {@code null} if no element is open
    */
   @Nullable ElementPath openPath() {
-    return open.isEmpty() ? null : path(open);
+    return paths.openPath();
   }
 
   @Override
@@ -159,29 +132,11 @@ final class FileValidation implements HardenedXml.Events {
     String namespace = nonNull(x.getNamespaceURI());
     String prefix = nonNull(x.getPrefix());
     String local = x.getLocalName();
-    Frame parent = open.isEmpty() ? null : open.get(open.size() - 1);
-    Frame frame;
-    if (parent == null) {
-      frame = new Frame(prefix, namespace, local, 1, null);
-      root = frame;
-    } else {
-      parent.text.setLength(0);
-      Map<String, ElementPath.Counter> children = parent.children;
-      if (children == null) {
-        children = new HashMap<>();
-        parent.children = children;
-      }
-      String key = namespace + '\u0000' + local;
-      ElementPath.Counter counter = children.get(key);
-      if (counter == null && children.size() < MAX_CHILD_NAMES) {
-        counter = new ElementPath.Counter();
-        children.put(key, counter);
-      }
-      if (counter != null) {
-        counter.count++;
-      }
-      frame = new Frame(prefix, namespace, local, counter == null ? 0 : counter.count, counter);
+    if (!open.isEmpty()) {
+      open.get(open.size() - 1).text.setLength(0);
     }
+    paths.start(x);
+    Frame frame = new Frame(prefix, namespace, local);
     AttributesImpl attributes = new AttributesImpl();
     for (int i = 0; i < x.getAttributeCount(); i++) {
       String attributeNamespace = nonNull(x.getAttributeNamespace(i));
@@ -189,12 +144,6 @@ final class FileValidation implements HardenedXml.Events {
       String attributePrefix = nonNull(x.getAttributePrefix(i));
       String value = x.getAttributeValue(i);
       frame.values.add(value);
-      if (GML.equals(attributeNamespace)
-          && attributeLocal.equals("id")
-          && HardenedXml.isValidGmlId(value)) {
-        frame.idPrefix = attributePrefix;
-        frame.id = value;
-      }
       attributes.addAttribute(
           attributeNamespace,
           attributeLocal,
@@ -223,6 +172,7 @@ final class FileValidation implements HardenedXml.Events {
       call(() -> validator.endPrefixMapping(prefix));
     }
     open.remove(open.size() - 1);
+    paths.end();
   }
 
   @Override
@@ -266,35 +216,12 @@ final class FileValidation implements HardenedXml.Events {
     return values;
   }
 
-  private @Nullable ElementPath currentPath() {
-    if (!open.isEmpty()) {
-      return path(open);
-    }
-    Frame r = root;
-    return r == null ? null : path(List.of(r));
-  }
-
-  private static ElementPath path(List<Frame> frames) {
-    int anchor = -1;
-    for (int i = frames.size() - 1; i >= 0; i--) {
-      if (frames.get(i).id != null) {
-        anchor = i;
-        break;
-      }
-    }
-    List<ElementPath.Step> steps = new ArrayList<>();
-    for (int i = Math.max(0, anchor); i < frames.size(); i++) {
-      steps.add(frames.get(i).step(i == anchor));
-    }
-    return new ElementPath(anchor < 0, steps);
-  }
-
   private void report(SAXParseException e) {
     errors++;
     String message = e.getMessage();
     Masking.Masked masked = Masking.mask(message == null ? "" : message, values());
     findings.add(
-        masked.constraint(), masked.message(), fileIndex, file, line, column, this::currentPath);
+        masked.constraint(), masked.message(), fileIndex, file, line, column, paths::currentPath);
   }
 
   /** Errors go to the findings, warnings are counted. */

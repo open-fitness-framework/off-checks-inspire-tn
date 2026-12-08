@@ -1,4 +1,4 @@
-package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+package org.openfitnessframework.off.checks.inspire.tn.gml;
 
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -14,10 +14,10 @@ import org.jspecify.annotations.Nullable;
  * @param rooted {@code true} for a positional path from the root, {@code false} for an anchored one
  * @param steps the steps, the first one is the anchor or the root
  */
-record ElementPath(boolean rooted, List<Step> steps) {
+public record ElementPath(boolean rooted, List<Step> steps) {
 
   /** Copies the steps. */
-  ElementPath {
+  public ElementPath {
     steps = List.copyOf(steps);
   }
 
@@ -33,7 +33,7 @@ record ElementPath(boolean rooted, List<Step> steps) {
    * @param idPrefix the prefix of the anchor's {@code gml:id} attribute, else {@code null}
    * @param id the anchor's {@code gml:id}, else {@code null}
    */
-  record Step(
+  public record Step(
       String prefix,
       String namespace,
       String localName,
@@ -48,14 +48,31 @@ record ElementPath(boolean rooted, List<Step> steps) {
      *
      * @return {@code true} if an index is written
      */
-    boolean indexed() {
+    public boolean indexed() {
       Counter counter = siblings;
       return counter != null && counter.count > 1 && index > 0;
     }
   }
 
   /** The number of children of one name an element has had so far. */
-  static final class Counter {
+  public static final class Counter {
     int count;
+
+    /** A counter at zero. */
+    public Counter() {}
+
+    /** Counts one more child. */
+    public void increment() {
+      count++;
+    }
+
+    /**
+     * The children counted so far.
+     *
+     * @return the count
+     */
+    public int count() {
+      return count;
+    }
   }
 }

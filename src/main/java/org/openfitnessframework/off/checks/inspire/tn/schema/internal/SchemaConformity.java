@@ -11,12 +11,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import javax.xml.validation.Schema;
 import org.jspecify.annotations.Nullable;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.CheckSettings;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.FileProblems;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.Findings;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.JsonOut;
+import org.openfitnessframework.off.checks.inspire.tn.evidence.PathNamespaces;
+import org.openfitnessframework.off.checks.inspire.tn.gml.ElementPath;
 import org.openfitnessframework.off.checks.inspire.tn.gml.FileOutcome;
 import org.openfitnessframework.off.checks.inspire.tn.gml.HardenedXml;
-import org.openfitnessframework.off.checks.inspire.tn.gml.Limit;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ProblemCode;
 import org.openfitnessframework.off.checks.inspire.tn.gml.ReadingProblem;
 import org.openfitnessframework.off.checks.inspire.tn.gml.SnapshotFiles;
@@ -198,24 +202,7 @@ public final class SchemaConformity {
 
   /** The fixed English message of a file problem; never file content. */
   static String fileMessage(ReadingProblem problem) {
-    return switch (problem.code()) {
-      case XML_NOT_WELL_FORMED -> "The file is not well-formed XML.";
-      case ENCODING_ERROR ->
-          "The file cannot be decoded: bytes invalid in its encoding, an unsupported encoding, or"
-              + " a byte order mark that contradicts the declared encoding.";
-      case DTD_NOT_ALLOWED -> "The file has a DOCTYPE declaration, which is not allowed.";
-      case LIMIT_EXCEEDED -> {
-        Limit limit = problem.limit();
-        yield limit == null
-            ? "A reading limit is exceeded."
-            : "A reading limit is exceeded: "
-                + limit.description()
-                + " above "
-                + limit.value()
-                + ".";
-      }
-      default -> "The file cannot be read.";
-    };
+    return FileProblems.message(problem);
   }
 
   private CheckResult cantTell(
@@ -320,12 +307,12 @@ public final class SchemaConformity {
 
   private void write(JsonOut out, Report report) throws IOException {
     Findings findings = report.findings;
-    Namespaces namespaces = new Namespaces();
+    PathNamespaces namespaces = new PathNamespaces();
     List<List<String>> renderedPaths = new ArrayList<>();
     if (findings != null) {
       for (Findings.Group g : findings.groups()) {
         List<String> rendered = new ArrayList<>();
-        for (Findings.Occurrence o : g.occurrences) {
+        for (Findings.Occurrence o : g.occurrences()) {
           ElementPath path = o.path();
           rendered.add(path == null ? "" : namespaces.render(path));
         }
@@ -390,7 +377,7 @@ public final class SchemaConformity {
     }
     out.endArray();
     out.name("namespaces").beginObject();
-    for (Map.Entry<String, String> e : namespaces.map.entrySet()) {
+    for (Map.Entry<String, String> e : namespaces.map().entrySet()) {
       out.member(e.getKey(), e.getValue());
     }
     out.endObject();
@@ -400,13 +387,13 @@ public final class SchemaConformity {
       for (Findings.Group g : findings.groups()) {
         List<String> rendered = renderedPaths.get(gi++);
         out.beginObject();
-        out.member("constraint", g.constraint);
-        out.member("message", g.message);
-        out.member("count", g.count);
-        out.member("files", g.files);
+        out.member("constraint", g.code());
+        out.member("message", g.message());
+        out.member("count", g.count());
+        out.member("files", g.files());
         out.name("occurrences").beginArray();
-        for (int oi = 0; oi < g.occurrences.size(); oi++) {
-          Findings.Occurrence o = g.occurrences.get(oi);
+        for (int oi = 0; oi < g.occurrences().size(); oi++) {
+          Findings.Occurrence o = g.occurrences().get(oi);
           out.beginObject();
           out.member("file", o.file());
           if (o.line() > 0) {
@@ -456,80 +443,5 @@ public final class SchemaConformity {
       }
     }
     out.endObject();
-  }
-
-  /**
-   * The prefixes used in paths and their namespaces. A prefix is that of the document; if two
-   * documents use one prefix for different namespaces, the later one gets a numbered alias.
-   */
-  static final class Namespaces {
-    final Map<String, String> map = new TreeMap<>(SchemaConformity::compareCodePoints);
-
-    String render(ElementPath path) {
-      StringBuilder sb = new StringBuilder();
-      if (path.rooted()) {
-        sb.append('/');
-      }
-      List<ElementPath.Step> steps = path.steps();
-      for (int i = 0; i < steps.size(); i++) {
-        ElementPath.Step s = steps.get(i);
-        if (i > 0) {
-          sb.append('/');
-        }
-        sb.append(name(s.prefix(), s.namespace(), s.localName()));
-        String id = s.id();
-        String idPrefix = s.idPrefix();
-        if (id != null && idPrefix != null) {
-          sb.append("[@")
-              .append(name(idPrefix, HardenedXml.gmlNamespace(), "id"))
-              .append("='")
-              .append(id)
-              .append("']");
-        } else if (s.indexed()) {
-          sb.append('[').append(s.index()).append(']');
-        }
-      }
-      return sb.toString();
-    }
-
-    private String name(String prefix, String namespace, String local) {
-      if (namespace.isEmpty()) {
-        return local;
-      }
-      String alias = alias(prefix, namespace);
-      return alias.isEmpty() ? local : alias + ":" + local;
-    }
-
-    private String alias(String prefix, String namespace) {
-      String candidate = prefix;
-      int n = 1;
-      while (true) {
-        String bound = map.get(candidate);
-        if (bound == null) {
-          map.put(candidate, namespace);
-          return candidate;
-        }
-        if (bound.equals(namespace)) {
-          return candidate;
-        }
-        n++;
-        candidate = (prefix.isEmpty() ? "ns" : prefix) + "_" + n;
-      }
-    }
-  }
-
-  static int compareCodePoints(String a, String b) {
-    int i = 0;
-    int j = 0;
-    while (i < a.length() && j < b.length()) {
-      int ca = a.codePointAt(i);
-      int cb = b.codePointAt(j);
-      if (ca != cb) {
-        return Integer.compare(ca, cb);
-      }
-      i += Character.charCount(ca);
-      j += Character.charCount(cb);
-    }
-    return Integer.compare(a.length() - i, b.length() - j);
   }
 }

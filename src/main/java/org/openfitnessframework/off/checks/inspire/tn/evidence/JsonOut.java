@@ -1,4 +1,4 @@
-package org.openfitnessframework.off.checks.inspire.tn.schema.internal;
+package org.openfitnessframework.off.checks.inspire.tn.evidence;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -7,18 +7,29 @@ import java.io.Writer;
  * A minimal streaming JSON writer with two-space indentation and a fixed member order, so that the
  * same content always gives the same bytes. It does not check the structure; its callers do.
  */
-final class JsonOut {
+public final class JsonOut {
 
   private final Writer out;
   private int depth;
   private boolean first = true;
   private boolean afterName;
 
-  JsonOut(Writer out) {
+  /**
+   * A writer.
+   *
+   * @param out the target
+   */
+  public JsonOut(Writer out) {
     this.out = out;
   }
 
-  JsonOut beginObject() throws IOException {
+  /**
+   * Begins an object.
+   *
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut beginObject() throws IOException {
     value();
     out.write('{');
     depth++;
@@ -26,12 +37,24 @@ final class JsonOut {
     return this;
   }
 
-  JsonOut endObject() throws IOException {
+  /**
+   * Ends an object.
+   *
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut endObject() throws IOException {
     close('}');
     return this;
   }
 
-  JsonOut beginArray() throws IOException {
+  /**
+   * Begins an array.
+   *
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut beginArray() throws IOException {
     value();
     out.write('[');
     depth++;
@@ -39,12 +62,25 @@ final class JsonOut {
     return this;
   }
 
-  JsonOut endArray() throws IOException {
+  /**
+   * Ends an array.
+   *
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut endArray() throws IOException {
     close(']');
     return this;
   }
 
-  JsonOut name(String name) throws IOException {
+  /**
+   * Writes a member name.
+   *
+   * @param name the name
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut name(String name) throws IOException {
     separator();
     string(name);
     out.write(": ");
@@ -52,41 +88,87 @@ final class JsonOut {
     return this;
   }
 
-  JsonOut value(String value) throws IOException {
+  /**
+   * Writes a string.
+   *
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut value(String value) throws IOException {
     value();
     string(value);
     return this;
   }
 
-  JsonOut value(long value) throws IOException {
+  /**
+   * Writes a number.
+   *
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut value(long value) throws IOException {
     value();
     out.write(Long.toString(value));
     return this;
   }
 
-  JsonOut value(boolean value) throws IOException {
+  /**
+   * Writes a boolean.
+   *
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut value(boolean value) throws IOException {
     value();
     out.write(value ? "true" : "false");
     return this;
   }
 
-  /** A member with a string value. */
-  JsonOut member(String name, String value) throws IOException {
+  /**
+   * A member with a string value.
+   *
+   * @param name the name
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut member(String name, String value) throws IOException {
     return name(name).value(value);
   }
 
-  /** A member with a number value. */
-  JsonOut member(String name, long value) throws IOException {
+  /**
+   * A member with a number value.
+   *
+   * @param name the name
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut member(String name, long value) throws IOException {
     return name(name).value(value);
   }
 
-  /** A member with a boolean value. */
-  JsonOut member(String name, boolean value) throws IOException {
+  /**
+   * A member with a boolean value.
+   *
+   * @param name the name
+   * @param value the value
+   * @return this writer
+   * @throws IOException if writing fails
+   */
+  public JsonOut member(String name, boolean value) throws IOException {
     return name(name).value(value);
   }
 
-  /** Ends the document with a newline. */
-  void finish() throws IOException {
+  /**
+   * Ends the document with a newline.
+   *
+   * @throws IOException if writing fails
+   */
+  public void finish() throws IOException {
     out.write('\n');
   }
 
