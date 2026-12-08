@@ -2,7 +2,7 @@
 
 > Central overview. `/init` created the feature map, `/write-spec` writes the specs, the factory maintains the status.
 
-Next free ID: PROJ-14
+Next free ID: PROJ-15
 
 | ID | Feature | Type | Status | Folder |
 |----|---------|------|--------|--------|
@@ -19,15 +19,16 @@ Next free ID: PROJ-14
 | PROJ-11 | Template documentation and installation examples (CLI, Compose with the runner, derived image) | Product | Roadmap | – |
 | PROJ-12 | Release: GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, attestations) and Maven Central | Product | Roadmap | – |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
+| PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Planned | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
 
 **Build order:**
 ```
 P0: PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 → PROJ-5 → PROJ-6 ∥ PROJ-7 → PROJ-8
-P1: PROJ-10 (after PROJ-5 to PROJ-8) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 → PROJ-12 → PROJ-13
+P1: PROJ-10 (after PROJ-5 to PROJ-8) → PROJ-14 (after PROJ-10: the full run showed the reference and link–node checks need too much memory) · PROJ-9 (after PROJ-5 to PROJ-8 and the first OFE release with off-engine PROJ-19) → PROJ-11 → PROJ-12 → PROJ-13
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 3, 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10, 14 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue) · PROJ-14 ← 4, 7, 8, 10
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
