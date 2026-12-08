@@ -1,0 +1,301 @@
+{
+  "specVersion": "0.3-draft",
+  "type": "FitnessProfile",
+  "id": "https://open-fitness-framework.org/profiles/inspire-tn-road-routing/1",
+  "version": "1",
+  "name": "INSPIRE TN Road: routing on a national road network",
+  "purpose": {
+    "id": "https://open-fitness-framework.org/purposes/national-road-routing",
+    "description": "Compute routes on a national road network from an INSPIRE Transport Networks Road dataset: links connected through their nodes, with reliable traffic flow directions and access restrictions."
+  },
+  "requirements": [
+    {
+      "id": "schema-valid",
+      "description": "Every file of the snapshot validates against the pinned TN Road 4.0 schema bundle with the entry schemas RoadTransportNetwork.xsd 4.0 and WFS 2.0 wfs.xsd. Corresponds to the ATS test case 'Validation against INSPIRE official schema' of conformance class tn-gml (http://inspire.ec.europa.eu/id/ats/data-tn/3.2/tn-gml, Annex A.1.1) and to the Reference Validator assertion gmlas.b.2 'validate XML documents', which validates against the schemas named in xsi:schemaLocation instead of a pinned bundle.",
+      "statement": {
+        "definition": {
+          "id": "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"
+          }
+        },
+        "parameters": {
+          "schema": {
+            "id": "https://open-fitness-framework.org/artifacts/inspire-tn-ro-4.0-schemas/2026-12-07",
+            "digest": {
+              "algorithm": "sha-256",
+              "value": "a30c047b8de3baaad29c2e644e15b6cc0becb720e0238d3af0bd2cd5d408e582"
+            }
+          },
+          "entrySchemas": [
+            "https://inspire.ec.europa.eu/schemas/tn-ro/4.0/RoadTransportNetwork.xsd",
+            "http://schemas.opengis.net/wfs/2.0/wfs.xsd"
+          ]
+        }
+      },
+      "condition": {
+        "operator": "eq",
+        "expected": {
+          "type": "boolean",
+          "value": true
+        }
+      },
+      "evidence": {
+        "maxAssessmentAgeSeconds": 31536000,
+        "allowedCoverage": [
+          "complete"
+        ]
+      }
+    },
+    {
+      "id": "routing-codes",
+      "description": "Every traffic flow direction (tn:direction of tn:TrafficFlowDirection) is a value of LinkDirectionValue and every access restriction (tn:restriction) a value of AccessRestrictionValue, without exception (value 1). Corresponds to the ATS test case 'Code list values' of conformance class tn-as (http://inspire.ec.europa.eu/id/ats/data-tn/3.2/tn-as/code-list-values, Annex A.1.3) and to the Reference Validator assertion tn-as.a.1 'AccessRestrictionValue attributes'; neither has a test for LinkDirectionValue.",
+      "statement": {
+        "definition": {
+          "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"
+          }
+        },
+        "parameters": {
+          "bindings": [
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn/4.0",
+                "localName": "direction"
+              },
+              "featureTypes": [
+                {
+                  "namespace": "http://inspire.ec.europa.eu/schemas/tn/4.0",
+                  "localName": "TrafficFlowDirection"
+                }
+              ],
+              "codelist": {
+                "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/LinkDirectionValue/2026-12-08",
+                "digest": {
+                  "algorithm": "sha-256",
+                  "value": "eab4fb79a926d54b3b6cbe18abd67addb8d663f4cbf3ef6bf46ff43c47d98db2"
+                }
+              }
+            },
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn/4.0",
+                "localName": "restriction"
+              },
+              "codelist": {
+                "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/AccessRestrictionValue/2026-12-08",
+                "digest": {
+                  "algorithm": "sha-256",
+                  "value": "c489d25ee995dd572900850957a32ad89a9b9a5aff338aad7beb36f513dc7c28"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "condition": {
+        "operator": "eq",
+        "expected": {
+          "type": "decimal",
+          "value": "1",
+          "unit": "http://qudt.org/vocab/unit/UNITLESS"
+        }
+      },
+      "evidence": {
+        "maxAssessmentAgeSeconds": 31536000,
+        "allowedCoverage": [
+          "complete"
+        ]
+      }
+    },
+    {
+      "id": "descriptive-codes",
+      "description": "At least 99 % of the form of way (tn-ro:formOfWay), form of road node (tn-ro:formOfRoadNode) and road surface category (tn-ro:surfaceCategory) values are values of FormOfWayValue, FormOfRoadNodeValue and RoadSurfaceCategoryValue. Corresponds to the ATS test case 'Code list values' of conformance class tn-ro-as (http://inspire.ec.europa.eu/id/ats/data-tn/3.2/tn-ro-as/code-list-values, Annex A.1.3) and to the Reference Validator assertions tn-ro-as.a.3 'FormOfWayValue attributes', tn-ro-as.a.2 'FormOfRoadNodeValue attributes' and tn-ro-as.a.6 'RoadSurfaceCategoryValue attributes', which accept no invalid value at all.",
+      "statement": {
+        "definition": {
+          "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"
+          }
+        },
+        "parameters": {
+          "bindings": [
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                "localName": "formOfWay"
+              },
+              "codelist": {
+                "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/FormOfWayValue/2026-12-08",
+                "digest": {
+                  "algorithm": "sha-256",
+                  "value": "d5b0ffdc4629f72639436082ad5a0b3624fdbda0600ee51fa8da8ab0a7b07db4"
+                }
+              }
+            },
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                "localName": "formOfRoadNode"
+              },
+              "codelist": {
+                "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/FormOfRoadNodeValue/2026-12-08",
+                "digest": {
+                  "algorithm": "sha-256",
+                  "value": "f12bff8af1e7eda3eb64f492e2eba29f03c15914a718e7fff1d8de1782af4cad"
+                }
+              }
+            },
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                "localName": "surfaceCategory"
+              },
+              "codelist": {
+                "id": "https://open-fitness-framework.org/artifacts/inspire-codelists/RoadSurfaceCategoryValue/2026-12-08",
+                "digest": {
+                  "algorithm": "sha-256",
+                  "value": "d1788636f66a7c2525f3dbf143d9d726be1fe2db24c757899d081726a70e9ba6"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "condition": {
+        "operator": "gte",
+        "expected": {
+          "type": "decimal",
+          "value": "0.99",
+          "unit": "http://qudt.org/vocab/unit/UNITLESS"
+        }
+      },
+      "evidence": {
+        "maxAssessmentAgeSeconds": 31536000,
+        "allowedCoverage": [
+          "complete"
+        ]
+      }
+    },
+    {
+      "id": "references",
+      "description": "Every start node and end node of a link (net:startNode, net:endNode) resolves to a road node, and every network reference (net:element) to a road link or road node, anywhere in the snapshot. There is no corresponding test: the ATS test case 'Feature references' of conformance class tn-ia (http://inspire.ec.europa.eu/id/ats/data-tn/3.2/tn-ia, Annex A.1.4) and the Reference Validator assertions tn-ia.b.1 'MarkerPost.route' and tn-ia.b.2 'TransportLinkSet.post' check other association roles only.",
+      "statement": {
+        "definition": {
+          "id": "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "5069fefab8e573bd165c22082a10eb56dc7a8ed8602395ffc163c7fd274d6f0a"
+          }
+        },
+        "parameters": {
+          "properties": [
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+                "localName": "startNode"
+              },
+              "targetTypes": [
+                {
+                  "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                  "localName": "RoadNode"
+                }
+              ]
+            },
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+                "localName": "endNode"
+              },
+              "targetTypes": [
+                {
+                  "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                  "localName": "RoadNode"
+                }
+              ]
+            },
+            {
+              "property": {
+                "namespace": "http://inspire.ec.europa.eu/schemas/net/4.0",
+                "localName": "element"
+              },
+              "targetTypes": [
+                {
+                  "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                  "localName": "RoadLink"
+                },
+                {
+                  "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+                  "localName": "RoadNode"
+                }
+              ]
+            }
+          ],
+          "fragmentScope": "snapshot"
+        }
+      },
+      "condition": {
+        "operator": "eq",
+        "expected": {
+          "type": "boolean",
+          "value": true
+        }
+      },
+      "evidence": {
+        "maxAssessmentAgeSeconds": 31536000,
+        "allowedCoverage": [
+          "complete"
+        ]
+      }
+    },
+    {
+      "id": "link-node-geometry",
+      "description": "The start and end of every road link lie within 1 cm (0.01 m) of the road nodes it names as start and end node. Corresponds to the ATS test case 'Network connectivity' of conformance class tn-as (http://inspire.ec.europa.eu/id/ats/data-tn/3.2/tn-as/network-connectivity, Annex A.1.10) and to the Reference Validator assertion tn-as.d.1 'Connectivity at crossings'.",
+      "statement": {
+        "definition": {
+          "id": "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+          "digest": {
+            "algorithm": "sha-256",
+            "value": "49988e6587fff96f5c3ddfead9f9212d45c30c935226f13a65074adfee4a7391"
+          }
+        },
+        "parameters": {
+          "linkTypes": [
+            {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+              "localName": "RoadLink"
+            }
+          ],
+          "nodeTypes": [
+            {
+              "namespace": "http://inspire.ec.europa.eu/schemas/tn-ro/4.0",
+              "localName": "RoadNode"
+            }
+          ],
+          "tolerance": {
+            "value": "0.01",
+            "unit": "http://qudt.org/vocab/unit/M"
+          },
+          "fragmentScope": "snapshot"
+        }
+      },
+      "condition": {
+        "operator": "eq",
+        "expected": {
+          "type": "boolean",
+          "value": true
+        }
+      },
+      "evidence": {
+        "maxAssessmentAgeSeconds": 31536000,
+        "allowedCoverage": [
+          "complete"
+        ]
+      }
+    }
+  ]
+}
