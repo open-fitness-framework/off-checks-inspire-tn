@@ -32,7 +32,10 @@ services:
     # worker per Java source a job uses (checkWorkerMaxHeap 1 GiB + about 150 MiB each), so about
     # 1.8 GiB for a job that uses only this plug-in's checks, as the example profile does.
     # A profile that also uses the OFE's built-in checks starts a second worker: add about 1.2 GiB.
-    # Calculated from PROJ-10's measured figures, not measured in the runner (README, section 9).
+    # These are the measured settings: the performance job (PROJ-15) runs the design target through
+    # this file, with 2 CPUs and two statements at once (OFE_CHECK_PARALLELISM below), README
+    # section 9. The four checks of a job share the one worker's heap; running more statements at
+    # once needs a larger checkWorkerMaxHeap and mem_limit, not only more CPUs.
     mem_limit: 2g
     cpus: 2.0
     pids_limit: 1024
@@ -42,6 +45,8 @@ services:
       OFE_ARTIFACT_DIRS: /opt/ofe/artifacts
       OFE_PLUGIN_ALLOWLIST: ${OFE_PLUGIN_ALLOWLIST:?set OFE_PLUGIN_ALLOWLIST to the JAR's entry from ofe checks list}
       OFE_CHECK_WORKER_MAX_HEAP: "1073741824"
+      # At most two statements at once, whatever the host's CPU count (measured; see above).
+      OFE_CHECK_PARALLELISM: "2"
       JAVA_OPTS: "-Xmx512m -XX:+ExitOnOutOfMemoryError -XX:+DisableAttachMechanism -XX:-UsePerfData"
     volumes:
       - jobs:/var/lib/ofe/jobs
@@ -89,6 +94,11 @@ services:
       # Checks run in the runner (the default of serve); /readyz is 200 only after the runner's
       # hello matches.
       OFE_CHECKS_RUNNER: remote
+      # The same limit as the runner's: the OFE sets a job's deadline from its own limit (check
+      # timeout times the rounds of statements), while the runner runs them with its own. This
+      # service has no CPU limit, so without it a host with more CPUs would give a job of four
+      # statements one round (10 minutes) although the runner runs them in two.
+      OFE_CHECK_PARALLELISM: "2"
     secrets:
       - ofe_signing_key
     volumes:
