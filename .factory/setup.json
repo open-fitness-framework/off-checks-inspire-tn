@@ -6,6 +6,7 @@
     "format": "./mvnw -B -q spotless:check",
     "build": "./mvnw -B verify",
     "workflows": ".github/scripts/actionlint",
-    "reproducible": ".github/scripts/check-reproducible"
+    "reproducible": ".github/scripts/check-reproducible",
+    "dockerfile": ".github/scripts/hadolint"
   }
 }

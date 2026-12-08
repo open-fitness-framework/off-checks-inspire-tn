@@ -68,6 +68,7 @@ gates() {
     case "$2" in
       workflows) found+=("Workflow lint (actionlint / shellcheck)") ;;
       reproducible) found+=("Reproducible build") ;;
+      dockerfile) found+=("Dockerfile lint (hadolint)") ;;
       *) found+=("see log") ;;
     esac
   fi
