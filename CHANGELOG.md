@@ -16,6 +16,9 @@ OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code i
 - Four checks for INSPIRE Transport Networks Road datasets in GML 3.2.1: XML schema conformity, codelist conformance, reference resolution and link–node geometry, with their definitions and the vendored TN Road schema bundle and codelist snapshots.
 - Example fitness profile `artifacts/profiles/inspire-tn-road-routing-1.json` (routing on a national road network, five requirements) and eight end-to-end fixtures, each breaking at most one requirement (PROJ-9).
 - End-to-end tests with the released OFE 0.2.0: the `ofe` CLI in every build, `ofe serve` with the check runner from a derived image (`deploy/derived-image/Dockerfile`, `deploy/compose.e2e.yml`) in CI; reports verified and evaluated with off-core (PROJ-9).
+- The README as the template guide for profile authors, operators and plug-in authors, in eleven sections; its runnable commands, links and walk-through names are tested in every build (PROJ-11).
+- Operator example `deploy/compose.yml`: `ofe serve` and `ofe runner` from the released OFE 0.2.0 image with the plug-in and artifact directories mounted read-only, the plug-in allowlist, the signing key as a Compose secret and the runner sized for one check worker; started in CI (PROJ-11).
 
 ### Changed
 - Built against OFE 0.2.0 (`off-engine-spi`, `off-engine-core`) instead of 0.1.0 (PROJ-9).
+- `README.md` is no longer a documentation-only change in CI (PROJ-11).
