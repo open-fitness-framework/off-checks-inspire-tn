@@ -71,17 +71,23 @@ Follows off-engine's and off-core's API guide:
 
 ## README (template guide)
 
-The README is the guide for plug-in authors, operators and profile authors, in this order (decided on PROJ-11):
-1. What the plug-in checks and what it does not say.
-2. Using the checks in a profile: the definitions (ids, versions, kinds), where their digests come from (never copied into the README), the pinned artifacts, the example profile.
-3. Layout of the repository, with the generic packages marked as reusable.
-4. Build: `./mvnw -B verify`, the shaded JAR, relocation.
-5. Manifest and digests: the plug-in manifest, the service file, the definition digest tests.
-6. Tests: unit, integration through `off-engine-core`, end-to-end with the `ofe` JAR, performance.
-7. Installing in an OFE: CLI, `ofe serve` with the check runner (plug-in and artifact directories mounted read-only into both containers, identical bytes, plug-in allowlist), derived image.
-8. Trust: what runs where, with and without PROJ-19.
-9. Measured limits and the runner sizing.
-10. How to replace the checks with your own.
-11. Third-party files and their terms (`NOTICE`).
+The README is the guide for plug-in authors, operators and profile authors, with exactly these level-2 sections in this order, numbered as here (decided on PROJ-11; `ReadmeTest` checks the titles):
+1. What the plug-in checks and what it does not say: the four checks, evidence and never fitness, no INSPIRE compliance, no other TN subthemes, nothing fetched.
+2. Using the checks in a profile: the definitions (ids, versions, kinds, parameters), where their digests come from (the plug-in manifest and `ofe checks list --json`; never copied into the README), the pinned artifacts of `artifacts/artifacts.json` and `ArtifactRef`, the example profile with the fixture that breaks each requirement.
+3. Layout of the repository, with the generic packages (`tn.gml`, `tn.evidence`) marked as reusable.
+4. Build: `./mvnw -B verify` and its gates, the shaded JAR, relocation under `.shaded`, `provided` scope, reproducibility.
+5. Manifest and digests: the plug-in manifest, the service file, the consistency test, the definition pins, why released definition bytes never change.
+6. Tests: unit, integration through `off-engine-core`, end-to-end with the `ofe` JAR (including the README's commands), the service path in CI, the scaled budget tests, the performance job, and how to run each.
+7. Installing in an OFE: minimum OFE version, a locally built JAR, the CLI path, `ofe serve` with the check runner through `deploy/compose.yml` (plug-in and artifact directories mounted read-only into both containers, identical bytes, plug-in allowlist from `ofe checks list`, signing key as a Compose secret), the derived image.
+8. Trust: what runs where (CLI and `checks.runner=local`, the runner, OFE releases without PROJ-19), the allowlist, installing a JAR as a trust decision.
+9. Measured limits: the design target, the figures exactly as in `docs/operations.md` section 13, the runner sizing, calculated and not measured.
+10. Replacing the checks with your own: five steps from copying the repository to a first check from the sample plug-in.
+11. Third-party files and their terms, as in `NOTICE`.
+
+Rules:
+- Commands are POSIX shell; one sentence points Windows users to WSL or Git Bash and `mvnw.cmd`.
+- No definition digest in the README; ids and versions only. OFE versions and image tags equal the pinned `off-engine.version`.
+- Runnable command blocks (the CLI path) are marked with the HTML comment `<!-- readme-test: run -->` on the line before a ```` ```sh ```` block, or `<!-- readme-test: run, exit <n> -->` for another expected exit code; the marker does not render on GitHub. Each block is self-contained (shell variables do not carry over; files do), runs from the root of a working copy and writes only below `target/local/`. `ReadmeCommandsIT` runs them in every `./mvnw -B verify`; build commands (`./mvnw …`) are never marked.
+- Relative links and anchors must resolve (anchors as GitHub forms them), and every path, package and class section 10 names in inline code must exist; external links are not fetched.
 
 The README's runnable commands, its links and the Compose example are tested, so a change to the README is not documentation-only.

@@ -53,12 +53,16 @@ final class Reports {
       new org.openfitnessframework.off.core.model.Evaluator(
           "https://ofe.test.example/off-evaluator", "off-core 0.1.0");
 
+  /** The issuer the reports must name. */
+  private final String issuer;
+
   /** The issuer's current key. */
   private final String kid;
 
   private final P256PublicKey key;
 
-  private Reports(String kid, P256PublicKey key) {
+  private Reports(String issuer, String kid, P256PublicKey key) {
+    this.issuer = issuer;
     this.kid = kid;
     this.key = key;
   }
@@ -68,9 +72,20 @@ final class Reports {
    * /.well-known/jwks.json}).
    *
    * @param jwks the JWKS bytes
-   * @return the verifier for that key
+   * @return the verifier for that key, for the issuer of the end-to-end tests
    */
   static Reports fromJwks(byte[] jwks) {
+    return fromJwks(jwks, E2e.ISSUER);
+  }
+
+  /**
+   * The single key of an issuer from a JWKS.
+   *
+   * @param jwks the JWKS bytes
+   * @param issuer the issuer the reports must name
+   * @return the verifier for that key
+   */
+  static Reports fromJwks(byte[] jwks, String issuer) {
     JsonObject set = (JsonObject) OffJson.parse(jwks).value();
     List<JsonValue> keys = ((JsonArray) member(set, "keys")).elements();
     if (keys.size() != 1) {
@@ -78,7 +93,7 @@ final class Reports {
     }
     JsonValue jwk = keys.getFirst();
     return new Reports(
-        text(jwk, "kid"), P256PublicKey.fromCoordinates(text(jwk, "x"), text(jwk, "y")));
+        issuer, text(jwk, "kid"), P256PublicKey.fromCoordinates(text(jwk, "x"), text(jwk, "y")));
   }
 
   private static JsonValue member(JsonValue object, String name) {
@@ -124,7 +139,7 @@ final class Reports {
    */
   VerifiedReport verify(byte[] jws) {
     Validation<VerifiedReport> verified =
-        ReportVerifier.verify(jws, InMemoryKeyLookup.of(E2e.ISSUER, kid, key));
+        ReportVerifier.verify(jws, InMemoryKeyLookup.of(issuer, kid, key));
     if (!verified.isValid()) {
       throw new AssertionError("the report does not verify: " + verified.violations());
     }
@@ -211,7 +226,7 @@ final class Reports {
         .sorted(java.util.Comparator.comparing(ArtifactRef::id))
         .forEach(d -> definitions.add(d.toJson()));
     Map<String, JsonValue> issuer = new LinkedHashMap<>();
-    issuer.put("issuer", new JsonString(E2e.ISSUER));
+    issuer.put("issuer", new JsonString(this.issuer));
     issuer.put("keys", new JsonArray(List.of(new JsonObject(trustedKey))));
     issuer.put("allowedDefinitions", new JsonArray(definitions));
     Map<String, JsonValue> policy = new LinkedHashMap<>();

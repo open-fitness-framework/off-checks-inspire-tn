@@ -79,12 +79,15 @@ final class CliRun {
   }
 
   /**
-   * The issuer's JWKS ({@code ofe keys export-jwks}).
+   * The issuer's JWKS ({@code ofe keys export-jwks}), exported once.
    *
    * @return the JWKS bytes
    */
   byte[] jwks() {
     Path jwks = work.resolve("jwks.json");
+    if (Files.exists(jwks)) {
+      return E2e.read(jwks);
+    }
     ofe.run(
             "keys",
             "export-jwks",
