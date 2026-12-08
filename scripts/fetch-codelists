@@ -1,0 +1,385 @@
+#!/usr/bin/env -S java --source 21
+// Fetches the INSPIRE registry codelist snapshots (PROJ-6 AC-20 to AC-23): the registry's English
+// JSON exports, unmodified, of the codelists listed in artifacts/inspire-codelists-<date>.files.json.
+//
+// Run by hand only, never by `verify` or CI (it uses the network):
+//
+//   scripts/fetch-codelists                       compare fresh downloads with the committed files
+//   scripts/fetch-codelists --list artifacts/inspire-codelists-2026-12-08.files.json
+//   scripts/fetch-codelists --write               write new snapshots for today's retrieval date
+//   scripts/fetch-codelists --date 2026-12-08 --write
+//
+// Compare mode reads the newest file list (or the one given with --list), downloads every listed
+// export and reports for each whether its SHA-256 equals the recorded one and, if not, which items
+// were added, removed or changed in status. Exit code 0: all identical; 1: different; 2: error.
+// Write mode writes artifacts/inspire-codelist-<Name>-<date>.en.json for every codelist, the file
+// list inspire-codelists-<date>.files.json, and adds or replaces their entries in
+// artifacts/artifacts.json. Changed snapshots are new artifacts with new ids; the committed files
+// of earlier dates are never modified.
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+class FetchCodelists {
+
+  static final Path ARTIFACTS = Path.of("artifacts");
+  static final String ID_BASE = "https://open-fitness-framework.org/artifacts/inspire-codelists/";
+  static final List<String> NAMES =
+      List.of(
+          "FormOfWayValue",
+          "FormOfRoadNodeValue",
+          "RoadSurfaceCategoryValue",
+          "LinkDirectionValue",
+          "AccessRestrictionValue",
+          "RoadServiceTypeValue",
+          "ServiceFacilityValue",
+          "RoadPartValue",
+          "AreaConditionValue",
+          "RestrictionTypeValue",
+          "ConditionOfFacilityValue");
+
+  record Listed(String name, String url, String retrieved, String sha256, String path) {}
+
+  public static void main(String[] args) throws Exception {
+    LocalDate date = LocalDate.now(ZoneOffset.UTC);
+    boolean write = false;
+    Path list = null;
+    for (int i = 0; i < args.length; i++) {
+      switch (args[i]) {
+        case "--write" -> write = true;
+        case "--date" -> date = LocalDate.parse(args[++i]);
+        case "--list" -> list = Path.of(args[++i]);
+        default -> {
+          System.err.println(
+              "usage: fetch-codelists [--list FILE] | [--date YYYY-MM-DD] --write");
+          System.exit(2);
+        }
+      }
+    }
+    HttpClient http =
+        HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(30))
+            .build();
+    try {
+      System.exit(write ? write(http, date.toString()) : compare(http, list));
+    } catch (IOException | RuntimeException e) {
+      System.err.println("error: " + e.getMessage());
+      System.exit(2);
+    }
+  }
+
+  static String url(String name) {
+    return "http://inspire.ec.europa.eu/codelist/" + name + "/" + name + ".en.json";
+  }
+
+  static byte[] fetch(HttpClient http, String url) throws IOException, InterruptedException {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).GET().build();
+    HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+    if (response.statusCode() != 200) {
+      throw new IOException(url + ": HTTP " + response.statusCode());
+    }
+    return response.body();
+  }
+
+  static String sha256(byte[] bytes) throws Exception {
+    StringBuilder sb = new StringBuilder();
+    for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes)) {
+      sb.append(String.format("%02x", b & 0xff));
+    }
+    return sb.toString();
+  }
+
+  // ---- compare ------------------------------------------------------------------------------
+
+  static int compare(HttpClient http, Path list) throws Exception {
+    Path file = list != null ? list : newestList();
+    List<Listed> listed = readList(file);
+    System.out.println("file list: " + file);
+    boolean same = true;
+    for (Listed l : listed) {
+      byte[] fresh = fetch(http, l.url());
+      String digest = sha256(fresh);
+      if (digest.equals(l.sha256())) {
+        System.out.println(l.name() + ": unchanged (" + digest + ")");
+        continue;
+      }
+      same = false;
+      System.out.println(l.name() + ": CHANGED, recorded " + l.sha256() + ", now " + digest);
+      Map<String, String> before = items(Files.readAllBytes(ARTIFACTS.resolve(l.path())));
+      Map<String, String> after = items(fresh);
+      TreeSet<String> ids = new TreeSet<>(before.keySet());
+      ids.addAll(after.keySet());
+      int changes = 0;
+      for (String id : ids) {
+        String was = before.get(id);
+        String is = after.get(id);
+        if (was == null) {
+          System.out.println("  added:   " + id + " (" + is + ")");
+          changes++;
+        } else if (is == null) {
+          System.out.println("  removed: " + id + " (" + was + ")");
+          changes++;
+        } else if (!was.equals(is)) {
+          System.out.println("  status:  " + id + " " + was + " -> " + is);
+          changes++;
+        }
+      }
+      if (changes == 0) {
+        System.out.println("  no item added, removed or changed in status (other members differ)");
+      }
+    }
+    return same ? 0 : 1;
+  }
+
+  static Path newestList() throws IOException {
+    try (Stream<Path> files = Files.list(ARTIFACTS)) {
+      return files
+          .filter(p -> p.getFileName().toString().matches("inspire-codelists-\\d{4}-\\d{2}-\\d{2}\\.files\\.json"))
+          .sorted()
+          .reduce((a, b) -> b)
+          .orElseThrow(() -> new IOException("no file list in " + ARTIFACTS));
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  static List<Listed> readList(Path file) throws IOException {
+    Map<String, Object> root = (Map<String, Object>) new Json(Files.readString(file)).value();
+    List<Listed> listed = new ArrayList<>();
+    for (Object o : (List<Object>) root.get("files")) {
+      Map<String, Object> m = (Map<String, Object>) o;
+      listed.add(
+          new Listed(
+              (String) m.get("name"),
+              (String) m.get("url"),
+              (String) m.get("retrieved"),
+              (String) m.get("sha256"),
+              (String) m.get("path")));
+    }
+    return listed;
+  }
+
+  /** Item id to status (last path segment) of a Re3gistry export. */
+  @SuppressWarnings("unchecked")
+  static Map<String, String> items(byte[] bytes) {
+    Map<String, String> items = new TreeMap<>();
+    Map<String, Object> root =
+        (Map<String, Object>) new Json(new String(bytes, StandardCharsets.UTF_8)).value();
+    Map<String, Object> codelist = (Map<String, Object>) root.get("codelist");
+    for (Object o : (List<Object>) codelist.get("containeditems")) {
+      Map<String, Object> value = (Map<String, Object>) ((Map<String, Object>) o).get("value");
+      Map<String, Object> status = (Map<String, Object>) value.get("status");
+      Object ref = status.get("id") != null ? status.get("id") : status.get("uri");
+      String s = String.valueOf(ref);
+      items.put((String) value.get("id"), s.substring(s.lastIndexOf('/') + 1));
+    }
+    return items;
+  }
+
+  // ---- write --------------------------------------------------------------------------------
+
+  static int write(HttpClient http, String date) throws Exception {
+    StringBuilder list = new StringBuilder();
+    list.append("{\n  \"retrieved\": \"").append(date).append("\",\n  \"files\": [\n");
+    Map<String, String[]> entries = new LinkedHashMap<>();
+    for (int i = 0; i < NAMES.size(); i++) {
+      String name = NAMES.get(i);
+      String url = url(name);
+      byte[] bytes = fetch(http, url);
+      items(bytes); // refuses an export that is not a Re3gistry codelist
+      String digest = sha256(bytes);
+      String path = "inspire-codelist-" + name + "-" + date + ".en.json";
+      Path target = ARTIFACTS.resolve(path);
+      if (Files.exists(target) && !sha256(Files.readAllBytes(target)).equals(digest)) {
+        throw new IOException(target + " exists with other bytes; use another date");
+      }
+      Files.write(target, bytes);
+      list.append("    {\n")
+          .append("      \"name\": \"").append(name).append("\",\n")
+          .append("      \"url\": \"").append(url).append("\",\n")
+          .append("      \"retrieved\": \"").append(date).append("\",\n")
+          .append("      \"sha256\": \"").append(digest).append("\",\n")
+          .append("      \"path\": \"").append(path).append("\"\n")
+          .append(i + 1 < NAMES.size() ? "    },\n" : "    }\n");
+      entries.put(ID_BASE + name + "/" + date, new String[] {digest, path});
+      System.out.println(name + ": " + digest + " -> " + target);
+    }
+    list.append("  ]\n}\n");
+    Files.writeString(ARTIFACTS.resolve("inspire-codelists-" + date + ".files.json"), list);
+    updateIndex(entries);
+    return 0;
+  }
+
+  @SuppressWarnings("unchecked")
+  static void updateIndex(Map<String, String[]> entries) throws IOException {
+    Path index = ARTIFACTS.resolve("artifacts.json");
+    Map<String, Object> root = (Map<String, Object>) new Json(Files.readString(index)).value();
+    List<String[]> all = new ArrayList<>();
+    for (Object o : (List<Object>) root.get("artifacts")) {
+      Map<String, Object> a = (Map<String, Object>) o;
+      String id = (String) a.get("id");
+      if (!entries.containsKey(id)) {
+        Map<String, Object> digest = (Map<String, Object>) a.get("digest");
+        all.add(new String[] {id, (String) digest.get("value"), (String) a.get("path")});
+      }
+    }
+    for (Map.Entry<String, String[]> e : entries.entrySet()) {
+      all.add(new String[] {e.getKey(), e.getValue()[0], e.getValue()[1]});
+    }
+    StringBuilder sb = new StringBuilder("{\n  \"artifacts\": [\n");
+    for (int i = 0; i < all.size(); i++) {
+      String[] a = all.get(i);
+      sb.append("    {\n      \"id\": \"").append(a[0]).append("\",\n")
+          .append("      \"digest\": {\"algorithm\": \"sha-256\", \"value\": \"")
+          .append(a[1]).append("\"},\n")
+          .append("      \"path\": \"").append(a[2]).append("\"\n    }")
+          .append(i + 1 < all.size() ? ",\n" : "\n");
+    }
+    sb.append("  ]\n}\n");
+    Files.writeString(index, sb);
+  }
+
+  // ---- a minimal JSON reader (objects, arrays, strings, numbers, literals) ------------------
+
+  static final class Json {
+    private final String s;
+    private int i;
+
+    Json(String s) {
+      this.s = s;
+    }
+
+    Object value() {
+      Object v = read();
+      skip();
+      if (i != s.length()) {
+        throw new IllegalArgumentException("trailing content at " + i);
+      }
+      return v;
+    }
+
+    private Object read() {
+      skip();
+      char c = s.charAt(i);
+      switch (c) {
+        case '{' -> {
+          i++;
+          Map<String, Object> m = new LinkedHashMap<>();
+          skip();
+          if (s.charAt(i) == '}') {
+            i++;
+            return m;
+          }
+          while (true) {
+            skip();
+            String k = string();
+            skip();
+            expect(':');
+            m.put(k, read());
+            skip();
+            if (s.charAt(i) == ',') {
+              i++;
+            } else {
+              expect('}');
+              return m;
+            }
+          }
+        }
+        case '[' -> {
+          i++;
+          List<Object> l = new ArrayList<>();
+          skip();
+          if (s.charAt(i) == ']') {
+            i++;
+            return l;
+          }
+          while (true) {
+            l.add(read());
+            skip();
+            if (s.charAt(i) == ',') {
+              i++;
+            } else {
+              expect(']');
+              return l;
+            }
+          }
+        }
+        case '"' -> {
+          return string();
+        }
+        default -> {
+          int start = i;
+          while (i < s.length() && ",]} \t\r\n".indexOf(s.charAt(i)) < 0) {
+            i++;
+          }
+          String t = s.substring(start, i);
+          return switch (t) {
+            case "true" -> Boolean.TRUE;
+            case "false" -> Boolean.FALSE;
+            case "null" -> null;
+            default -> Double.valueOf(t);
+          };
+        }
+      }
+    }
+
+    private String string() {
+      expect('"');
+      StringBuilder sb = new StringBuilder();
+      while (true) {
+        char c = s.charAt(i++);
+        if (c == '"') {
+          return sb.toString();
+        }
+        if (c == '\\') {
+          char e = s.charAt(i++);
+          switch (e) {
+            case 'n' -> sb.append('\n');
+            case 't' -> sb.append('\t');
+            case 'r' -> sb.append('\r');
+            case 'b' -> sb.append('\b');
+            case 'f' -> sb.append('\f');
+            case 'u' -> {
+              sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
+              i += 4;
+            }
+            default -> sb.append(e);
+          }
+        } else {
+          sb.append(c);
+        }
+      }
+    }
+
+    private void expect(char c) {
+      if (s.charAt(i) != c) {
+        throw new IllegalArgumentException("expected " + c + " at " + i);
+      }
+      i++;
+    }
+
+    private void skip() {
+      while (i < s.length() && " \t\r\n".indexOf(s.charAt(i)) >= 0) {
+        i++;
+      }
+    }
+  }
+}

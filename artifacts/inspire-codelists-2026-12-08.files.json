@@ -1,0 +1,82 @@
+{
+  "retrieved": "2026-12-08",
+  "files": [
+    {
+      "name": "FormOfWayValue",
+      "url": "http://inspire.ec.europa.eu/codelist/FormOfWayValue/FormOfWayValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "d5b0ffdc4629f72639436082ad5a0b3624fdbda0600ee51fa8da8ab0a7b07db4",
+      "path": "inspire-codelist-FormOfWayValue-2026-12-08.en.json"
+    },
+    {
+      "name": "FormOfRoadNodeValue",
+      "url": "http://inspire.ec.europa.eu/codelist/FormOfRoadNodeValue/FormOfRoadNodeValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "f12bff8af1e7eda3eb64f492e2eba29f03c15914a718e7fff1d8de1782af4cad",
+      "path": "inspire-codelist-FormOfRoadNodeValue-2026-12-08.en.json"
+    },
+    {
+      "name": "RoadSurfaceCategoryValue",
+      "url": "http://inspire.ec.europa.eu/codelist/RoadSurfaceCategoryValue/RoadSurfaceCategoryValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "d1788636f66a7c2525f3dbf143d9d726be1fe2db24c757899d081726a70e9ba6",
+      "path": "inspire-codelist-RoadSurfaceCategoryValue-2026-12-08.en.json"
+    },
+    {
+      "name": "LinkDirectionValue",
+      "url": "http://inspire.ec.europa.eu/codelist/LinkDirectionValue/LinkDirectionValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "eab4fb79a926d54b3b6cbe18abd67addb8d663f4cbf3ef6bf46ff43c47d98db2",
+      "path": "inspire-codelist-LinkDirectionValue-2026-12-08.en.json"
+    },
+    {
+      "name": "AccessRestrictionValue",
+      "url": "http://inspire.ec.europa.eu/codelist/AccessRestrictionValue/AccessRestrictionValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "c489d25ee995dd572900850957a32ad89a9b9a5aff338aad7beb36f513dc7c28",
+      "path": "inspire-codelist-AccessRestrictionValue-2026-12-08.en.json"
+    },
+    {
+      "name": "RoadServiceTypeValue",
+      "url": "http://inspire.ec.europa.eu/codelist/RoadServiceTypeValue/RoadServiceTypeValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "f30677fcf791fa4b3e9df4d25abf112415eddbb4136f9193e178d758b1305be3",
+      "path": "inspire-codelist-RoadServiceTypeValue-2026-12-08.en.json"
+    },
+    {
+      "name": "ServiceFacilityValue",
+      "url": "http://inspire.ec.europa.eu/codelist/ServiceFacilityValue/ServiceFacilityValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "29a68804df7a8aaa5e6f773802a2343551daa6e3c4eb5d4454d8b747e8a0e0ab",
+      "path": "inspire-codelist-ServiceFacilityValue-2026-12-08.en.json"
+    },
+    {
+      "name": "RoadPartValue",
+      "url": "http://inspire.ec.europa.eu/codelist/RoadPartValue/RoadPartValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "ab1e92f7e02cbed863150b2760ac82b8a6880047a1ece33a28853229b878b664",
+      "path": "inspire-codelist-RoadPartValue-2026-12-08.en.json"
+    },
+    {
+      "name": "AreaConditionValue",
+      "url": "http://inspire.ec.europa.eu/codelist/AreaConditionValue/AreaConditionValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "f20fcbe129e3e075088d0061a3c30cb92160a66e7f7f2d8c97d47eea8a885067",
+      "path": "inspire-codelist-AreaConditionValue-2026-12-08.en.json"
+    },
+    {
+      "name": "RestrictionTypeValue",
+      "url": "http://inspire.ec.europa.eu/codelist/RestrictionTypeValue/RestrictionTypeValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "a6d38f471b96f16dfa0c7261f3bf4851d04234fdf93453f4956d7078e7e43352",
+      "path": "inspire-codelist-RestrictionTypeValue-2026-12-08.en.json"
+    },
+    {
+      "name": "ConditionOfFacilityValue",
+      "url": "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/ConditionOfFacilityValue.en.json",
+      "retrieved": "2026-12-08",
+      "sha256": "b5cc6425d3d5bff2251f6170d146005800c08f3b10a0f26b81a04ff4cebc6889",
+      "path": "inspire-codelist-ConditionOfFacilityValue-2026-12-08.en.json"
+    }
+  ]
+}

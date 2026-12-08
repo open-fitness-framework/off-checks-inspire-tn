@@ -21,6 +21,13 @@ final class PinnedDefinitions {
           new Digest(
               "sha-256", "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"));
 
+  /** Codelist conformance 1.0 (PROJ-6). */
+  static final ArtifactRef CODELIST_CONFORMANCE_1_0 =
+      new ArtifactRef(
+          "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+          new Digest(
+              "sha-256", "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"));
+
   /** The pinned definitions of the main JAR. */
-  static final Set<ArtifactRef> MAIN = Set.of(XML_SCHEMA_CONFORMITY_1_0);
+  static final Set<ArtifactRef> MAIN = Set.of(XML_SCHEMA_CONFORMITY_1_0, CODELIST_CONFORMANCE_1_0);
 }

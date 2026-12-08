@@ -55,3 +55,24 @@ TN Road schema bundle (PROJ-5)
    Owner:     World Wide Web Consortium (W3C)
    Terms:     W3C Document License, https://www.w3.org/copyright/document-license/
    Retrieved: 2026-12-07
+
+-------------------------------------------------------------------------------------------------
+INSPIRE registry codelists (PROJ-6)
+  artifacts/inspire-codelist-<Name>-2026-12-08.en.json, for <Name> in FormOfWayValue,
+  FormOfRoadNodeValue, RoadSurfaceCategoryValue, LinkDirectionValue, AccessRestrictionValue,
+  RoadServiceTypeValue, ServiceFacilityValue, RoadPartValue, AreaConditionValue,
+  RestrictionTypeValue, ConditionOfFacilityValue
+  file list: artifacts/inspire-codelists-2026-12-08.files.json
+  The registry's English JSON (Re3gistry) exports, each retrieved unmodified from
+    http://inspire.ec.europa.eu/codelist/<Name>/<Name>.en.json
+  (the registry redirects to https) on 2026-12-08 with scripts/fetch-codelists.
+-------------------------------------------------------------------------------------------------
+
+5. INSPIRE registry codelists
+   Files:     artifacts/inspire-codelist-*-2026-12-08.en.json
+   Source:    http://inspire.ec.europa.eu/codelist (INSPIRE registry, code list register)
+   Owner:     European Union
+   Terms:     NOT YET CONFIRMED. The reuse terms of the registry's codelist exports are being
+              asked for (docs/operations.md, section 11); they must be confirmed and recorded here
+              before the snapshots are released in the artifacts archive (PROJ-12).
+   Retrieved: 2026-12-08

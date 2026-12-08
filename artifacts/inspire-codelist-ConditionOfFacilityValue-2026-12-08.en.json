@@ -1,0 +1,468 @@
+{
+  "codelist" : {
+    "governance level" : {
+      "label" : {
+        "text" : "Legal (EU)",
+        "lang" : "en"
+      },
+      "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+    },
+    "containeditems" : [ {
+      "value" : {
+        "governance level" : {
+          "label" : {
+            "text" : "Legal (EU)",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "codelist" : {
+          "label" : "Condition of Facility",
+          "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue"
+        },
+        "created" : "2015-08-18 17:28 PM UTC",
+        "governance-level" : {
+          "label" : {
+            "text" : "eu-legal",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "language" : "en",
+        "label" : {
+          "text" : "functional",
+          "lang" : "en"
+        },
+        "applicationschema" : {
+          "label" : {
+            "text" : "base",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "itemclass" : {
+          "label" : {
+            "text" : "CodeListValue",
+            "lang" : "en"
+          },
+          "id" : "CodeListValue"
+        },
+        "application schema" : {
+          "label" : {
+            "text" : "Base Types",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "definition" : {
+          "text" : "The facility is functional.",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/functional",
+        "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/functional",
+        "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/functional:1",
+        "status" : {
+          "label" : {
+            "text" : "Valid",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+        },
+        "register" : {
+          "registry" : {
+            "label" : {
+              "text" : "INSPIRE registry",
+              "lang" : "en"
+            },
+            "id" : "http://inspire.ec.europa.eu/registry"
+          },
+          "label" : {
+            "text" : "INSPIRE code list register",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/codelist"
+        }
+      }
+    }, {
+      "value" : {
+        "governance level" : {
+          "label" : {
+            "text" : "Legal (EU)",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "codelist" : {
+          "label" : "Condition of Facility",
+          "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue"
+        },
+        "created" : "2015-08-18 17:28 PM UTC",
+        "governance-level" : {
+          "label" : {
+            "text" : "eu-legal",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "language" : "en",
+        "label" : {
+          "text" : "projected",
+          "lang" : "en"
+        },
+        "applicationschema" : {
+          "label" : {
+            "text" : "base",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "itemclass" : {
+          "label" : {
+            "text" : "CodeListValue",
+            "lang" : "en"
+          },
+          "id" : "CodeListValue"
+        },
+        "application schema" : {
+          "label" : {
+            "text" : "Base Types",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "definition" : {
+          "text" : "The facility is being designed. Construction has not yet started.",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/projected",
+        "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/projected",
+        "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/projected:1",
+        "status" : {
+          "label" : {
+            "text" : "Valid",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+        },
+        "register" : {
+          "registry" : {
+            "label" : {
+              "text" : "INSPIRE registry",
+              "lang" : "en"
+            },
+            "id" : "http://inspire.ec.europa.eu/registry"
+          },
+          "label" : {
+            "text" : "INSPIRE code list register",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/codelist"
+        }
+      }
+    }, {
+      "value" : {
+        "governance level" : {
+          "label" : {
+            "text" : "Legal (EU)",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "codelist" : {
+          "label" : "Condition of Facility",
+          "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue"
+        },
+        "created" : "2015-08-18 17:28 PM UTC",
+        "governance-level" : {
+          "label" : {
+            "text" : "eu-legal",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "language" : "en",
+        "label" : {
+          "text" : "under construction",
+          "lang" : "en"
+        },
+        "applicationschema" : {
+          "label" : {
+            "text" : "base",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "itemclass" : {
+          "label" : {
+            "text" : "CodeListValue",
+            "lang" : "en"
+          },
+          "id" : "CodeListValue"
+        },
+        "application schema" : {
+          "label" : {
+            "text" : "Base Types",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "definition" : {
+          "text" : "The facility is under construction and not yet functional. This applies only to the initial construction of the facility and not to maintenance work.",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/underConstruction",
+        "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/underConstruction",
+        "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/underConstruction:1",
+        "status" : {
+          "label" : {
+            "text" : "Valid",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+        },
+        "register" : {
+          "registry" : {
+            "label" : {
+              "text" : "INSPIRE registry",
+              "lang" : "en"
+            },
+            "id" : "http://inspire.ec.europa.eu/registry"
+          },
+          "label" : {
+            "text" : "INSPIRE code list register",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/codelist"
+        }
+      }
+    }, {
+      "value" : {
+        "governance level" : {
+          "label" : {
+            "text" : "Legal (EU)",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "codelist" : {
+          "label" : "Condition of Facility",
+          "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue"
+        },
+        "created" : "2015-08-18 17:28 PM UTC",
+        "governance-level" : {
+          "label" : {
+            "text" : "eu-legal",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "language" : "en",
+        "label" : {
+          "text" : "disused",
+          "lang" : "en"
+        },
+        "applicationschema" : {
+          "label" : {
+            "text" : "base",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "itemclass" : {
+          "label" : {
+            "text" : "CodeListValue",
+            "lang" : "en"
+          },
+          "id" : "CodeListValue"
+        },
+        "application schema" : {
+          "label" : {
+            "text" : "Base Types",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "definition" : {
+          "text" : "The facility is no longer used, but is not being or has not been decommissioned.",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/disused",
+        "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/disused",
+        "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/disused:1",
+        "status" : {
+          "label" : {
+            "text" : "Valid",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+        },
+        "register" : {
+          "registry" : {
+            "label" : {
+              "text" : "INSPIRE registry",
+              "lang" : "en"
+            },
+            "id" : "http://inspire.ec.europa.eu/registry"
+          },
+          "label" : {
+            "text" : "INSPIRE code list register",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/codelist"
+        }
+      }
+    }, {
+      "value" : {
+        "governance level" : {
+          "label" : {
+            "text" : "Legal (EU)",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "codelist" : {
+          "label" : "Condition of Facility",
+          "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue"
+        },
+        "created" : "2015-08-18 17:28 PM UTC",
+        "governance-level" : {
+          "label" : {
+            "text" : "eu-legal",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+        },
+        "language" : "en",
+        "label" : {
+          "text" : "decommissioned",
+          "lang" : "en"
+        },
+        "applicationschema" : {
+          "label" : {
+            "text" : "base",
+            "lang" : "en"
+          },
+          "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "itemclass" : {
+          "label" : {
+            "text" : "CodeListValue",
+            "lang" : "en"
+          },
+          "id" : "CodeListValue"
+        },
+        "application schema" : {
+          "label" : {
+            "text" : "Base Types",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+        },
+        "definition" : {
+          "text" : "The facility is no longer used and is being or has been decommissioned.",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/decommissioned",
+        "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/decommissioned",
+        "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue/decommissioned:1",
+        "status" : {
+          "label" : {
+            "text" : "Valid",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+        },
+        "register" : {
+          "registry" : {
+            "label" : {
+              "text" : "INSPIRE registry",
+              "lang" : "en"
+            },
+            "id" : "http://inspire.ec.europa.eu/registry"
+          },
+          "label" : {
+            "text" : "INSPIRE code list register",
+            "lang" : "en"
+          },
+          "id" : "http://inspire.ec.europa.eu/codelist"
+        }
+      }
+    } ],
+    "created" : "2015-08-18 17:19 PM UTC",
+    "governance-level" : {
+      "label" : {
+        "text" : "eu-legal",
+        "lang" : "en"
+      },
+      "uri" : "http://inspire.ec.europa.eu/registry/governance-level/eu-legal"
+    },
+    "language" : "en",
+    "label" : {
+      "text" : "Condition of Facility",
+      "lang" : "en"
+    },
+    "extensibility" : {
+      "label" : {
+        "text" : "narrower",
+        "lang" : "en"
+      },
+      "uri" : "http://inspire.ec.europa.eu/registry/extensibility/narrower"
+    },
+    "extensibility item" : {
+      "label" : {
+        "text" : "Extensible with narrower values",
+        "lang" : "en"
+      },
+      "id" : "http://inspire.ec.europa.eu/registry/extensibility/narrower"
+    },
+    "applicationschema" : {
+      "label" : {
+        "text" : "base",
+        "lang" : "en"
+      },
+      "uri" : "http://inspire.ec.europa.eu/applicationschema/base"
+    },
+    "itemclass" : {
+      "label" : {
+        "text" : "CodeList",
+        "lang" : "en"
+      },
+      "id" : "CodeList"
+    },
+    "application schema" : {
+      "label" : {
+        "text" : "Base Types",
+        "lang" : "en"
+      },
+      "id" : "http://inspire.ec.europa.eu/applicationschema/base"
+    },
+    "definition" : {
+      "text" : "The status of a facility with regards to its completion and use.",
+      "lang" : "en"
+    },
+    "id" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue",
+    "latestversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue",
+    "thisversion" : "http://inspire.ec.europa.eu/codelist/ConditionOfFacilityValue:1",
+    "status" : {
+      "label" : {
+        "text" : "Valid",
+        "lang" : "en"
+      },
+      "id" : "http://inspire.ec.europa.eu/registry/status/valid"
+    },
+    "register" : {
+      "registry" : {
+        "label" : {
+          "text" : "INSPIRE registry",
+          "lang" : "en"
+        },
+        "id" : "http://inspire.ec.europa.eu/registry"
+      },
+      "label" : {
+        "text" : "INSPIRE code list register",
+        "lang" : "en"
+      },
+      "id" : "http://inspire.ec.europa.eu/codelist"
+    }
+  }
+}
