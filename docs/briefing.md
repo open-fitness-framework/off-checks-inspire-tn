@@ -137,7 +137,7 @@ The README walks a plug-in author through the project:
 
 - `ofe checks list --plugin-dir …` with the first OFE release that contains PROJ-19 lists the four checks with their definitions and digests from the manifest, and `ofe checks list --verify` confirms that the classes match it.
 - `ofe assess` with the example profile on the valid fixture produces a report in which all four statements pass. Each broken fixture changes exactly the record it targets.
-- The reports verify with `off-core` and with the `off-conformance` issuer checks.
+- The reports verify with `off-core`, and evaluating them with `off-core` against the example profile gives the expected decisions: FIT for the valid fixtures, NOT_FIT on exactly the broken requirement (PROJ-9).
 - The same assessment runs through `ofe serve` and `ofe runner` with the plug-in and artifact directories mounted read-only.
 - No check opens a network connection or starts a process (build rules and a test without network).
 - A plug-in author can build their own plug-in from the README and this repository alone.
