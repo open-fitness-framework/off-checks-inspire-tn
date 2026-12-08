@@ -1,7 +1,7 @@
 # QA Report: PROJ-9 Example Profile, Fixtures and End-to-End Tests with the Released OFE (#41)
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
-**Tested on:** 2026-12-08 · **Commit:** `40136ba` (feature code; this report is committed on top)
+**Tested on:** 2026-12-08 · **Commit:** `c01959d` (feature code; this report is committed on top)
 
 ## Result
 **Production-ready:** Yes
@@ -38,7 +38,7 @@
 - ✅ EC-7: `split` (three files, `#id` references) passes references and link–node geometry with `fragmentScope` `snapshot`.
 
 ## Bugs
-- Found and fixed during the build: the first derived image used `COPY --chmod=0444` for the JAR. BuildKit applies the mode to the directory it creates as well, so `/opt/ofe/plugins` had no execute bit, both OFE processes saw no JAR (`jars: 0`) and every statement became "check missing". Fixed by dropping `--chmod` (root ownership already keeps the files read-only for the OFE users); `DerivedImageTest` forbids `--chmod`, and `ServicePathIT` now checks that the running OFE lists the four plug-in checks.
+- Found and fixed during the build: the first derived image used `COPY --chmod=0444` for the JAR. BuildKit applies the mode to the directory it creates as well, so `/opt/ofe/plugins` had no execute bit, both OFE processes saw no JAR (`jars: 0`) and every statement became "check missing". Fixed by dropping `--chmod` (root ownership already keeps the files read-only for the OFE users); `DerivedImageTest` forbids `--chmod` in the Dockerfile's instructions, and `ServicePathIT` now checks that the running OFE lists the four plug-in checks.
 
 ## Security
 - No key, certificate or token is committed: the OFE signing keys (`ofe keys generate`, at test time and at container start), the trust policy, the gateway ES256 key, its JWKS and token (JDK `KeyPairGenerator`, `Signature`) and the HTTPS CA and server certificate (`keytool`, random store password, temporary folder) are generated at test time. gitleaks green.
