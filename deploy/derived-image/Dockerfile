@@ -15,9 +15,10 @@ FROM ghcr.io/open-fitness-framework/off-engine:0.2.0
 # The plug-in JAR to install, relative to the build context.
 ARG PLUGIN_JAR
 
-# Owned by root and read-only for the OFE's users (ofe 10001, ofe-runner 10002): neither `ofe serve`
-# nor the runner can change the plug-in or the artifacts they trust.
-COPY --chown=root:root --chmod=0444 ${PLUGIN_JAR} /opt/ofe/plugins/off-checks-inspire-tn.jar
+# Owned by root, so the OFE's users (ofe 10001, ofe-runner 10002) can read but not change the plug-in
+# or the artifacts they trust. No --chmod: BuildKit applies it to the directories COPY creates as
+# well, and a plug-in directory without the execute bit looks empty to the OFE.
+COPY --chown=root:root ${PLUGIN_JAR} /opt/ofe/plugins/off-checks-inspire-tn.jar
 COPY --chown=root:root artifacts/ /opt/ofe/artifacts/
 
 # The base image sets no plug-in or artifact directory; these two settings name the ones above.

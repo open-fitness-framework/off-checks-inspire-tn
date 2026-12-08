@@ -46,15 +46,15 @@ class DerivedImageTest {
     assertThat(instructions())
         .filteredOn(l -> l.startsWith("COPY "))
         .containsExactly(
-            "COPY --chown=root:root --chmod=0444 ${PLUGIN_JAR}"
-                + " /opt/ofe/plugins/off-checks-inspire-tn.jar",
+            "COPY --chown=root:root ${PLUGIN_JAR} /opt/ofe/plugins/off-checks-inspire-tn.jar",
             "COPY --chown=root:root artifacts/ /opt/ofe/artifacts/");
     assertThat(new String(E2e.read(DOCKERFILE), UTF_8))
         .contains(
             "ENV OFE_PLUGIN_DIR=/opt/ofe/plugins \\\n    OFE_ARTIFACT_DIRS=/opt/ofe/artifacts\n")
         .doesNotContain("USER ")
         .doesNotContain("CMD ")
-        .doesNotContain("ENTRYPOINT");
+        .doesNotContain("ENTRYPOINT")
+        .doesNotContain("--chmod");
   }
 
   @Test

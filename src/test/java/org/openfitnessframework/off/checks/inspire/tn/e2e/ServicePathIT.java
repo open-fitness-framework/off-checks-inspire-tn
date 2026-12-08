@@ -30,8 +30,10 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.openfitnessframework.off.core.canon.Digests;
 import org.openfitnessframework.off.core.canon.Jcs;
 import org.openfitnessframework.off.core.jose.VerifiedReport;
+import org.openfitnessframework.off.core.json.JsonArray;
 import org.openfitnessframework.off.core.json.JsonObject;
 import org.openfitnessframework.off.core.json.JsonString;
 import org.openfitnessframework.off.core.json.JsonValue;
@@ -123,6 +125,26 @@ class ServicePathIT {
     environment.put("OFE_E2E_CA_FILE", data.caPem().toAbsolutePath().toString());
     compose(Duration.ofMinutes(5), "up", "--detach", "--wait", "--wait-timeout", "240");
     awaitReady();
+
+    // AC-13: the image's plug-in directory holds the plug-in (the OFE lists its four checks)
+    String listed =
+        compose(Duration.ofMinutes(2), "exec", "-T", "ofe", "ofe", "checks", "list", "--json");
+    String jarSha256 = Digests.sha256(E2e.read(Path.of(E2e.property("plugin.jar")))).value();
+    JsonValue checks =
+        Objects.requireNonNull(
+            ((JsonObject) OffJson.parse(checksJson(listed).getBytes(UTF_8)).value())
+                .members()
+                .get("checks"));
+    List<String> fromPlugin = new ArrayList<>();
+    for (JsonValue check : ((JsonArray) checks).elements()) {
+      if (text(check, "source").equals("plug-in")) {
+        assertThat(text(check, "jar")).isEqualTo("off-checks-inspire-tn.jar");
+        assertThat(text(((JsonObject) check).members().get("jarDigest"), "value"))
+            .isEqualTo(jarSha256);
+        fromPlugin.add(text(check, "id"));
+      }
+    }
+    assertThat(fromPlugin).as("plug-in checks in the derived image").hasSize(4);
   }
 
   @AfterAll
@@ -180,6 +202,15 @@ class ServicePathIT {
 
   // ---------------------------------------------------------------------------------- helpers
 
+  /** The JSON document of {@code checks list --json} among the command's output lines. */
+  private static String checksJson(String output) {
+    return output
+        .lines()
+        .filter(l -> l.startsWith("{\"checks\":"))
+        .reduce((first, second) -> second)
+        .orElseThrow(() -> new AssertionError("no checks list in:\n" + output));
+  }
+
   private String order(E2e.Fixture fixture) {
     String url = Objects.requireNonNull(data).url("/data/" + fixture.name() + ".gml");
     return "{\"format\":\"https://open-fitness-framework.org/ofe/order/v1\","
@@ -196,8 +227,8 @@ class ServicePathIT {
         + "}";
   }
 
-  private static String text(JsonValue object, String name) {
-    JsonValue value = ((JsonObject) object).members().get(name);
+  private static String text(@Nullable JsonValue object, String name) {
+    JsonValue value = ((JsonObject) Objects.requireNonNull(object, name)).members().get(name);
     return value instanceof JsonString s ? s.value() : String.valueOf(value);
   }
 
@@ -260,7 +291,7 @@ class ServicePathIT {
     }
   }
 
-  private void compose(Duration timeout, String... args) {
+  private String compose(Duration timeout, String... args) {
     List<String> command = new ArrayList<>();
     command.add("docker");
     command.add("compose");
@@ -277,6 +308,7 @@ class ServicePathIT {
         throw new UncheckedIOException(e);
       }
     }
+    return output;
   }
 
   /** Runs a command with the Compose environment; fails with its output unless it exits 0. */
