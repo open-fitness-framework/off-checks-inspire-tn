@@ -30,6 +30,7 @@
 - Profiles pass exactly the parameters the `parameterSchema` allows; an invalid parameter object is rejected by the OFE before the check runs.
 - Pinned artifacts are named only by `ArtifactRef`; the check reads them only through `CheckContext.artifact(ref)`.
 - Settings that change only the evidence (the caps of the evidence rule) belong in the statement's check configuration, not in the parameters.
+- Numbers: OFF 0.3 §4.1 allows only integers as JSON numbers in parameters. A fractional quantity is an OFF decimal string (e.g. `"0.5"`: digits with an optional fractional part, no sign, exponent or leading zeros), compared as an exact decimal, with its unit stated in the definition; one notation per quantity, so that equivalent profiles have identical bytes (decided on PROJ-8, issue #24).
 
 ## Results
 
