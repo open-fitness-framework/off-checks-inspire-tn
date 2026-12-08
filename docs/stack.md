@@ -67,6 +67,7 @@ src/test/sample/                                sample plug-in of the tests (lib
 artifacts/                                      pinned artifacts with artifacts.json (OFE format): schema bundle, codelist snapshots, example profile
 deploy/derived-image/Dockerfile                 the released OFE image plus this plug-in and artifacts/ (PROJ-9)
 deploy/compose.e2e.yml                          `ofe serve` and `ofe runner` from the derived image, the service path of the end-to-end tests
+deploy/compose.yml                              operator example: `ofe serve` and `ofe runner` from the released OFE image, read-only plug-in and artifact mounts, allowlist, signing key as a Compose secret (PROJ-11)
 NOTICE                                          sources and terms of the vendored third-party files
 ```
 

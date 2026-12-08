@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Decides whether a change touches only documentation: docs/**, features/** or Markdown
-# files in the repository root (README.md, CHANGELOG.md, CLAUDE.md, ...). None of these
-# is read by the build or the tests, so CI can skip the expensive steps for them.
+# files in the repository root (CHANGELOG.md, CLAUDE.md, ...) other than README.md. README.md
+# is not documentation-only since PROJ-11: its commands run and its links are checked in the
+# build (ReadmeTest, ReadmeCommandsIT). Otherwise no build step or test depends on these files,
+# so CI can skip the expensive steps for them.
 #
 # Prints "docs_only=true" or "docs_only=false" and appends the same line to
 # $GITHUB_OUTPUT when set. Anything it cannot decide counts as "false", so in doubt
@@ -9,6 +11,7 @@
 #   - no base commit (first push of a branch, all-zero "before", empty argument);
 #   - a base commit that cannot be found after fetching;
 #   - no changed file at all;
+#   - README.md;
 #   - any changed file outside the three patterns.
 #
 #   .github/scripts/docs-only <base-sha> <head-sha>
@@ -52,6 +55,7 @@ fi
 
 while IFS= read -r path; do
   case "$path" in
+    README.md) echo "docs-only: README.md is tested by the build, every check runs" >&2; result false ;;
     docs/* | features/*) ;;
     */*) echo "docs-only: $path is not documentation, every check runs" >&2; result false ;;
     *.md) ;;

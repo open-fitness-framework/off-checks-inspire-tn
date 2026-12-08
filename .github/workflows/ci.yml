@@ -5,8 +5,8 @@
 # The job names "Checks (Java 21)" and "Checks (Java 25)" are required status checks
 # in the organisation rulesets: do not rename them.
 #
-# A change that touches only docs/**, features/** or root *.md files skips the expensive
-# steps (.github/scripts/docs-only). The jobs still run and report success, because
+# A change that touches only docs/**, features/** or root *.md files other than README.md
+# skips the expensive steps (.github/scripts/docs-only; README.md is tested by the build). The jobs still run and report success, because
 # "Checks (Java 21)" and "Checks (Java 25)" are required status checks; a workflow-level
 # path filter would leave them pending and block the merge (docs/operations.md section 1).
 name: CI
@@ -50,7 +50,7 @@ jobs:
       - name: Documentation-only change, checks skipped
         if: steps.scope.outputs.docs_only == 'true'
         run: |
-          echo "Only docs/**, features/** or root *.md files changed: the build and all checks are skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
+          echo "Only docs/**, features/** or root *.md files other than README.md changed: the build and all checks are skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
 
       - name: Set up Java ${{ matrix.java }} (Temurin)
         if: steps.scope.outputs.docs_only != 'true'
@@ -90,7 +90,8 @@ jobs:
   # The service path of the end-to-end tests (PROJ-9 AC-13 to AC-16): builds the derived image
   # (deploy/derived-image/Dockerfile) from the released OFE image, starts `ofe serve` and
   # `ofe runner` with deploy/compose.e2e.yml and assesses fixtures through the job API
-  # (ServicePathIT). Needs Docker, which the factory's job image lacks, so it runs here. Not a
+  # (ServicePathIT); then starts the operator example deploy/compose.yml with test values, and
+  # once more with a wrong allowlist entry (ComposeExampleIT, PROJ-11 AC-14, AC-15). Needs Docker, which the factory's job image lacks, so it runs here. Not a
   # required status check; skipped for documentation-only changes like the checks above.
   service-path:
     name: Service path (Docker)
@@ -111,7 +112,7 @@ jobs:
       - name: Documentation-only change, service path skipped
         if: steps.scope.outputs.docs_only == 'true'
         run: |
-          echo "Only docs/**, features/** or root *.md files changed: the service path is skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
+          echo "Only docs/**, features/** or root *.md files other than README.md changed: the service path is skipped (docs/operations.md section 1)." >>"$GITHUB_STEP_SUMMARY"
 
       - name: Set up Java (Temurin, .java-version)
         if: steps.scope.outputs.docs_only != 'true'
@@ -131,13 +132,13 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-
 
-      # Packages the plug-in JAR and runs only ServicePathIT; the unit tests, the CLI path and
-      # the quality gates run in the checks jobs above.
-      - name: Service path (derived image, serve and runner, job API)
+      # Packages the plug-in JAR and runs only ServicePathIT and ComposeExampleIT; the unit
+      # tests, the CLI path and the quality gates run in the checks jobs above.
+      - name: Service path (derived image and deploy/compose.yml, serve and runner, job API)
         if: steps.scope.outputs.docs_only != 'true'
         run: >-
           ./mvnw -B verify
           -Dofe.e2e.service=true
           -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
-          -Dit.test=ServicePathIT -Dfailsafe.failIfNoSpecifiedTests=false
+          -Dit.test=ServicePathIT,ComposeExampleIT -Dfailsafe.failIfNoSpecifiedTests=false
           -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
