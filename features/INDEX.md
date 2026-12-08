@@ -15,7 +15,7 @@ Next free ID: PROJ-14
 | PROJ-7 | Reference resolution across files: listed properties, target types, `fragmentScope`, `internalUriPrefixes` and identifier rules; external references counted, unread files never false failures; resolution shared with PROJ-8 | Product | Done | [PROJ-7-reference-resolution](PROJ-7-reference-resolution/) |
 | PROJ-8 | Link–node geometry topology: link ends within a tolerance in metres of their nodes (geodesic for ETRS89/WGS 84, planar for projected CRSs), `ENDS_SWAPPED`, not-assessable ends, distance histogram; node references resolved as in PROJ-7; no geometry library | Product | Done | [PROJ-8-link-node-geometry](PROJ-8-link-node-geometry/) |
 | PROJ-9 | Example profile, fixtures and end-to-end tests with the released `ofe` JAR (`checks list`, `checks list --verify`, `assess`, `serve` with the runner) | Product | Roadmap | – |
-| PROJ-10 | Performance: synthetic dataset generator, scaled-down run in `verify`, full design-target run as a manual workflow | Product | Roadmap | – |
+| PROJ-10 | Performance at the design target: the four checks in one assessment (1 million links, about 5 GB) in a 2-CPU, 2 GiB container, valid and defect variants with recorded digests, tiered budgets, manual workflow, local Docker run and release gate | Product | Planned | [PROJ-10-performance](PROJ-10-performance/) |
 | PROJ-11 | Template documentation and installation examples (CLI, Compose with the runner, derived image) | Product | Roadmap | – |
 | PROJ-12 | Release: GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, attestations) and Maven Central | Product | Roadmap | – |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
@@ -27,7 +27,7 @@ P1: PROJ-10 (after PROJ-5 to PROJ-8) · PROJ-9 (after PROJ-5 to PROJ-8 and the f
 Product features start as soon as PROJ-2 is done. "∥" means independent; features still go to the factory one at a time.
 ```
 
-Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
+Dependencies in detail (provisional until each spec is written; the spec's own Dependencies section decides): PROJ-2 ← 1 · PROJ-3 ← 2 · PROJ-4 ← 3 · PROJ-5 ← 3, 4 · PROJ-6 ← 4, 5 · PROJ-7 ← 4, 5 · PROJ-8 ← 4, 5, 7 · PROJ-9 ← 5, 6, 7, 8 and the first OFE release with off-engine PROJ-19 · PROJ-10 ← 3, 5, 6, 7, 8 · PROJ-11 ← 9 · PROJ-12 ← 9, 10 and the confirmed terms of the ISO 19139 schemas and the INSPIRE codelists (`docs/operations.md` section 11) · PROJ-13 ← 12 and the OFC's publishing API (off-catalogue)
 
 Questions left to each feature's `/write-spec` (briefing §8):
 - PROJ-5: how warnings, validator limits and very many errors are handled; which INSPIRE ATS tests the definition corresponds to.
