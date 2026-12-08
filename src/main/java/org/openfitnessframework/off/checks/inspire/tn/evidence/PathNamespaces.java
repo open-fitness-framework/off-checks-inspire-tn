@@ -84,6 +84,20 @@ public final class PathNamespaces {
     return alias("ns", namespace) + ":" + local;
   }
 
+  /**
+   * Writes an element name with the prefix it has in the document: {@code prefix:local}, with the
+   * prefix added to the map if it is free, else as in {@link #render} (numbered if taken by another
+   * namespace).
+   *
+   * @param prefix the prefix in the document ({@code ""} for none)
+   * @param namespace the namespace URI ({@code ""} for none)
+   * @param local the local name
+   * @return the text
+   */
+  public String qualified(String prefix, String namespace, String local) {
+    return prefix.isEmpty() ? qualified(namespace, local) : name(prefix, namespace, local);
+  }
+
   private String name(String prefix, String namespace, String local) {
     if (namespace.isEmpty()) {
       return local;
