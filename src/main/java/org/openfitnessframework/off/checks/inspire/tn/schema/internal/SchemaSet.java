@@ -88,6 +88,9 @@ final class SchemaSet {
       if (resolver.missing != null) {
         return failed(BundleProblem.missing(resolver.missing));
       }
+      if (loaded.doctype != null) {
+        return failed(loaded.doctype);
+      }
       SAXParseException first = errors.first;
       if (first == null && e instanceof SAXParseException p) {
         first = p;
@@ -106,6 +109,9 @@ final class SchemaSet {
     }
     if (resolver.missing != null) {
       return failed(BundleProblem.missing(resolver.missing));
+    }
+    if (loaded.doctype != null) {
+      return failed(loaded.doctype);
     }
     for (String namespace : resolver.withoutLocation) {
       if (!loaded.namespaces.contains(namespace)) {
@@ -176,26 +182,49 @@ final class SchemaSet {
     return false;
   }
 
-  /** The schemas handed to the compiler, and the target namespaces they declare. */
+  /**
+   * The schemas handed to the compiler, the target namespaces they declare, and the first one with
+   * a document type declaration. A {@code DOCTYPE} in a schema makes the set invalid on every JDK:
+   * the schema factory's {@code disallow-doctype-decl} feature is not honoured for schema documents
+   * by every JDK release (Java 25 compiles them), so the check refuses them itself.
+   */
   private static final class Loaded {
     final Set<String> ids = new HashSet<>();
     final Set<String> namespaces = new HashSet<>();
+    @Nullable BundleProblem doctype;
 
     /** Adds a schema; {@code false} if it was handed over already. */
     boolean add(String id, byte[] bytes) {
       if (!ids.add(id)) {
         return false;
       }
-      String namespace = targetNamespace(bytes);
-      if (namespace != null) {
-        namespaces.add(namespace);
+      Root root = root(bytes);
+      if (root.namespace() != null) {
+        namespaces.add(root.namespace());
+      }
+      if (root.doctypeLine() > 0 && doctype == null) {
+        doctype = BundleProblem.compile(id, null, root.doctypeLine(), root.doctypeColumn());
       }
       return true;
     }
   }
 
+  /**
+   * What is read from the prolog and root element of a schema document.
+   *
+   * @param namespace the target namespace, or {@code null}
+   * @param doctypeLine the line of a document type declaration, or 0 if there is none
+   * @param doctypeColumn its column, or 0
+   */
+  record Root(@Nullable String namespace, int doctypeLine, int doctypeColumn) {}
+
   /** The target namespace of a schema document, read from its root element only. */
   static @Nullable String targetNamespace(byte[] schema) {
+    return root(schema).namespace();
+  }
+
+  /** The prolog and root element of a schema document; DTDs are seen, never processed. */
+  static Root root(byte[] schema) {
     XMLInputFactory f = XMLInputFactory.newDefaultFactory();
     f.setProperty(XMLInputFactory.SUPPORT_DTD, false);
     f.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
@@ -204,14 +233,20 @@ final class SchemaSet {
     XMLStreamReader x = null;
     try {
       x = f.createXMLStreamReader(new ByteArrayInputStream(schema));
+      int line = 0;
+      int column = 0;
       while (x.hasNext()) {
-        if (x.next() == XMLStreamConstants.START_ELEMENT) {
-          return x.getAttributeValue(null, "targetNamespace");
+        int event = x.next();
+        if (event == XMLStreamConstants.DTD) {
+          line = Math.max(1, x.getLocation().getLineNumber());
+          column = Math.max(1, x.getLocation().getColumnNumber());
+        } else if (event == XMLStreamConstants.START_ELEMENT) {
+          return new Root(x.getAttributeValue(null, "targetNamespace"), line, column);
         }
       }
-      return null;
+      return new Root(null, line, column);
     } catch (XMLStreamException | RuntimeException e) {
-      return null; // the compiler reports what is wrong with the document
+      return new Root(null, 0, 0); // the compiler reports what is wrong with the document
     } finally {
       if (x != null) {
         try {

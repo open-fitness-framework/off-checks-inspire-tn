@@ -223,6 +223,28 @@ class BundleProblemsTest {
   }
 
   @Test
+  void anEntrySchemaWithADoctypeIsInvalid() throws Exception {
+    Map<String, String> entries = TestBundles.standard();
+    entries.put(
+        TestBundles.ENTRY_KEY, "<!DOCTYPE xs:schema>\n" + entries.get(TestBundles.ENTRY_KEY));
+    Runs.Run run = run(TestBundles.zip(entries), TestBundles.ENTRY);
+    assertInvalid(run, "SCHEMA_SET_DOES_NOT_COMPILE");
+  }
+
+  @Test
+  void theDoctypeIsFoundInThePrologOnly() {
+    SchemaSet.Root root =
+        SchemaSet.root(
+            "<?xml version=\"1.0\"?>\n<!DOCTYPE s>\n<s targetNamespace=\"urn:x\"/>"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    assertThat(root.namespace()).isEqualTo("urn:x");
+    assertThat(root.doctypeLine()).isEqualTo(2);
+    assertThat(
+            SchemaSet.root("<s/>".getBytes(java.nio.charset.StandardCharsets.UTF_8)).doctypeLine())
+        .isZero();
+  }
+
+  @Test
   void aSchemaThatIsNotXmlIsInvalid() throws Exception {
     Map<String, String> entries = TestBundles.standard();
     entries.put(TestBundles.GML_KEY, "this is not a schema");
