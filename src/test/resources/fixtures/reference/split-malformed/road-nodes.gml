@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:tn-ro="http://inspire.ec.europa.eu/schemas/tn-ro/4.0" xmlns:tn="http://inspire.ec.europa.eu/schemas/tn/4.0"
+    xmlns:net="http://inspire.ec.europa.eu/schemas/net/4.0" xmlns:base="http://inspire.ec.europa.eu/schemas/base/3.3"
+    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    timeStamp="2026-01-01T00:00:00Z" numberMatched="unknown" numberReturned="unknown">
+  <wfs:member>
+    <tn-ro:RoadNode gml:id="RoadNode_1">
+      <net:beginLifespanVersion>2026-01-01T00:00:00Z</net:beginLifespanVersion>
+      <net:inspireId>
+        <base:Identifier>
+          <base:localId>RoadNode_1</base:localId>
+          <base:namespace>https://data.example.org/tn</base:namespace>
+        </base:Identifier>
+      </net:inspireId>
+      <net:inNetwork xlink:href="#RoadNetwork_1"/>
+      <net:geometry>
+        <gml:Point gml:id="RoadNode_1_geom" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+          <gml:pos>50.0 8.0</gml:pos>
+        </gml:Point>
+      </net:geometry>
+      <tn:validFrom xsi:nil="true" nilReason="other:unpopulated"/>
+      <tn-ro:formOfRoadNode xlink:href="http://inspire.ec.europa.eu/codelist/FormOfRoadNodeValue/junction"/>
+    </tn-ro:RoadNode>
+  </wfs:member>
+  <wfs:member>
+    <tn-ro:RoadNode gml:id="RoadNode_2">
+      <net:inspireId>
+    </tn-ro:RoadNode>
+</wfs:FeatureCollection>

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Generates a synthetic TN Road dataset at test time: road links with their geometry, road nodes
@@ -29,6 +30,8 @@ public final class RoadDatasetGenerator {
           + " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n";
   private static final String TAIL = "</wfs:FeatureCollection>\n";
   private static final String NAMESPACE = "https://data.example.org/tn";
+  private static final Pattern FILE_PART =
+      Pattern.compile("xlink:href=\"(?:links|nodes|properties)-[0-9]+\\.gml#");
 
   private RoadDatasetGenerator() {}
 
@@ -60,6 +63,25 @@ public final class RoadDatasetGenerator {
    */
   public static List<String> generate(
       Path dir, int links, int filesPerKind, boolean codedProperties) throws IOException {
+    return generate(dir, links, filesPerKind, codedProperties, false);
+  }
+
+  /**
+   * Writes the dataset, optionally with the coded properties of PROJ-6 and optionally with every
+   * reference written as {@code #id} instead of {@code file#id} (PROJ-7: a split dataset that
+   * resolves only with {@code fragmentScope} {@code snapshot}).
+   *
+   * @param dir the snapshot directory
+   * @param links the number of road links
+   * @param filesPerKind how many files the links, the nodes and the properties are each split into
+   * @param codedProperties whether to add the coded properties
+   * @param localFragments whether references are {@code #id} only
+   * @return the snapshot-relative paths written
+   * @throws IOException if a file cannot be written
+   */
+  public static List<String> generate(
+      Path dir, int links, int filesPerKind, boolean codedProperties, boolean localFragments)
+      throws IOException {
     List<String> paths = new ArrayList<>();
     int perFile = (links + filesPerKind - 1) / filesPerKind;
     for (int f = 0; f < filesPerKind; f++) {
@@ -77,6 +99,14 @@ public final class RoadDatasetGenerator {
               perFile,
               Kind.PROPERTY,
               codedProperties));
+    }
+    if (localFragments) {
+      for (String path : paths) {
+        Path file = dir.resolve(path);
+        String text = Files.readString(file, StandardCharsets.UTF_8);
+        Files.writeString(
+            file, FILE_PART.matcher(text).replaceAll("xlink:href=\"#"), StandardCharsets.UTF_8);
+      }
     }
     return paths;
   }
