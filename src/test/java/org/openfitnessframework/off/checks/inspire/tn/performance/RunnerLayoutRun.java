@@ -341,21 +341,35 @@ final class RunnerLayoutRun {
    * contains the container's full id (systemd: {@code system.slice/docker-<id>.scope}, cgroupfs:
    * {@code docker/<id>}; on cgroup v1 the one of the memory controller).
    */
-  static Optional<Path> cgroup(Path root, String containerId) throws IOException {
+  static Optional<Path> cgroup(Path root, String containerId) {
     if (containerId.length() < 12 || !Files.isDirectory(root)) {
       return Optional.empty();
     }
-    try (Stream<Path> paths = Files.walk(root, 5)) {
-      return paths
-          .filter(Files::isDirectory)
-          .filter(p -> p.getFileName() != null && p.getFileName().toString().contains(containerId))
-          .filter(p ->
-              Files.isRegularFile(p.resolve("memory.current"))
-                  || Files.isRegularFile(p.resolve("memory.usage_in_bytes")))
-          .findFirst();
-    } catch (UncheckedIOException e) {
-      return Optional.empty();
+    List<Path> level = List.of(root);
+    for (int depth = 0; depth < 5 && !level.isEmpty(); depth++) {
+      List<Path> next = new ArrayList<>();
+      for (Path dir : level) {
+        try (Stream<Path> children = Files.list(dir)) {
+          for (Path p : (Iterable<Path>) children::iterator) {
+            if (!Files.isDirectory(p)) {
+              continue;
+            }
+            Path name = p.getFileName();
+            if (name != null
+                && name.toString().contains(containerId)
+                && (Files.isRegularFile(p.resolve("memory.current"))
+                    || Files.isRegularFile(p.resolve("memory.usage_in_bytes")))) {
+              return Optional.of(p);
+            }
+            next.add(p);
+          }
+        } catch (IOException | UncheckedIOException e) {
+          // a directory that cannot be listed is skipped
+        }
+      }
+      level = next;
     }
+    return Optional.empty();
   }
 
   private static double between(JsonValue job, String from, String to) {

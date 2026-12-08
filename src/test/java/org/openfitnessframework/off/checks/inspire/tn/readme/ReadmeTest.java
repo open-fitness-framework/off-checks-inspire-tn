@@ -230,9 +230,66 @@ class ReadmeTest {
     assertThat(limits).contains(run);
     assertThat(limits)
         .contains("1 million road links")
-        .contains("not measured in the runner")
         .contains("PROJ-14's worst case")
         .contains("built-in checks");
+  }
+
+  /**
+   * PROJ-15 AC-12: section 9 says the example's runner sizing is measured in the runner layout, and
+   * shows the runner layout's figures exactly as section 13 of docs/operations.md records them, or
+   * both carry the note that they follow the first run on {@code main}.
+   */
+  @Test
+  void theRunnerSizingIsMeasuredWithTheFiguresOfTheOperationsDocument() {
+    Readme operations = Readme.read(Path.of("docs/operations.md"));
+    List<String> recorded = runnerLayout(operations.section("13.").prose());
+    String limits = README.section("9.").text();
+    assertThat(limits)
+        .doesNotContain("not measured in the runner")
+        .contains("measured by the performance job at the design target")
+        .contains("2 CPUs")
+        .contains("two statements at once")
+        .contains("512 MiB")
+        .contains("`checkWorkerMaxHeap` 1 GiB")
+        .contains("2 GiB")
+        .contains("More CPUs help only together with a larger worker heap and container");
+    assertThat(recorded).as("docs/operations.md section 13, runner layout").isNotEmpty();
+    for (String line : recorded) {
+      assertThat(limits).contains(line);
+    }
+    List<String> shown = runnerLayout(README.section("9.").prose());
+    assertThat(shown).as("README section 9, runner layout").isNotEmpty();
+    boolean pending = recorded.getFirst().contains("follow the first GitHub-hosted run on `main`");
+    assertThat(shown.getFirst().contains("follow the first GitHub-hosted run on `main`"))
+        .as("both carry the pending note, or neither")
+        .isEqualTo(pending);
+  }
+
+  /**
+   * The runner layout's figures: the sentence starting with {@code **Runner layout:**} up to the
+   * end of its paragraph, and the table rows right after it.
+   */
+  private static List<String> runnerLayout(List<String> prose) {
+    List<String> lines = new java.util.ArrayList<>();
+    boolean in = false;
+    for (String line : prose) {
+      int at = line.indexOf("**Runner layout:**");
+      if (!in && at >= 0) {
+        in = true;
+        String rest = line.substring(at);
+        int end = rest.indexOf(". ", rest.indexOf("main"));
+        lines.add(end < 0 ? rest : rest.substring(0, end + 1));
+        continue;
+      }
+      if (in) {
+        if (line.startsWith("|")) {
+          lines.add(line);
+        } else if (!line.isBlank() || lines.size() > 1) {
+          break;
+        }
+      }
+    }
+    return lines;
   }
 
   /** AC-12: every group of NOTICE is listed with its title, and NOTICE is linked. */
