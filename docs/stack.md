@@ -71,7 +71,7 @@ NOTICE                                          sources and terms of the vendore
 **Rules**
 - The plug-in produces evidence and never decides fitness: no thresholds, no "fit"/"unfit" anywhere.
 - Each check implements exactly the definitions it declares; the manifest, the service file and the classes always agree (a test checks it, as `ofe checks list --verify` does).
-- Every definition document is pinned by its digest in a test; changing a definition's bytes is a new definition version.
+- Every definition document is pinned by its digest in a test. From the first release on, changing a released definition's bytes is a new definition version, and a test against the record of released definitions enforces it (PROJ-12); before it, a definition may still change under the same version (PROJ-14).
 - Generic definitions (schema conformity, codelist conformance, reference resolution) contain nothing INSPIRE-specific; INSPIRE comes in only through parameters and pinned artifacts.
 - Constructors and metadata methods are cheap and side-effect free; expensive setup (compiling the schema set, loading codelists) happens inside `execute`, keyed by the pinned artifact.
 - Checks are thread-safe, keep no global mutable state, use no network and start no processes, respect the deadline and thread interruption, and write only into their output directory.
