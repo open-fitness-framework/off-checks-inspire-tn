@@ -21,7 +21,7 @@ The first version delivers four checks, each implementing one OFF `AssertionDefi
 
 ## Success criteria
 
-- `ofe checks list --plugin-dir …` with the first OFE release that contains PROJ-19 lists the four checks with their definitions and digests from the plug-in manifest, without running plug-in code, and `ofe checks list --verify` confirms that the classes match the manifest.
+- `ofe checks list --plugin-dir …` with OFE 0.2.0, the first release that contains PROJ-19, lists the four checks with their definitions and digests from the plug-in manifest, without running plug-in code, and `ofe checks list --verify` confirms that the classes match the manifest.
 - `ofe assess` with the example profile on the valid fixture produces a report in which all four statements pass. Each broken fixture changes exactly the record it targets.
 - The reports verify with `off-core`, and evaluating them with `off-core` against the example profile gives the expected decisions: FIT for the valid fixtures, NOT_FIT on exactly the broken requirement (PROJ-9).
 - The same assessment runs through `ofe serve` and `ofe runner` with the plug-in and artifact directories mounted read-only, and gives the same records as the CLI.
@@ -33,7 +33,7 @@ The first version delivers four checks, each implementing one OFF `AssertionDefi
 ## Constraints
 
 - **Language and build:** Java, minimum version 21, tested on 21 and 25; Maven via the Maven Wrapper; the same quality gates as off-engine (`docs/stack.md`).
-- **OFE version:** the plug-in targets the first OFE release that contains off-engine PROJ-19 (plug-in manifest v1). Until that release exists, the build pins `off-engine-spi` and `off-engine-core` 0.1.0 from Maven Central, which already carry the unchanged `Check` SPI; the JAR ships the plug-in manifest from the start. The end-to-end tests (PROJ-9) and the first release (PROJ-12) wait for the PROJ-19 release and switch the pin to it.
+- **OFE version:** the plug-in targets OFE 0.2.0 (released 2026-12-08), the first OFE release that contains off-engine PROJ-19 (plug-in manifest v1), and later releases. Until PROJ-9 moves the pin, the build pins `off-engine-spi` and `off-engine-core` 0.1.0 from Maven Central, which already carry the unchanged `Check` SPI; the JAR ships the plug-in manifest from the start. The end-to-end tests (PROJ-9) switch the pin to 0.2.0, and the first release (PROJ-12) is built against it.
 - **Dependencies:** released `off-engine-spi` and `off-core` from Maven Central in `provided` scope; no bundled runtime library (a later one is shaded and relocated); `off-engine-core` and the runnable `ofe` JAR for tests only.
 - **Delivery:** the plug-in JAR, the artifacts archive, `SHA256SUMS` and build provenance attestations on GitHub Releases; the JAR with sources and javadoc on Maven Central (`org.open-fitness-framework:off-checks-inspire-tn`), signed with the OFF release signing subkey. Releases need an approval on the GitHub environment `release`.
 - **License:** Apache 2.0. The vendored INSPIRE, OGC, ISO and W3C files keep their own terms and stay unmodified; `NOTICE` names source, terms and retrieval date for each group.

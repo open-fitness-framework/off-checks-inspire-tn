@@ -6,7 +6,7 @@
 ## Dependencies
 - PROJ-5, PROJ-6, PROJ-7, PROJ-8: the four checks, their definitions and the vendored artifacts
 - PROJ-3: the plug-in JAR and its manifest
-- **An OFE release that contains off-engine PROJ-19** (plug-in manifest v1), published on Maven Central (`off-engine-spi`, `off-engine-core`, `off-engine-cli` with its runnable JAR) and as the image `ghcr.io/open-fitness-framework/off-engine` on GHCR. off-engine 0.1.0 does not qualify.
+- **An OFE release that contains off-engine PROJ-19** (plug-in manifest v1), published on Maven Central (`off-engine-spi`, `off-engine-core`, `off-engine-cli` with its runnable JAR) and as the image `ghcr.io/open-fitness-framework/off-engine` on GHCR. off-engine 0.1.0 does not qualify. **off-engine 0.2.0 (released 2026-12-08) is the first that does:** all of it is on Maven Central (`off-engine-cli-0.2.0-all.jar` included) and the image `ghcr.io/open-fitness-framework/off-engine:0.2.0` is on GHCR; it also contains off-engine PROJ-20 (check workers, runner protocol v4), PROJ-21 (plug-in allowlist) and PROJ-24, and still uses off-core 0.1.0.
 
 ## User Stories
 - As a profile author, I want an example profile for routing on INSPIRE TN Road data that pins the four definitions and the vendored artifacts, so that I can copy and adapt it instead of writing one from scratch.
@@ -19,7 +19,7 @@
 - Releasing and publishing (PROJ-12, PROJ-13)
 - An off-conformance adapter for the plug-in: off-conformance tests OFF implementations; the OFE passes it as an issuer in off-engine
 - Real national data; performance (PROJ-10)
-- A plug-in allowlist or any other optional OFE security setting beyond what the released OFE requires by default
+- A plug-in allowlist or any other optional OFE security setting beyond what the released OFE requires by default; the `checks.allowlist_missing` warning that `ofe serve` and `ofe runner` log without an allowlist is expected in the service path (PROJ-11's Compose example sets the allowlist)
 
 ## Acceptance Criteria
 
@@ -58,7 +58,7 @@
   | `node-beyond` | `link-node-geometry` | NOT_FIT |
 
 **OFE version**
-- [ ] AC-6: Given `pom.xml`, then `off-engine-spi`, `off-engine-core` and the runnable `ofe` JAR (`off-engine-cli`, classifier `all`) use the latest released OFE version that contains PROJ-19 at the time of the build, no snapshot; the image tag of AC-13 is the same version; `docs/stack.md` and `CHANGELOG.md` (created if missing) state the minimum supported OFE version; PROJ-3's tests pass with it.
+- [ ] AC-6: Given `pom.xml`, then `off-engine-spi`, `off-engine-core` and the runnable `ofe` JAR (`off-engine-cli`, classifier `all`) use the latest released OFE version that contains PROJ-19 at the time of the build (0.2.0 at the handover), no snapshot; the image tag of AC-13 is the same version; `docs/stack.md` and `CHANGELOG.md` (created if missing) state the minimum supported OFE version; PROJ-3's tests pass with it.
 
 **CLI path** (in every `./mvnw -B verify`)
 - [ ] AC-7: Given the packaged plug-in JAR in a plug-in directory, when `ofe checks list --plugin-dir <dir> --json` runs, then it exits 0 and lists the four checks with their ids, versions and definitions as in the manifest and the JAR with its SHA-256.
@@ -103,3 +103,4 @@
 - The spec fixes no runner protocol version: off-engine PROJ-20 (check workers) moved the runner protocol from v3 to v4 on off-engine's `main` before either was released, so the service path follows the protocol and runner settings of the pinned release (2026-12-08).
 - Reports are verified with off-core and evaluated with off-core against the example profile (FIT / NOT_FIT), like off-engine's Appendix A test. The briefing's "off-conformance issuer checks" are dropped: off-conformance tests implementations, and the OFE already passes it (2026-12-08).
 - The OFE pin moves to the latest release with PROJ-19 at build time; the minimum supported version is documented (2026-12-08).
+- off-engine 0.2.0, released on 2026-12-08, is the first release with PROJ-19 and the version this feature starts with; it ships runner protocol v4, so the service path follows 0.2.0's runner settings (`deploy/compose.test.yml` and `docs/operations.md` of off-engine at `v0.2.0`), including the check workers' memory (2026-12-08).

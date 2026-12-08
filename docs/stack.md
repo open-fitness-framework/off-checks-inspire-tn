@@ -18,7 +18,7 @@
   - from the JDK (`java.xml`): StAX for streaming reads, `javax.xml.validation` for XML Schema validation. Hardened: no DTDs, no external entities, no XInclude, no external schema or DTD loading (`ACCESS_EXTERNAL_*` empty), secure processing on; imports are resolved only from the pinned schema bundle through an `LSResourceResolver`; `xsi:schemaLocation` in the data is ignored.
   - No logging library: checks report only through their results, limitations and evidence.
   - A new runtime library needs a decision in a spec and an entry here; every bundled library is shaded and relocated.
-- **OFE version:** builds against 0.1.0 until the first OFE release with PROJ-19; PROJ-9 (end-to-end) and PROJ-12 (release) switch the pin to that release. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
+- **OFE version:** builds against 0.1.0 until PROJ-9 (end-to-end) switches the pin to 0.2.0, the first OFE release with PROJ-19 (released 2026-12-08); PROJ-12 (release) builds against that pin. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
 - **Tests:**
   - JUnit 5 + AssertJ for unit tests;
   - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI): the engine harness (`src/test/java/…/tn/plugin/EngineHarness`, PROJ-3) loads the packaged JAR from a plug-in directory and runs a full, signed `assess`; harness tests are failsafe `*IT` tests after `package`, never against `target/classes`;
