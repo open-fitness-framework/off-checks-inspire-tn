@@ -19,9 +19,11 @@ OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code i
 - The README as the template guide for profile authors, operators and plug-in authors, in eleven sections; its runnable commands, links and walk-through names are tested in every build (PROJ-11).
 - Operator example `deploy/compose.yml`: `ofe serve` and `ofe runner` from the released OFE 0.2.0 image with the plug-in and artifact directories mounted read-only, the plug-in allowlist, the signing key as a Compose secret and the runner sized for one check worker; started in CI (PROJ-11).
 
+- Release to Maven Central and GitHub Releases on the release component of factory-pipelines v0.4.0: one tag and one approval; the service path and the full performance run in both layouts as gates; the GitHub Release has the plug-in JAR, a ready artifacts archive, the four definitions, the SBOM and `SHA256SUMS`, each attested; the release notes list the definitions, pinned artifacts and the release's own performance figures. Released definitions are recorded and never change (PROJ-12).
 - The performance job also runs the design target as one job through `ofe serve` and the check runner of `deploy/compose.yml` (the runner layout), side by side with the in-process run; both layouts run at the small size on every pull request (PROJ-15).
 
 ### Changed
+- The plug-in manifest and the checks take their version from `pom.xml` at build time (PROJ-12).
 - `deploy/compose.yml` runs at most two statements at once in both services (`OFE_CHECK_PARALLELISM: "2"`), the measured setting for its 1 GiB check worker (PROJ-15).
 - Built against OFE 0.2.0 (`off-engine-spi`, `off-engine-core`) instead of 0.1.0 (PROJ-9).
 - `README.md` is no longer a documentation-only change in CI (PROJ-11).

@@ -70,17 +70,20 @@ The fixtures `valid`, `node-within` (a node 9 mm away) and `split` (the same net
 ```
 pom.xml                         build, versions, quality gates, shading
 src/main/java/                  the checks (base package org.openfitnessframework.off.checks.inspire.tn)
+src/main/java-templates/        InspireTnChecksInfo, generated with the version from pom.xml
 src/main/resources/             plug-in manifest, service file, definition documents
 src/build/forbidden-apis.txt    no network, no processes in the main code
+src/build/released-definitions.json   the definitions that a release preparation recorded (never change)
 src/test/java/                  unit, integration and end-to-end tests, test support
 src/test/resources/fixtures/    synthetic TN Road datasets, each changing exactly one thing
 src/test/sample/                the sample plug-in of the tests, built into a JAR at test time
 artifacts/                      pinned artifacts with artifacts.json: schema bundle, codelists, example profile
 deploy/                         operator Compose example, derived image, Compose file of the service path test
-scripts/                        retrieval of the vendored artifacts, the performance run
+scripts/                        retrieval of the vendored artifacts, the performance run, the release (scripts/release)
 docs/                           PRD, stack, design system (definitions, evidence), operations
 features/                       one folder per feature: spec, design, QA report
-.github/                        CI, performance workflow and their scripts
+.github/                        CI, performance and release workflows and their scripts
+.factory/release.json           what the release publishes (the release component of factory-pipelines)
 NOTICE                          sources and terms of the vendored third-party files
 ```
 
@@ -120,12 +123,12 @@ The JAR is **reproducible**: `project.build.outputTimestamp` fixes every timesta
 ## 5. Manifest and digests
 
 The OFE learns what a plug-in offers without running its code, from two files in the JAR:
-- **The plug-in manifest** [`src/main/resources/META-INF/ofe/plugin-manifest.json`](src/main/resources/META-INF/ofe/plugin-manifest.json), format v1 (`https://open-fitness-framework.org/ofe/plugin-manifest/v1`, off-engine PROJ-19; `ofe plugin-manifest` prints its schema): the checks sorted by id, each with its version (the plug-in version) and its definitions (`ArtifactRef`, the path of the definition document in the JAR, whether it has a `DefinitionPlugin`).
+- **The plug-in manifest** [`src/main/resources/META-INF/ofe/plugin-manifest.json`](src/main/resources/META-INF/ofe/plugin-manifest.json), format v1 (`https://open-fitness-framework.org/ofe/plugin-manifest/v1`, off-engine PROJ-19; `ofe plugin-manifest` prints its schema): the checks sorted by id, each with its version (the plug-in version) and its definitions (`ArtifactRef`, the path of the definition document in the JAR, whether it has a `DefinitionPlugin`). The version is written only in `pom.xml`: the build puts it into the manifest (`${project.version}`, the only filtered resource) and into `InspireTnChecksInfo`, which the checks return.
 - **The service file** [`src/main/resources/META-INF/services/org.openfitnessframework.off.engine.spi.Check`](src/main/resources/META-INF/services/org.openfitnessframework.off.engine.spi.Check): the same checks, one class per line, sorted.
 
 The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistencyTest` on broken samples and by `PluginJarIT` on the real JAR) keeps manifest, service file and classes in agreement: every class in the service file is in the manifest and the other way round, ids, versions and definitions are equal, every definition document is at its path with exactly the digest the manifest states. The OFE does the same: `ofe checks list --verify` loads the classes and compares, and the check runner stops with `PLUGIN_MANIFEST_MISMATCH` if they differ.
 
-**Definition pins.** `PinnedDefinitions` lists the `ArtifactRef` of every definition the plug-in ships; `DefinitionPinsTest` fails as soon as a definition document's bytes change. A profile pins a definition by its digest and every report names it, so a definition's bytes never change once released: other bytes would make existing profiles and reports refer to a document that no longer exists. Any change of meaning, parameters or evidence format is a new definition version with a new id, next to the old one.
+**Definition pins.** `PinnedDefinitions` lists the `ArtifactRef` of every definition the plug-in ships; `DefinitionPinsTest` fails as soon as a definition document's bytes change. A profile pins a definition by its digest and every report names it, so a definition's bytes never change once released: other bytes would make existing profiles and reports refer to a document that no longer exists. Any change of meaning, parameters or evidence format is a new definition version with a new id, next to the old one. From the first release on, [`src/build/released-definitions.json`](src/build/released-definitions.json) records every released definition (id, version, digest), and `ReleasedDefinitionsIT` fails the build if the JAR has other bytes under a recorded id and version; the record grows only through `scripts/release/prepare`.
 
 ## 6. Tests
 
@@ -140,13 +143,51 @@ The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistenc
 
 ## 7. Installing in an OFE
 
-**Minimum OFE version: 0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19), check workers (PROJ-20) and the plug-in allowlist (PROJ-21); tested with 0.2.0. OFE 0.1.0 is not supported ([CHANGELOG.md](CHANGELOG.md#supported-ofe-versions)). The plug-in is not released yet, so install it from a JAR you build yourself:
+**Minimum OFE version: 0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19), check workers (PROJ-20) and the plug-in allowlist (PROJ-21); tested with 0.2.0. OFE 0.1.0 is not supported ([CHANGELOG.md](CHANGELOG.md#supported-ofe-versions)). The OFE takes the plug-in JAR in its **plug-in directory** and the pinned artifacts (schema bundle, codelists and the example profile, listed in `artifacts.json`) as its **artifact directory**.
+
+### Download a release
+
+Each [GitHub Release](https://github.com/open-fitness-framework/off-checks-inspire-tn/releases) has the plug-in JAR, the artifacts archive (a ready artifact directory with `NOTICE` and `LICENSE`), the four definition documents, the SBOM and `SHA256SUMS`; its notes list the definitions and pinned artifacts with their digests and the release's measured figures.
+
+```sh
+VERSION=0.1.0
+BASE="https://github.com/open-fitness-framework/off-checks-inspire-tn/releases/download/v$VERSION"
+curl -fLO "$BASE/off-checks-inspire-tn-$VERSION.jar"
+curl -fLO "$BASE/off-checks-inspire-tn-artifacts-$VERSION.tar.gz"
+curl -fLO "$BASE/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+mkdir -p plugins && mv "off-checks-inspire-tn-$VERSION.jar" plugins/
+tar -xzf "off-checks-inspire-tn-artifacts-$VERSION.tar.gz"
+grep " off-checks-inspire-tn-$VERSION.jar\$" SHA256SUMS | sed 's/^\([0-9a-f]*\) .*/sha-256:\1/' > plugin-allowlist
+```
+
+`plugins/` is the plug-in directory, `off-checks-inspire-tn-artifacts-$VERSION/` the artifact directory, and `plugin-allowlist` holds the JAR's **allowlist entry** (`sha-256:<SHA-256 of the JAR>`, the same value `ofe checks list` shows). In the commands below, use them in place of `target/local/plugins`, `artifacts` and `target/local/plugin-allowlist`.
+
+**Verify a download.** `sha256sum --check` (above) compares the files with `SHA256SUMS`. Every file of the release has a build provenance attestation, which proves it was built by this repository's release workflow from the tagged commit:
+
+```sh
+gh attestation verify "plugins/off-checks-inspire-tn-$VERSION.jar" --repo open-fitness-framework/off-checks-inspire-tn
+gh attestation verify "off-checks-inspire-tn-artifacts-$VERSION.tar.gz" --repo open-fitness-framework/off-checks-inspire-tn
+gh attestation verify SHA256SUMS --repo open-fitness-framework/off-checks-inspire-tn
+```
+
+The JAR on Maven Central has the same bytes and a GPG signature by the signing subkey of the OFF release key ("Open Fitness Framework release signing", primary key fingerprint `73FF 89DD 9C8A 54E2 897E  9DC3 71DC B092 6F01 622E`, published on `keys.openpgp.org` and `keyserver.ubuntu.com`); `gpg` shows that fingerprint as the signer:
+
+```sh
+CENTRAL="https://repo.maven.apache.org/maven2/org/open-fitness-framework/off-checks-inspire-tn/$VERSION"
+curl -fLO "$CENTRAL/off-checks-inspire-tn-$VERSION.jar.asc"
+gpg --keyserver hkps://keys.openpgp.org --auto-key-retrieve --verify "off-checks-inspire-tn-$VERSION.jar.asc" "plugins/off-checks-inspire-tn-$VERSION.jar"
+```
+
+**Maven coordinates** (plug-in authors and tool builders): `org.open-fitness-framework:off-checks-inspire-tn:$VERSION` on Maven Central, with sources, javadoc and a CycloneDX SBOM (classifier `cyclonedx`), every file signed. The plug-in needs Java 21 or later; `off-engine-spi` and `off-core` are `provided` dependencies, supplied by the OFE.
+
+### Building it yourself
 
 ```sh
 ./mvnw -B package -DskipTests
 ```
 
-This writes the plug-in JAR to `target/` and needs nothing else: the OFE takes the JAR in its **plug-in directory** and this repository's [`artifacts/`](artifacts/) as its **artifact directory** (schema bundle, codelists and the example profile, listed in `artifacts/artifacts.json`).
+This writes the plug-in JAR to `target/` and needs nothing else; this repository's [`artifacts/`](artifacts/) is the artifact directory. Built from a release tag with Java 21, as the release builds it, the JAR has the same SHA-256 as the released one (reproducible, section [4](#4-build)).
 
 ### The CLI
 

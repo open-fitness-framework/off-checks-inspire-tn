@@ -39,14 +39,15 @@
 - **Package manager / build:** Maven via the Maven Wrapper (`./mvnw`, Maven 3.10.2), versions of all libraries and plugins as properties in `pom.xml`. `.java-version` (`21`) tells CI which JDK to set up.
 - **Packaging:** the main artifact is the shaded plug-in JAR (PROJ-3): own classes, definition documents, the plug-in manifest, the service file, relocated libraries if a feature adds one (none today), `META-INF/LICENSE` and `META-INF/NOTICE`; no `provided` classes. Built reproducibly.
 - **Dependency updates:** Dependabot (Maven, GitHub Actions), weekly (PROJ-2).
-- **Hosting:** none (`docs/operations.md`). Delivered on GitHub Releases (plug-in JAR, artifacts archive, `SHA256SUMS`, build provenance attestations) and Maven Central (JAR, sources, javadoc, signatures), released with PROJ-12.
+- **Hosting:** none (`docs/operations.md`). Delivered on GitHub Releases (plug-in JAR, artifacts archive, the four definitions, the SBOM, `SHA256SUMS`, build provenance attestations for each) and Maven Central (JAR, sources, javadoc, CycloneDX SBOM, POM, each GPG-signed), released with PROJ-12.
+- **Release (PROJ-12):** on the release component `java-release` of factory-pipelines **v0.4.0**. `.github/workflows/release.yml` calls its two stages (`java-release-build.yml`, `java-release-publish.yml`, both `@v0.4.0`) with this repository's gates between them (service path with Docker; the full performance run in both layouts, not on pull requests; each on a JAR with the staged SHA-256) and a notes job after them; secrets go by name to the publish stage only. Configuration in `.factory/release.json` (checked by `release-config` against the schema of the same version); own scripts in `scripts/release/` (`prepare`, `check-ofe-pin`, `assets`, `set-version`, `check-plugin-jar`, `release_tn.py`, tested by `release-scripts`). The POM profile `release` builds sources, javadoc and the CycloneDX SBOM; signing and the upload are the component's. A tag `vX.Y.Z` on `main` is a release, `vX.Y.Z-rc.N` a rehearsal; pull requests on the release files and "Run workflow" are dry runs. Runbook: `docs/operations.md`, section 10, "Release".
 - **License:** Apache License 2.0; vendored third-party schemas and codelists keep their own terms (`NOTICE`).
 - **Stack packs:** none (no Java pack exists in the factory). The key conventions are below.
 
 ## Conventions
 
 **Coordinates and packages**
-- `org.open-fitness-framework:off-checks-inspire-tn`, version `0.1.0-SNAPSHOT` until the first release.
+- `org.open-fitness-framework:off-checks-inspire-tn`, version `0.1.0-SNAPSHOT` until the first release (0.1.0). The version is written only in `pom.xml`: the plug-in manifest (`${project.version}`, the only filtered resource) and `InspireTnChecksInfo` (generated from `src/main/java-templates/` by `templating-maven-plugin`) take it at build time, `Implementation-Version` comes from the JAR plugin (PROJ-12).
 - No JPMS module (the OFE loads plug-ins from the class path); the JAR manifest declares `Automatic-Module-Name: org.openfitnessframework.off.checks.inspire.tn`.
 - Base package `org.openfitnessframework.off.checks.inspire.tn`, one subpackage per concern:
   - `…tn.gml`: shared GML reading (hardened StAX, snapshot file iteration, the lean resolution index, reference parsing), used by the codelist, reference and topology checks; the schema conformity check reuses its file selection, file outcomes, hardening, limits and reading-problem codes (PROJ-4). Reference resolution and link–node geometry read the files in two passes (PROJ-14): the first (`GmlReader.read`) gives file outcomes, reading problems and the lean index; the second (`GmlReader.stream`, or the `GeometryReader` for links) hands on objects, identifiers, references and void properties while it reads, and nothing of them is kept;
@@ -57,10 +58,12 @@
 ```
 pom.xml                                         build, versions, quality gates, shading
 src/main/java/…/inspire/tn/                     checks and shared GML code
+src/main/java-templates/…/InspireTnChecksInfo.java    the plug-in version, generated from pom.xml (PROJ-12)
 src/main/resources/META-INF/ofe/plugin-manifest.json   plug-in manifest (PROJ-19 format v1)
 src/main/resources/META-INF/services/…spi.Check        service file
 src/main/resources/definitions/                 the AssertionDefinition documents, at the manifest's paths
 src/build/forbidden-apis.txt                    no network, no processes
+src/build/released-definitions.json             the definitions release preparations recorded (PROJ-12)
 src/test/java/…                                 unit, integration (off-engine-core) and *IT end-to-end tests
 src/test/resources/fixtures/                    synthetic TN Road datasets
 src/test/sample/                                sample plug-in of the tests (library, checks, definitions); built into a JAR at test time, never on the test class path
@@ -74,7 +77,7 @@ NOTICE                                          sources and terms of the vendore
 **Rules**
 - The plug-in produces evidence and never decides fitness: no thresholds, no "fit"/"unfit" anywhere.
 - Each check implements exactly the definitions it declares; the manifest, the service file and the classes always agree (a test checks it, as `ofe checks list --verify` does).
-- Every definition document is pinned by its digest in a test. From the first release on, changing a released definition's bytes is a new definition version, and a test against the record of released definitions enforces it (PROJ-12); before it, a definition may still change under the same version (PROJ-14).
+- Every definition document is pinned by its digest in a test. From the first release on, changing a released definition's bytes is a new definition version, and a test against the record of released definitions (`src/build/released-definitions.json`, `ReleasedDefinitionsIT`) enforces it (PROJ-12); before it, a definition may still change under the same version (PROJ-14). The record grows only through `scripts/release/prepare`; removing a recorded definition needs its id under `### Removed` in `CHANGELOG.md`.
 - Generic definitions (schema conformity, codelist conformance, reference resolution) contain nothing INSPIRE-specific; INSPIRE comes in only through parameters and pinned artifacts.
 - Constructors and metadata methods are cheap and side-effect free; expensive setup (compiling the schema set, loading codelists) happens inside `execute`, keyed by the pinned artifact.
 - Checks are thread-safe, keep no global mutable state, use no network and start no processes, respect the deadline and thread interruption, and write only into their output directory.
@@ -85,4 +88,4 @@ NOTICE                                          sources and terms of the vendore
 
 ## Commands
 
-Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows` = `.github/scripts/actionlint` with pinned actionlint and shellcheck, `reproducible` = `.github/scripts/check-reproducible`, `dockerfile` = `.github/scripts/hadolint` with pinned hadolint, PROJ-9). CI (`.github/workflows/ci.yml`) runs exactly these checks on Java 21 and 25 through `.github/scripts/run-checks`, plus the service path of the end-to-end tests in its own job `Service path (Docker)` (PROJ-9). `dev` is not used and `preview` is `false` (no service).
+Defined in `.factory/setup.json`: `install` and `checks` (`format`, `build` = `./mvnw -B verify`, `workflows` = `.github/scripts/actionlint` with pinned actionlint and shellcheck, `reproducible` = `.github/scripts/check-reproducible`, `dockerfile` = `.github/scripts/hadolint` with pinned hadolint, PROJ-9; `release-config` = `.github/scripts/release-config` and `release-scripts` = the Python tests of `scripts/release`, PROJ-12). CI (`.github/workflows/ci.yml`) runs exactly these checks on Java 21 and 25 through `.github/scripts/run-checks`, plus the service path of the end-to-end tests in its own job `Service path (Docker)` (PROJ-9). `dev` is not used and `preview` is `false` (no service).
