@@ -6,6 +6,7 @@ All notable changes to off-checks-inspire-tn. The format follows [Keep a Changel
 
 | Plug-in | Minimum OFF Engine (OFE) | Tested with |
 |---|---|---|
+| 0.1.1 (unreleased) | **0.2.0** | 0.2.0 |
 | 0.1.0 | **0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19) | 0.2.0 |
 
 OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code in the process that holds the signing key.
