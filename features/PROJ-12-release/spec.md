@@ -12,8 +12,8 @@
 - Follows off-engine's release flow (off-engine PROJ-16, itself taken from off-core), without the image
 
 ## Prerequisites (human)
-- [ ] GitHub environment `release` with you as required reviewer, restricted to tags `v*`, holding the secrets of `docs/operations.md` section 6 (`MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_TOKEN`, `GPG_PRIVATE_KEY` with the OFF release signing subkey only, `GPG_PASSPHRASE`)
-- [ ] Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (the release opens the next `-SNAPSHOT` pull request)
+- [x] GitHub environment `release` with you as required reviewer, restricted to tags `v*`, holding the secrets of `docs/operations.md` section 6 (`MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_TOKEN`, `GPG_PRIVATE_KEY` with the OFF release signing subkey only, `GPG_PASSPHRASE`)
+- [x] Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (the release opens the next `-SNAPSHOT` pull request)
 
 ## User Stories
 - As an operator, I want a released plug-in JAR and an artifacts archive that I can download, verify and mount, so that I can install the plug-in without building it.
