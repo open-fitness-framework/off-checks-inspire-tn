@@ -6,7 +6,7 @@
 # runner, the CI job "Service path (Docker)" at the small size, and it runs the same way on any
 # machine with Docker (on Docker Desktop without the runner layout).
 #
-#   scripts/performance [--size full|scaled|small] [--out DIR] [--keep-image]
+#   scripts/performance [--size full|scaled|small] [--out DIR] [--keep-image] [--staged-jar FILE]
 #
 #   --size        full (default, the design target and the only budget check), scaled
 #                 (100,000 links) or small (1,000 links) for quick checks; every size has
@@ -14,6 +14,8 @@
 #   --out         where summary.md, results.json and the step files go
 #                 (default: target/performance/results)
 #   --keep-image  keep the measuring image afterwards (default: removed)
+#   --staged-jar  release gate (PROJ-12): the JAR the release build stage staged; the run stops
+#                 before measuring if the built JAR has another SHA-256
 #
 # Steps: check Docker, CPUs and memory -> build the plug-in JAR of the working copy (./mvnw)
 # -> build the measuring image (scripts/performance-image/Dockerfile) -> per variant (valid,
@@ -35,6 +37,7 @@ set -euo pipefail
 SIZE=full
 OUT=
 KEEP_IMAGE=false
+STAGED_JAR=
 while [ $# -gt 0 ]; do
   case "$1" in
     --size)
@@ -49,8 +52,12 @@ while [ $# -gt 0 ]; do
       KEEP_IMAGE=true
       shift
       ;;
+    --staged-jar)
+      STAGED_JAR=${2:?--staged-jar needs a value}
+      shift 2
+      ;;
     -h | --help)
-      sed -n '2,32p' "$0"
+      sed -n '2,34p' "$0"
       exit 0
       ;;
     *)
@@ -129,6 +136,17 @@ mkdir -p "$IMAGE_DIR"
   -DexcludeGroupIds=org.junit,org.junit.jupiter,org.junit.platform,org.assertj,org.opentest4j,org.apiguardian,org.ow2.asm
 JAR=$(find target -maxdepth 1 -name 'off-checks-inspire-tn-*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
 [ -n "$JAR" ] || fail "the plug-in JAR was not built"
+# Release gate (PROJ-12 AC-9, EC-10): measure only the JAR that the release would publish.
+if [ -n "$STAGED_JAR" ]; then
+  [ -f "$STAGED_JAR" ] || fail "the staged JAR $STAGED_JAR is missing"
+  BUILT_SHA=$(sha256sum "$JAR" | cut -d' ' -f1)
+  STAGED_SHA=$(sha256sum "$STAGED_JAR" | cut -d' ' -f1)
+  if [ "$BUILT_SHA" != "$STAGED_SHA" ]; then
+    echo "performance: the built plug-in JAR has SHA-256 $BUILT_SHA, the staged JAR $STAGED_SHA; nothing is measured" >&2
+    exit 1
+  fi
+  echo "performance: plug-in JAR SHA-256 $BUILT_SHA, the same as the staged JAR"
+fi
 cp "$JAR" "$IMAGE_DIR/plugin.jar"
 cp -R target/test-classes "$IMAGE_DIR/test-classes"
 cp -R artifacts "$IMAGE_DIR/artifacts"

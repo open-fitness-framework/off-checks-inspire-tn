@@ -19,8 +19,13 @@ final class E2e {
 
   private E2e() {}
 
-  /** The artifact directory: schema bundle, codelist snapshots and the example profile. */
-  static final Path ARTIFACTS = Path.of("artifacts");
+  /**
+   * The artifact directory: schema bundle, codelist snapshots and the example profile. {@code
+   * artifacts/} of the working copy, or the unpacked artifacts archive of a release run (system
+   * property {@code ofe.e2e.artifactDir}, set by the release workflow's service-path gate, PROJ-12
+   * AC-3).
+   */
+  static final Path ARTIFACTS = Path.of(System.getProperty("ofe.e2e.artifactDir", "artifacts"));
 
   /** The example profile. */
   static final Path PROFILE_FILE = ARTIFACTS.resolve("profiles/inspire-tn-road-routing-1.json");

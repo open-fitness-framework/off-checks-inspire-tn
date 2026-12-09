@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# scripts/release/prepare X.Y.Z [--date YYYY-MM-DD]: prepares a release, on a branch (PROJ-12 AC-7).
+#
+# 1. Checks that this repository's two steps below can run, so that a problem stops before anything
+#    is changed.
+# 2. Runs the preparation of the release component, in exactly the factory-pipelines version that
+#    .github/workflows/release.yml calls: "## [Unreleased]" in CHANGELOG.md becomes
+#    "## [X.Y.Z] - <date>", pom.xml gets X.Y.Z and project.build.outputTimestamp the date. It fails
+#    without changing anything if the version is not MAJOR.MINOR.PATCH or there is nothing to release.
+# 3. Sets the README's VERSION= lines to X.Y.Z and adds every definition of the plug-in that
+#    src/build/released-definitions.json does not list yet (AC-13).
+#
+# Then commit, open a pull request, merge it and tag the merge commit (docs/operations.md, "Release").
+# From templates/java-release-prepare.sh of factory-pipelines, plus steps 1 and 3. RELEASE_COMPONENT_DIR
+# names an unpacked factory-pipelines instead of the download (tests, offline use).
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+[ $# -ge 1 ] || { echo "usage: scripts/release/prepare X.Y.Z [--date YYYY-MM-DD]" >&2; exit 2; }
+RELEASE_PROJECT_DIR=$root python3 "$root/scripts/release/release_tn.py" prepare-check "$@"
+if [ -n "${RELEASE_COMPONENT_DIR:-}" ]; then
+  component=$RELEASE_COMPONENT_DIR
+else
+  workflow="$root/.github/workflows/release.yml"
+  ref=$(grep -oE 'factory-pipelines/\.github/workflows/java-release(-build)?\.yml@[^[:space:]]+' "$workflow" | head -1 | cut -d@ -f2)
+  [ -n "$ref" ] || { echo "no call of java-release-build.yml in $workflow" >&2; exit 1; }
+  component=$(mktemp -d)
+  trap 'rm -rf "$component"' EXIT
+  curl -fsSL "https://github.com/thorsten-reitz/factory-pipelines/archive/$ref.tar.gz" | tar -xz -C "$component" --strip-components=1
+fi
+python3 "$component/java-release/release.py" --project "$root" prepare-version "$@"
+RELEASE_PROJECT_DIR=$root python3 "$root/scripts/release/release_tn.py" prepare-finish "$1"
+echo "Prepared $1: review the changes, commit them and open a pull request." >&2

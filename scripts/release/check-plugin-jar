@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# A release gate tests a plug-in JAR with the SHA-256 of the JAR the build stage staged
+# (PROJ-12 AC-9, EC-10); otherwise it fails and names both digests.
+#
+#   scripts/release/check-plugin-jar VERSION STAGING_DIR
+set -euo pipefail
+exec python3 "$(dirname "$0")/release_tn.py" check-plugin-jar "$@"

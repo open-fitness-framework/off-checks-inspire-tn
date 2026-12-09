@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The asset command of .factory/release.json (PROJ-12 AC-2, AC-3): writes the plug-in JAR, the artifacts
+# archive, the four definitions and the SBOM (JSON) to OUT. The release component adds SHA256SUMS.
+#
+#   scripts/release/assets VERSION OUT
+set -euo pipefail
+exec python3 "$(dirname "$0")/release_tn.py" assets "$@"

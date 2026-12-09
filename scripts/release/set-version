@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The release gates rebuild the plug-in JAR (PROJ-12 AC-9). For a rehearsal or dry run they first make
+# the same pom.xml change as the build stage of the release component (one <version> replaced), so
+# that the rebuild is byte-equal to the staged JAR. A release tag already has the version: no change.
+#
+#   scripts/release/set-version VERSION
+set -euo pipefail
+exec python3 "$(dirname "$0")/release_tn.py" set-version "$@"

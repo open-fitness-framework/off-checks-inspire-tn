@@ -6,6 +6,9 @@
 #
 # Started by hand for any branch (Actions > Performance > Run workflow), and called by the
 # release workflow of PROJ-12 before anything is published (`uses: ./.github/workflows/performance.yml`).
+# As a release gate it gets the run's version and the build stage's staging artifact: it sets the
+# version as the build stage did, and scripts/performance measures only a plug-in JAR with the
+# SHA-256 of the staged one (PROJ-12 AC-9, EC-10).
 # Not run on pull requests or on a schedule at full size; the per-check scaled budget tests guard
 # every build, and the CI job "Service path (Docker)" runs both layouts at the small size.
 #
@@ -18,6 +21,15 @@ name: Performance
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      version:
+        description: The release run's version (empty outside a release run)
+        type: string
+        default: ""
+      staging-artifact:
+        description: Workflow artifact with the JAR the release build stage staged (empty outside a release run)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -50,8 +62,30 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-
 
+      - name: The JAR the release build stage staged (release gate)
+        if: inputs.staging-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.staging-artifact }}
+          path: ${{ runner.temp }}/staging
+
+      - name: The release run's version, as the build stage set it (release gate)
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/release/set-version "$VERSION"
+
       - name: Run the design target in 2 CPUs and 2 GiB, in-process and in the runner layout
-        run: scripts/performance --size full --out "$RUNNER_TEMP/performance"
+        env:
+          VERSION: ${{ inputs.version }}
+          STAGED: ${{ inputs.staging-artifact != '' && format('{0}/staging', runner.temp) || '' }}
+        run: |
+          set -euo pipefail
+          args=(--size full --out "$RUNNER_TEMP/performance")
+          if [ -n "$STAGED" ]; then
+            args+=(--staged-jar "$STAGED/org/open-fitness-framework/off-checks-inspire-tn/$VERSION/off-checks-inspire-tn-$VERSION.jar")
+          fi
+          scripts/performance "${args[@]}"
 
       - name: Upload the results
         if: ${{ !cancelled() }}
