@@ -73,7 +73,7 @@ Nothing is stored by this repository. The publisher keeps, per run and only in m
 
 - No new runtime dependency; nothing is added to the plug-in JAR.
 - Test scope, already in the dependency tree through off-core and off-engine-core, not added: `tools.jackson.dataformat:jackson-dataformat-yaml` (read `openapi.yaml`), `com.networknt:json-schema-validator` (validate the stand-in's answers).
-- External at test time: the image `ghcr.io/open-fitness-framework/off-catalogue:0.1.1`, `postgres:19-alpine` and the digest-pinned MinIO image off-catalogue's test environment uses.
+- External at test time: the image `ghcr.io/open-fitness-framework/off-catalogue:0.1.1`, `postgres:19-alpine` and the MinIO image off-catalogue's test environment uses, by its tag `cgr.dev/chainguard/minio:latest-dev` (since 2026-12-09 without a digest: Chainguard's free images serve only their newest build).
 
 ## E) Backend Needed?
 
