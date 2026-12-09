@@ -44,9 +44,14 @@ TN Road schema bundle (PROJ-5)
 3. ISO 19139 schemas (gmd, gco, gss, gts, gsr)
    Files:     schemas.opengis.net/iso/19139/20070417/**
    Source:    https://schemas.opengis.net/iso/19139/ (hosted by OGC; ISO/TS 19139:2007)
-   Terms:     NOT YET CONFIRMED. The reuse terms of these schema documents are being asked for
-              (docs/operations.md, section 11); they must be confirmed and recorded here before
-              the bundle is released in the artifacts archive (PROJ-12).
+   Owner:     International Organization for Standardization (ISO)
+   Terms:     Copyright ISO, all rights reserved. The schema documents carry no notice of their
+              own; OGC's ReadMe next to them is headed "ISO(c)"
+              (https://schemas.opengis.net/iso/19139/20070417/ReadMe.txt). ISO's copyright notice
+              forbids reproduction without its written permission, except where it is "required
+              in the context of its implementation". The files are redistributed unmodified only
+              for that: the checks validate offline, against local copies. They are not offered
+              as a schema location for others; any other reuse needs ISO's written permission.
    Retrieved: 2026-12-07
 
 4. W3C schemas: XLink (xlink.xsd) and the XML namespace (xml.xsd)
@@ -72,7 +77,9 @@ INSPIRE registry codelists (PROJ-6)
    Files:     artifacts/inspire-codelist-*-2026-12-08.en.json
    Source:    http://inspire.ec.europa.eu/codelist (INSPIRE registry, code list register)
    Owner:     European Union
-   Terms:     NOT YET CONFIRMED. The reuse terms of the registry's codelist exports are being
-              asked for (docs/operations.md, section 11); they must be confirmed and recorded here
-              before the snapshots are released in the artifacts archive (PROJ-12).
+   Terms:     Creative Commons Attribution 4.0 International (CC BY 4.0), the terms of the
+              Publications Office of the European Union for its technical publications. Parts that
+              count as metadata are under CC0 1.0; the attribution below covers both.
+              https://creativecommons.org/licenses/by/4.0/
+              Attribution: © European Union, http://inspire.ec.europa.eu/codelist
    Retrieved: 2026-12-08

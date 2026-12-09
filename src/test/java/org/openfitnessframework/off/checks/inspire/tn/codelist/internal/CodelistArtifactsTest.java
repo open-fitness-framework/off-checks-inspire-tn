@@ -94,7 +94,7 @@ class CodelistArtifactsTest {
   }
 
   @Test
-  void noticeNamesTheRegistryCodelistsWithTermsNotYetConfirmed() throws Exception {
+  void noticeNamesTheRegistryCodelistsWithTheirTerms() throws Exception {
     String notice = Files.readString(Path.of("NOTICE"), StandardCharsets.UTF_8);
     int start = notice.indexOf("INSPIRE registry codelists");
     assertThat(start).isNotNegative();
@@ -102,7 +102,9 @@ class CodelistArtifactsTest {
     assertThat(section)
         .contains("http://inspire.ec.europa.eu/codelist")
         .contains("Retrieved: " + DATE)
-        .contains("NOT YET CONFIRMED")
+        .contains("CC BY 4.0")
+        .contains("Attribution: © European Union, http://inspire.ec.europa.eu/codelist")
+        .doesNotContain("NOT YET CONFIRMED")
         .contains("inspire-codelists-" + DATE + ".files.json");
   }
 

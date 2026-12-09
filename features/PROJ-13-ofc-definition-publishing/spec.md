@@ -22,7 +22,7 @@ Needed before the first real publication, not for building this feature: the tes
 
 ## Out of Scope
 - The example profile: it is an example to adapt; profile authors publish their own profiles
-- The INSPIRE schema bundle, the codelist snapshots and the file lists: their reuse terms are not yet confirmed (`NOTICE`), and publishing them is redistribution; a separate spec once the terms are confirmed
+- The INSPIRE schema bundle, the codelist snapshots and the file lists: their reuse terms are not yet confirmed (`NOTICE`), and publishing them is redistribution; a separate spec once the terms are confirmed. *Update 2026-12-09:* the terms are recorded in `NOTICE`. The ISO 19139 schemas in the bundle may be redistributed only as required to implement the standard, which covers the plug-in's own distribution but not another copy at a new URL: that spec leaves them out of what it publishes to the OFC, or gets ISO's written permission first. The other groups of the bundle and the codelists can go with their notices and attribution (`docs/operations.md` section 8)
 - Reports: issuers publish their reports with the OFE (`ofe publish`, off-engine PROJ-17)
 - Withdrawing or deleting definitions in the OFC; a definition dropped from a later release stays there for the reports that pin it
 - Resolving a collision: the OFC operator's job (`ofc ownership reassign`)
