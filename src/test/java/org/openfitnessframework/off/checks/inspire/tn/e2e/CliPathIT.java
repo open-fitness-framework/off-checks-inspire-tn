@@ -41,7 +41,7 @@ import org.openfitnessframework.off.core.model.RequirementResult;
 class CliPathIT {
 
   private static final Path MANIFEST =
-      Path.of("src", "main", "resources", "META-INF", "ofe", "plugin-manifest.json");
+      Path.of("target", "classes", "META-INF", "ofe", "plugin-manifest.json");
 
   private CliRun cli;
   private Reports reports;

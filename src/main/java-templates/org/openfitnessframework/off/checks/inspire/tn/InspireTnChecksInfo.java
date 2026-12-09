@@ -8,9 +8,9 @@ public final class InspireTnChecksInfo {
 
   /**
    * The version of this plug-in and of each of its checks; equal to the Maven project version and
-   * the version in the plug-in manifest (PROJ-3's consistency test compares them).
+   * the version in the plug-in manifest. Generated from {@code pom.xml} at build time (PROJ-12 AC-6).
    */
-  public static final String VERSION = "0.1.0-SNAPSHOT";
+  public static final String VERSION = "${project.version}";
 
   private InspireTnChecksInfo() {}
 }
