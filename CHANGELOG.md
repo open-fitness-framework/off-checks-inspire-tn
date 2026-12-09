@@ -6,11 +6,11 @@ All notable changes to off-checks-inspire-tn. The format follows [Keep a Changel
 
 | Plug-in | Minimum OFF Engine (OFE) | Tested with |
 |---|---|---|
-| 0.1.0 (unreleased) | **0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19) | 0.2.0 |
+| 0.1.0 | **0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19) | 0.2.0 |
 
 OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code in the process that holds the signing key.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-09
 
 ### Added
 - Four checks for INSPIRE Transport Networks Road datasets in GML 3.2.1: XML schema conformity, codelist conformance, reference resolution and link–node geometry, with their definitions and the vendored TN Road schema bundle and codelist snapshots.

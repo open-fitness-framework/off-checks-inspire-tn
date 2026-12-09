@@ -1,3 +1,40 @@
 {
-  "definitions": []
+  "definitions": [
+    {
+      "id": "https://open-fitness-framework.org/defs/codelist-conformance/1.0",
+      "version": "1.0",
+      "digest": {
+        "algorithm": "sha-256",
+        "value": "87323ba5948e4990ecf7abeacc7b22a4d974ca14c67aea88fa141ea72b092a77"
+      },
+      "recordedBy": "0.1.0"
+    },
+    {
+      "id": "https://open-fitness-framework.org/defs/inspire-tn/link-node-geometry/1.0",
+      "version": "1.0",
+      "digest": {
+        "algorithm": "sha-256",
+        "value": "49988e6587fff96f5c3ddfead9f9212d45c30c935226f13a65074adfee4a7391"
+      },
+      "recordedBy": "0.1.0"
+    },
+    {
+      "id": "https://open-fitness-framework.org/defs/xml-reference-resolution/1.0",
+      "version": "1.0",
+      "digest": {
+        "algorithm": "sha-256",
+        "value": "5069fefab8e573bd165c22082a10eb56dc7a8ed8602395ffc163c7fd274d6f0a"
+      },
+      "recordedBy": "0.1.0"
+    },
+    {
+      "id": "https://open-fitness-framework.org/defs/xml-schema-conformity/1.0",
+      "version": "1.0",
+      "digest": {
+        "algorithm": "sha-256",
+        "value": "4e30507575ecd792d00328ce1dcb6c74427492389ac3b6f0365c257030bf5b99"
+      },
+      "recordedBy": "0.1.0"
+    }
+  ]
 }

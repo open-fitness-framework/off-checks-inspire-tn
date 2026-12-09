@@ -4,7 +4,7 @@
 
   <groupId>org.open-fitness-framework</groupId>
   <artifactId>off-checks-inspire-tn</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <packaging>jar</packaging>
 
   <name>OFF checks for INSPIRE Transport Networks</name>
@@ -45,7 +45,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- Reproducible builds: fixed timestamp in archives. Set by scripts/release/prepare (PROJ-12). -->
-    <project.build.outputTimestamp>2026-12-07T00:00:00Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-09T00:00:00Z</project.build.outputTimestamp>
 
     <!-- Specification version the checks implement -->
     <off.spec.version>0.3-draft</off.spec.version>
