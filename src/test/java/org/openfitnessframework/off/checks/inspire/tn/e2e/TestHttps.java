@@ -98,6 +98,10 @@ public final class TestHttps implements AutoCloseable {
           "CN=off-checks-inspire-tn e2e test CA",
           "-ext",
           "bc:c",
+          // Key usage on the CA: strict X.509 verification (Python 3.13+, OpenSSL's x509_strict,
+          // used by the OFC publisher's tests, PROJ-13) refuses a CA certificate without it
+          "-ext",
+          "ku:c=keyCertSign,cRLSign",
           "-validity",
           "2",
           "-keystore",
