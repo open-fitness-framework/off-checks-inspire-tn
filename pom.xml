@@ -4,7 +4,7 @@
 
   <groupId>org.open-fitness-framework</groupId>
   <artifactId>off-checks-inspire-tn</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1-SNAPSHOT</version>
   <packaging>jar</packaging>
 
   <name>OFF checks for INSPIRE Transport Networks</name>
