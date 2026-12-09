@@ -230,7 +230,23 @@ Every check is within the 5-minute budget on both variants. The peak memory is t
 - link–node geometry passes with 0.4 GiB and runs out of memory at 320 MiB;
 - PROJ-14's worst-case reference statement (no `targetTypes`, every `inspireId` indexed) needs between 480 and 614 MiB.
 
-**Runner layout:** its figures follow the first GitHub-hosted run on `main` after PROJ-15. They will be recorded here with date and commit, in the same form as above, and copied into README section 9 (`ReadmeTest` compares both); until then nothing has been measured in the check runner's worker layout.
+**Runner layout:** the first full run on `main` after PROJ-15: **2026-12-09, commit `8e7e833`** ([run 48243644893](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48243644893)). Setup: runner with 4 CPUs and 15.6 GiB; `deploy/compose.yml` as it is (runner container with 2 CPUs and 2 GiB, runner heap 512 MiB, `checkWorkerMaxHeap` 1 GiB, two statements at once in both services), OFE 0.2.0, the dataset downloaded over HTTPS on loopback; beside it the in-process figures of the same run. **Passed** on both variants in both layouts with the expected results; every count of the defect variant equals the planted count in both layouts.
+
+| Figure | Valid: in-process | Valid: runner layout | Defect: in-process | Defect: runner layout |
+|---|---|---|---|---|
+| Download (97 files, 5.05 GB) | – | 15.6 s | – | 15.0 s |
+| Check worker start | – | 0.4 s | – | 0.5 s |
+| XML schema conformity | 1 min 57 s | 5 min 33 s (marked over budget) | 1 min 52 s | 5 min 31 s (marked over budget) |
+| Codelist conformance | 57.6 s | 2 min 43 s | 55.4 s | 2 min 41 s |
+| Reference resolution | 1 min 50 s | 4 min 59 s | 1 min 46 s | 5 min 6 s (marked over budget) |
+| Link–node geometry | 1 min 11 s | 3 min 16 s | 1 min 7 s | 3 min 15 s |
+| Total: assessment, or job from submission to issued report | 3 min 11 s | 9 min 5 s | 3 min 2 s | 9 min 2 s |
+| Memory before the job (runner idle) | – | 0.09 GiB | – | 0.08 GiB |
+| Peak memory without page cache | 1.58 GiB (within 1.6 GiB) | 1.07 GiB (within 1.6 GiB) | 1.60 GiB (within 1.6 GiB) | 1.02 GiB (within 1.6 GiB) |
+
+Memory fits with room to spare: the runner container (runner process and the one check worker with its 1 GiB heap) peaks at about 1.1 GiB of its 2 GiB. Time is tighter: each check takes about three times as long in the runner layout as in-process on the same runner, so XML schema conformity is marked over budget on both variants and reference resolution on the defect variant. Marks do not fail a run (runbook in section 10); every statement still ends more than 4 minutes inside the 10-minute check timeout. Why the runner layout is slower has not been measured. The factory's full run on the PROJ-15 branch ([run 48177078458](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48177078458)) showed the same ratio on a faster runner, with every check within budget (XML schema conformity 4 min 54 s).
+
+The runner held the four statements for 8 min 49 s (valid) and 8 min 46 s (defect), from handover to result. With both services at two statements at once, the job's deadline was 20 minutes (two rounds of the 10-minute check timeout). An `ofe` service without that limit would have set 10 minutes on this 4-CPU runner, about a minute more than the job needed ([off-engine#97](https://github.com/open-fitness-framework/off-engine/issues/97)).
 
 **Small size in CI (PROJ-15).** The CI job "Service path (Docker)" runs `scripts/performance --size small` (1,000 links, both variants, both layouts) on every pull request that is not documentation-only, and fails if a result rule fails in either layout; times and memory are not judged at this size, and its summary says so. Its results are uploaded as `performance-small` (14 days).
 
