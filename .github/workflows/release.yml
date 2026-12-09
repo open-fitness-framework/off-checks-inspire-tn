@@ -11,7 +11,8 @@
 # The component's two stages are called directly ("Eigene Gates"), with this repository's gates
 # between them: the service path with Docker and the full performance run in both layouts, each on a
 # plug-in JAR with the SHA-256 of the staged one. After the publish stage, the job "notes" appends
-# this repository's section to the release notes.
+# this repository's section to the release notes; for a release, the job "ofc" then publishes the
+# version's definitions to the OFC (PROJ-13, .github/workflows/ofc-publish.yml).
 #
 # Secrets are passed BY NAME, and only to the publish stage: "secrets: inherit" delivers empty
 # environment secrets to a reusable workflow of another owner (off-core's rehearsal v0.2.0-rc.2).
@@ -260,3 +261,23 @@ jobs:
           scripts/release/release_tn.py replace-section "$RUNNER_TEMP/body.md" "$RUNNER_TEMP/section.md" --out "$RUNNER_TEMP/notes.md"
           gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
           echo "Release notes of v$VERSION: this repository's section appended. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >>"$GITHUB_STEP_SUMMARY"
+
+  # PROJ-13: the version's definitions to the OFF Catalogue (OFC), after the notes job of a release
+  # (never a rehearsal or a dry run). Without the repository variable OFC_BASE_URL the called
+  # workflow ends with a notice. A failure here fails the run but changes nothing the release
+  # published; docs/operations.md, section 10, "Publishing to the OFC". No secret is passed: the
+  # called job reads OFC_PUBLISHER_TOKEN from its environment "ofc".
+  ofc:
+    name: Publish to the OFC
+    needs: [build, notes]
+    if: >-
+      ${{ !cancelled()
+      && needs.build.result == 'success'
+      && needs.notes.result == 'success'
+      && needs.build.outputs.mode == 'release' }}
+    uses: ./.github/workflows/ofc-publish.yml
+    permissions:
+      contents: read
+      attestations: read
+    with:
+      version: ${{ needs.build.outputs.version }}

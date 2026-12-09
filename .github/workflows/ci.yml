@@ -93,7 +93,9 @@ jobs:
   # (ServicePathIT); then starts the operator example deploy/compose.yml with test values, and
   # once more with a wrong allowlist entry (ComposeExampleIT, PROJ-11 AC-14, AC-15); then the
   # performance run at the small size, both variants, in-process and through deploy/compose.yml
-  # (scripts/performance, PROJ-15 AC-10: results are judged, times and memory are not). Needs
+  # (scripts/performance, PROJ-15 AC-10: results are judged, times and memory are not); and the
+  # publication of the definitions against the real OFC image of the pinned version (OfcPublishIT,
+  # PROJ-13 AC-11, OFC test environment in src/test/resources/ofc/compose.yml). Needs
   # Docker, which the factory's job image lacks, so it runs here. Not a required status check;
   # skipped for documentation-only changes like the checks above.
   service-path:
@@ -135,15 +137,15 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-
 
-      # Packages the plug-in JAR and runs only ServicePathIT and ComposeExampleIT; the unit
-      # tests, the CLI path and the quality gates run in the checks jobs above.
-      - name: Service path (derived image and deploy/compose.yml, serve and runner, job API)
+      # Packages the plug-in JAR and runs only ServicePathIT, ComposeExampleIT and OfcPublishIT;
+      # the unit tests, the CLI path and the quality gates run in the checks jobs above.
+      - name: Service path (derived image and deploy/compose.yml, serve and runner, job API) and publication to the real OFC
         if: steps.scope.outputs.docs_only != 'true'
         run: >-
           ./mvnw -B verify
           -Dofe.e2e.service=true
           -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
-          -Dit.test=ServicePathIT,ComposeExampleIT -Dfailsafe.failIfNoSpecifiedTests=false
+          -Dit.test=ServicePathIT,ComposeExampleIT,OfcPublishIT -Dfailsafe.failIfNoSpecifiedTests=false
           -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
 
       # PROJ-15 AC-10: a broken runner layout fails the pull request, not only a release. The

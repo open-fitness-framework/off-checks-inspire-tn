@@ -1,0 +1,94 @@
+# Publishing a release's definitions to the OFF Catalogue (OFC) (PROJ-13).
+#
+# - Called by release.yml after its notes job, for a release (tag vX.Y.Z), never for a rehearsal
+#   (vX.Y.Z-rc.N) or a dry run. Without the repository variable OFC_BASE_URL it ends successfully
+#   with a notice that no OFC is configured.
+# - Started by hand ("Run workflow", "Use workflow from" → a tag vX.Y.Z with a GitHub Release): the
+#   same publication for that version. On anything else, or without OFC_BASE_URL, it fails before
+#   the OFC is contacted, saying why.
+#
+# The definitions come from the GitHub Release, checked against SHA256SUMS and their build
+# provenance attestations; then scripts/release/ofc_publish.py looks up each id without the token,
+# sends nothing on a collision, checks the token (GET v1/publisher) and uploads only what is missing.
+# Runbook: docs/operations.md, section 10, "Publishing to the OFC".
+#
+# OFC_PUBLISHER_TOKEN is a secret of the environment "ofc" (deployments limited to tags v*), read
+# only by the job "publish" and handed only to the publisher step; release.yml passes no secret.
+name: Publish to the OFC
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The released version X.Y.Z (its tag vX.Y.Z has a GitHub Release)
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # No environment, no secret: the ref, the GitHub Release and OFC_BASE_URL are checked before the
+  # environment "ofc" is even requested, so a run on a branch fails here with its reason.
+  check:
+    name: Check the run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Release tag, GitHub Release and OFC_BASE_URL
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          OFC_BASE_URL: ${{ vars.OFC_BASE_URL }}
+        run: >-
+          scripts/release/ofc_publish.py check-run
+          --event "$EVENT" --ref-type "$REF_TYPE" --ref-name "$REF_NAME" --version "$INPUT_VERSION"
+
+  publish:
+    name: Publish the definitions
+    needs: check
+    if: needs.check.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    # The retry window is 10 minutes (AC-6)
+    timeout-minutes: 20
+    environment: ofc
+    permissions:
+      contents: read
+      attestations: read # gh attestation verify
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The .json files are the definitions and the SBOM; the publisher picks the definitions
+      - name: The release's JSON files and SHA256SUMS
+        run: >-
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY"
+          --pattern '*.json' --pattern SHA256SUMS --dir "$RUNNER_TEMP/files"
+
+      - name: Publish to the OFC
+        env:
+          OFC_BASE_URL: ${{ vars.OFC_BASE_URL }}
+          OFC_PUBLISHER_TOKEN: ${{ secrets.OFC_PUBLISHER_TOKEN }}
+        run: >-
+          scripts/release/ofc_publish.py publish
+          --files "$RUNNER_TEMP/files" --version "$VERSION" --summary "$GITHUB_STEP_SUMMARY"
