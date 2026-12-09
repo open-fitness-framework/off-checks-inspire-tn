@@ -46,6 +46,8 @@ ofe checks list --plugin-dir /path/to/plugins --json
 
 `ofe checks list --json` lists every check with the id and digest of each definition it implements. An OFE refuses a statement whose definition digest it does not know.
 
+**Where to get the definitions.** Every release attaches its four definition documents to its GitHub Release `vX.Y.Z`, with `SHA256SUMS` and a build provenance attestation for each (section [7](#7-installing-in-an-ofe)). Once an OFF Catalogue (OFC) is configured for this project, each release's definitions are also published to that OFC under their ids and digests, so that the OFC accepts a profile that pins them and evaluators and readers of reports resolve them there, without the plug-in. The OFC never changes a stored version, and a definition dropped from a later release stays there. Profiles, the schema bundle and the codelists are not published to the OFC.
+
 **Pinned artifacts.** The checks read only artifacts the OFE hands them by `ArtifactRef`, never anything from the network. [`artifacts/artifacts.json`](artifacts/artifacts.json) lists them in the OFE's index format (id, digest, path), and the OFE resolves them from its artifact directory (`--artifact-dir`, `OFE_ARTIFACT_DIRS`):
 - the TN Road 4.0 schema bundle `inspire-tn-ro-4.0-schemas-2026-12-07.zip` (the INSPIRE, GML, WFS, ISO 19139 and W3C schemas it imports, each at the path of its URL);
 - eleven INSPIRE registry codelist snapshots `inspire-codelist-<Name>-2026-12-08.en.json` (the registry's own English JSON export);
@@ -79,10 +81,10 @@ src/test/resources/fixtures/    synthetic TN Road datasets, each changing exactl
 src/test/sample/                the sample plug-in of the tests, built into a JAR at test time
 artifacts/                      pinned artifacts with artifacts.json: schema bundle, codelists, example profile
 deploy/                         operator Compose example, derived image, Compose file of the service path test
-scripts/                        retrieval of the vendored artifacts, the performance run, the release (scripts/release)
+scripts/                        retrieval of the vendored artifacts, the performance run, the release and the publication to the OFC (scripts/release)
 docs/                           PRD, stack, design system (definitions, evidence), operations
 features/                       one folder per feature: spec, design, QA report
-.github/                        CI, performance and release workflows and their scripts
+.github/                        CI, performance, release and "Publish to the OFC" workflows and their scripts
 .factory/release.json           what the release publishes (the release component of factory-pipelines)
 NOTICE                          sources and terms of the vendored third-party files
 ```
@@ -138,6 +140,8 @@ The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistenc
 | Integration tests through `off-engine-core` (`*IT` in `…tn.plugin`, failsafe) | the packaged JAR loaded from a plug-in directory by the OFE's registry and run in a full, signed `assess` by the engine harness (`EngineHarness`); JAR content rules, manifest consistency, definition pins | `./mvnw -B verify`; one class: `./mvnw -B verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=CodelistConformanceIT` |
 | End-to-end with the released `ofe` JAR (`CliPathIT`, `ReadmeCommandsIT`) | `ofe checks list`, `--verify` and `ofe assess` of the eight fixtures with the example profile, reports verified and evaluated with off-core; the runnable commands of section [7](#7-installing-in-an-ofe) run as written | in every `./mvnw -B verify` (the build downloads the `ofe` JAR of the pinned OFE version to `target/ofe/ofe.jar`) |
 | Service path in CI (`ServicePathIT`, `ComposeExampleIT`) | `ofe serve` with the check runner, from the derived image and from [`deploy/compose.yml`](deploy/compose.yml), gives the same records as the CLI; a wrong allowlist entry stops it | needs Docker: CI job `Service path (Docker)`; locally `./mvnw -B verify -Dofe.e2e.service=true -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='ServicePathIT,ComposeExampleIT'` |
+| Publication to the OFC (`OfcPublishTest`, `OfcPinTest`, Python tests of `scripts/release`) | the release's definitions are checked against `SHA256SUMS`, looked up first, never sent on a collision and uploaded only when missing; retries and refusals, against a stand-in OFC whose answers are checked against the pinned OFC version's `openapi.yaml` | in every `./mvnw -B verify`; the Python tests: `python3 -m unittest discover -s scripts/release/tests -t scripts/release/tests` |
+| Publication to the real OFC in CI (`OfcPublishIT`) | the same against the pinned OFC image with PostgreSQL and MinIO: empty, second run, partly filled, collision, token without the publisher role; stored definitions download byte-identical | needs Docker: CI job `Service path (Docker)`; locally `./mvnw -B verify -Dofe.e2e.service=true -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=OfcPublishIT` |
 | Scaled budget tests (`PerformanceScaledIT`, `ResolutionBudgetTest`, `SchemaBudgetTest`, `CodelistBudgetTest`) | time and memory at 100,000 links stay within the budgets that scale to the design target | in every `./mvnw -B verify` |
 | Performance job | the design target: 1 million links in one assessment on 2 CPUs and 2 GiB | Actions → *Performance* → *Run workflow*, or locally `scripts/performance` (Docker; details in [docs/operations.md](docs/operations.md#13-performance-job-proj-10)) |
 
