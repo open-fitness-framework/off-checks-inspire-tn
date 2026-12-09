@@ -258,9 +258,10 @@ class Client:
 
     def __init__(self, timeout: float = TIMEOUT) -> None:
         self.timeout = timeout
-        self.opener = urllib.request.build_opener(
-            _NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context())
-        )
+        context = ssl.create_default_context()
+        # Strict X.509 checks on every Python version (the default from Python 3.13 on)
+        context.verify_flags |= ssl.VERIFY_X509_STRICT
+        self.opener = urllib.request.build_opener(_NoRedirect(), urllib.request.HTTPSHandler(context=context))
 
     def send(self, method: str, url: str, headers: dict[str, str] | None = None, body: bytes | None = None) -> Response:
         request = urllib.request.Request(url, data=body, method=method, headers=headers or {})
