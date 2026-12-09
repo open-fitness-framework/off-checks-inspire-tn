@@ -15,7 +15,7 @@
 ## Prerequisites (human)
 - [x] GitHub environment `release` with you as required reviewer, restricted to tags `v*`, holding the secrets of `docs/operations.md` section 6 (`MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_TOKEN`, `GPG_PRIVATE_KEY` with the OFF release signing subkey only, `GPG_PASSPHRASE`)
 - [x] Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (the next-snapshot pull request is opened with the workflow token while the GitHub App below is missing)
-- [ ] Tag ruleset (Settings → Rules → Rulesets): target tags `refs/tags/v*`, "Restrict updates" and "Restrict deletions", **no bypass**. The existing ruleset "Prevent tag deletion (manual)" does not restrict updates and lets admins bypass it
+- [x] Tag ruleset (Settings → Rules → Rulesets): target tags `refs/tags/v*`, "Restrict updates" and "Restrict deletions", **no bypass** (ruleset "Release tags", beside "Prevent tag deletion (manual)", which does not restrict updates and lets admins bypass it)
 - [ ] Optional: the organisation's GitHub App for releases (`contents: write`, `pull-requests: write`) installed for this repository, with `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY` as organisation or repository secrets, not in the environment `release`. Without it the next-snapshot pull request's checks start only after closing and reopening it
 
 ## User Stories
