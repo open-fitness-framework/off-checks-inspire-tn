@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The check "release-config" (PROJ-12 AC-22): validates .factory/release.json against the schema of
+# the factory-pipelines version that .github/workflows/release.yml calls, with the release component's
+# own validator (the same code that reads the file in a release; unknown keys fail). The component is
+# downloaded once per version and cached in ${XDG_CACHE_HOME:-~/.cache}/off-checks-inspire-tn-tools.
+#
+#   .github/scripts/release-config [CONFIG]   (default: .factory/release.json)
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+CONFIG=${1:-.factory/release.json}
+WORKFLOW=.github/workflows/release.yml
+
+refs=$(grep -oE 'thorsten-reitz/factory-pipelines/\.github/workflows/java-release-(build|publish)\.yml@[^[:space:]]+' "$WORKFLOW" | cut -d@ -f2 | sort -u)
+if [ -z "$refs" ]; then
+  echo "release-config: $WORKFLOW calls no stage of java-release" >&2
+  exit 1
+fi
+if [ "$(printf '%s\n' "$refs" | wc -l)" -ne 1 ]; then
+  echo "release-config: $WORKFLOW calls the two stages at different versions: $(echo "$refs" | tr '\n' ' ')" >&2
+  exit 1
+fi
+REF=$refs
+
+# The schema URL in the configuration names the same version
+if ! jq -e --arg ref "$REF" '."$schema" == "https://raw.githubusercontent.com/thorsten-reitz/factory-pipelines/\($ref)/schema/release.schema.json"' "$CONFIG" >/dev/null; then
+  echo "release-config: \$schema in $CONFIG must be the schema of factory-pipelines $REF (the version $WORKFLOW calls)" >&2
+  exit 1
+fi
+
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/off-checks-inspire-tn-tools/factory-pipelines-$REF"
+if [ ! -f "$CACHE/java-release/release.py" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -sSfL --retry 3 "https://github.com/thorsten-reitz/factory-pipelines/archive/$REF.tar.gz" | tar -xz -C "$tmp" --strip-components=1
+  mkdir -p "$(dirname "$CACHE")"
+  rm -rf "$CACHE"
+  mv "$tmp" "$CACHE"
+  trap - EXIT
+fi
+
+python3 "$CACHE/java-release/release.py" --project . --config "$CONFIG" config >/dev/null
+echo "release-config: $CONFIG is valid against the schema of factory-pipelines $REF"

@@ -21,3 +21,7 @@ node_modules/
 # OS
 .DS_Store
 Thumbs.db
+
+# Python caches of scripts/release (PROJ-12)
+__pycache__/
+*.pyc

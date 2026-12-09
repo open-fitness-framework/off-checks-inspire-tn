@@ -1,0 +1,262 @@
+# Release of off-checks-inspire-tn (PROJ-12) on the shared release component of factory-pipelines.
+# Configuration: .factory/release.json. Docs: java-release/README.md in factory-pipelines (v0.4.0);
+# what is specific to this repository: docs/operations.md, section 10 ("Release").
+#
+# - Tag vX.Y.Z on main: a release. Maven Central and the GitHub Release after approval in the
+#   environment "release", then a pull request to the next -SNAPSHOT version.
+# - Tag vX.Y.Z-rc.N on main: a rehearsal of the whole publishing path; Central validates the bundle
+#   and the component drops it, the GitHub Release is a pre-release.
+# - Pull requests that change the release setup, and "Run workflow": a dry run, nothing is published.
+#
+# The component's two stages are called directly ("Eigene Gates"), with this repository's gates
+# between them: the service path with Docker and the full performance run in both layouts, each on a
+# plug-in JAR with the SHA-256 of the staged one. After the publish stage, the job "notes" appends
+# this repository's section to the release notes.
+#
+# Secrets are passed BY NAME, and only to the publish stage: "secrets: inherit" delivers empty
+# environment secrets to a reusable workflow of another owner (off-core's rehearsal v0.2.0-rc.2).
+name: Release
+
+on:
+  push:
+    # Every tag starts the run, so that a wrong tag form fails visibly in the first job
+    tags: ["**"]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Dry run (a release starts only from a tag vX.Y.Z)
+        type: boolean
+        default: true
+      version:
+        description: "Version to dry-run, e.g. 0.2.0 (default: the POM version without -SNAPSHOT)"
+        type: string
+        required: false
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .factory/release.json
+      - scripts/release/**
+      - pom.xml
+      - .mvn/**
+      - src/main/resources/META-INF/ofe/plugin-manifest.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A newer push to a PR replaces its dry run; releases, rehearsals and manual runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: thorsten-reitz/factory-pipelines/.github/workflows/java-release-build.yml@v0.4.0
+    permissions:
+      contents: read
+      id-token: write # identifies the factory-pipelines version from the OIDC token
+      actions: read # protection rules of the environment "release"
+      packages: read
+    with:
+      dry-run: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry-run) || '' }}
+      version: ${{ inputs.version }}
+
+  # Gate: the service path of PROJ-9 and PROJ-11 (the derived image and deploy/compose.yml with
+  # `ofe serve` and `ofe runner`), the same tests as the CI job "Service path (Docker)", plus the CLI
+  # path; all with the release's artifacts archive as artifact directory.
+  service-path:
+    name: "Gate: service path (Docker)"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java (Temurin, .java-version)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - name: Maven repository and wrapper cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+
+      - name: The JAR the build stage staged
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}-staging
+          path: ${{ runner.temp }}/staging
+
+      - name: The release files of the build stage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}-files
+          path: ${{ runner.temp }}/files
+
+      - name: Unpack the artifacts archive (AC-3)
+        run: tar -xzf "$RUNNER_TEMP/files/off-checks-inspire-tn-artifacts-$VERSION.tar.gz" -C "$RUNNER_TEMP"
+
+      - name: The run's version, as the build stage set it
+        run: scripts/release/set-version "$VERSION"
+
+      # With the unpacked archive as artifact directory: the CLI path (PROJ-9) and the service path
+      # (PROJ-9, PROJ-11) run with exactly what the release attaches.
+      - name: CLI path and service path (derived image and deploy/compose.yml, serve and runner, job API)
+        run: >-
+          ./mvnw -B verify
+          -Dofe.e2e.service=true
+          -Dofe.e2e.artifactDir="$RUNNER_TEMP/off-checks-inspire-tn-artifacts-$VERSION"
+          -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test=CliPathIT,ServicePathIT,ComposeExampleIT -Dfailsafe.failIfNoSpecifiedTests=false
+          -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
+
+      - name: The tested JAR is the staged JAR
+        run: scripts/release/check-plugin-jar "$VERSION" "$RUNNER_TEMP/staging"
+
+  # Gate: PROJ-10's full performance run in both layouts (PROJ-15). Releases, rehearsals and manual
+  # dry runs; never on pull requests. Only a failure stops the release, not "over budget".
+  performance:
+    needs: build
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/performance.yml
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.build.outputs.version }}
+      staging-artifact: release-${{ needs.build.outputs.version }}-staging
+
+  publish:
+    needs: [build, service-path, performance]
+    # Releases and rehearsals only; it waits for the approval in the environment "release"
+    if: needs.build.outputs.mode != 'dry-run'
+    # The same factory-pipelines version as the build stage (the publish stage checks it)
+    uses: thorsten-reitz/factory-pipelines/.github/workflows/java-release-publish.yml@v0.4.0
+    permissions:
+      contents: write
+      packages: write
+      attestations: write
+      id-token: write
+      pull-requests: write
+    with:
+      build: ${{ needs.build.outputs.result }}
+    secrets:
+      # Environment secrets of "release", read only by the publish job bound to that environment
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      MAVEN_CENTRAL_TOKEN: ${{ secrets.MAVEN_CENTRAL_TOKEN }}
+      # Optional organisation or repository secrets of the GitHub App for the next-snapshot pull request
+      RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # This repository's section of the release notes (AC-4): supported OFE versions, definitions and
+  # pinned artifacts with digests, this run's performance figures, terms not yet confirmed. After the
+  # publish stage it is appended to the GitHub Release (a re-run replaces it) and SHA256SUMS, which
+  # the component creates after its attestations, gets its provenance attestation (AC-5). In a dry
+  # run the section is kept as an artifact and shown in the summary.
+  notes:
+    name: Release notes section
+    needs: [build, service-path, performance, publish]
+    if: >-
+      ${{ !cancelled()
+      && needs.build.result == 'success'
+      && needs.service-path.result == 'success'
+      && (needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name == 'pull_request'))
+      && (needs.publish.result == 'success' || (needs.publish.result == 'skipped' && needs.build.outputs.mode == 'dry-run')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # edit the release notes
+      attestations: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      MODE: ${{ needs.build.outputs.mode }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The release files of the build stage (dry run)
+        if: needs.build.outputs.mode == 'dry-run'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}-files
+          path: ${{ runner.temp }}/files
+
+      - name: The released files
+        if: needs.build.outputs.mode != 'dry-run'
+        run: gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/files"
+
+      - name: This run's performance results
+        if: needs.performance.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: performance-results
+          path: ${{ runner.temp }}/performance
+
+      - name: The file names the README shows are the release's files
+        run: scripts/release/release_tn.py check-readme "$RUNNER_TEMP/files" "$VERSION"
+
+      - name: Write the section
+        env:
+          PERFORMANCE: ${{ needs.performance.result == 'success' && format('{0}/performance', runner.temp) || '' }}
+        run: >-
+          scripts/release/release_tn.py notes-section
+          --version "$VERSION" --files "$RUNNER_TEMP/files" --performance "$PERFORMANCE"
+          --run-url "$RUN_URL" --no-performance-reason "a pull request's dry run has no performance gate"
+          --out "$RUNNER_TEMP/section.md"
+
+      - name: Dry run - show and keep the section
+        if: needs.build.outputs.mode == 'dry-run'
+        run: |
+          {
+            echo "### Release notes: this repository's section (dry run, nothing changed)"
+            echo
+            if grep -q '^### Third-party terms' "$RUNNER_TEMP/section.md"; then
+              echo "> [!WARNING]"
+              echo "> NOTICE marks the terms of at least one vendored group as NOT YET CONFIRMED; a release ships them and its notes say so (see below)."
+              echo
+            fi
+            cat "$RUNNER_TEMP/section.md"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the section (dry run)
+        if: needs.build.outputs.mode == 'dry-run'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}-notes-section
+          path: ${{ runner.temp }}/section.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Provenance of SHA256SUMS
+        if: needs.build.outputs.mode != 'dry-run'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/files/SHA256SUMS
+
+      - name: Append the section to the release notes (replaces an earlier one)
+        if: needs.build.outputs.mode != 'dry-run'
+        run: |
+          set -euo pipefail
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body >"$RUNNER_TEMP/body.md"
+          scripts/release/release_tn.py replace-section "$RUNNER_TEMP/body.md" "$RUNNER_TEMP/section.md" --out "$RUNNER_TEMP/notes.md"
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Release notes of v$VERSION: this repository's section appended. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >>"$GITHUB_STEP_SUMMARY"

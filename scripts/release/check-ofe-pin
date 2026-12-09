@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Own check of the release build stage (PROJ-12 AC-9): the OFE pin (off-engine.version in pom.xml)
+# is a released version on Maven Central that contains off-engine PROJ-19, i.e. 0.2.0 or later.
+#
+#   scripts/release/check-ofe-pin
+set -euo pipefail
+exec python3 "$(dirname "$0")/release_tn.py" check-ofe-pin "$@"

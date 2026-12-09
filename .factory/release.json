@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/thorsten-reitz/factory-pipelines/v0.4.0/schema/release.schema.json",
+  "name": "off-checks-inspire-tn",
+  "java": ["21", "25"],
+  "checks": ["scripts/release/check-ofe-pin"],
+  "central": {
+    "namespace": "org.open-fitness-framework",
+    "modules": [{ "artifactId": "off-checks-inspire-tn", "path": "." }],
+    "stage": "./mvnw -B -ntp -Prelease -DskipTests -DskipITs -Djacoco.skip=true deploy dependency:list -DincludeScope=runtime -DoutputFile=target/runtime-dependencies.txt -DappendOutput=false -DaltDeploymentRepository=release-staging::file://$STAGING"
+  },
+  "assets": ["scripts/release/assets \"$VERSION\" \"$ASSETS\""],
+  "snapshot": { "message": "chore(PROJ-12): prepare the next development version {next}" }
+}

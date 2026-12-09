@@ -69,6 +69,8 @@ gates() {
       workflows) found+=("Workflow lint (actionlint / shellcheck)") ;;
       reproducible) found+=("Reproducible build") ;;
       dockerfile) found+=("Dockerfile lint (hadolint)") ;;
+      release-config) found+=("Release configuration (.factory/release.json against the factory-pipelines schema)") ;;
+      release-scripts) found+=("Release script tests (scripts/release/tests)") ;;
       *) found+=("see log") ;;
     esac
   fi
