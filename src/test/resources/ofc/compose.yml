@@ -1,0 +1,140 @@
+# The OFC test environment of OfcPublishIT (PROJ-13 AC-11), as off-catalogue's own
+# deploy/compose.test.yml at the pinned version starts it: PostgreSQL, MinIO with its bucket step,
+# `ofc migrate`, then `ofc serve` from the released OFC image. Every credential here is a
+# recognisable TEST-ONLY value, not a secret.
+#
+# Started by OfcPublishIT (CI job "Service path (Docker)" in .github/workflows/ci.yml), which
+# supplies:
+#   OFC_VERSION              the pinned OFC version (ofc.version in pom.xml, the only pin)
+#   OFC_PORT                 the host port of `ofc serve` (published on loopback, plain HTTP; the
+#                            test puts an HTTPS front with a test CA in front of it)
+#   OFC_GATEWAY_JWKS_URL     the test gateway's JWKS, served by the test on the runner and reached
+#                            from the container as host.docker.internal (on the fetch allowlist)
+# The gateway's keys and tokens are generated at test time; nothing key-like is committed.
+
+configs:
+  test-db-password:
+    content: test-only-db-password
+  test-s3-secret-key:
+    content: test-only-minio-password
+
+x-ofc-environment: &ofc-environment
+  OFC_DATABASE_URL: jdbc:postgresql://db:5432/ofc
+  OFC_DATABASE_USER: ofc
+  OFC_DATABASE_PASSWORD_FILE: /run/test-config/db-password
+  OFC_BLOB_STORE: s3
+  OFC_S3_ENDPOINT: http://s3:9000
+  OFC_S3_REGION: us-east-1
+  OFC_S3_BUCKET: ofc-test
+  OFC_S3_PATH_STYLE: "true"
+  OFC_S3_ACCESS_KEY_ID: ofc-test
+  OFC_S3_SECRET_ACCESS_KEY_FILE: /run/test-config/s3-secret-key
+
+x-ofc-configs: &ofc-configs
+  - source: test-db-password
+    target: /run/test-config/db-password
+    mode: 0444
+  - source: test-s3-secret-key
+    target: /run/test-config/s3-secret-key
+    mode: 0444
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: ofc
+      POSTGRES_DB: ofc
+      POSTGRES_PASSWORD_FILE: /run/test-config/db-password
+    configs:
+      - source: test-db-password
+        target: /run/test-config/db-password
+        mode: 0444
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ofc -d ofc"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    # The digest-pinned MinIO image of off-catalogue's test environment (v0.1.1)
+    image: cgr.dev/chainguard/minio:latest-dev@sha256:3ba9d4f45ca08987e5820ce22646090cb238235ad1230d7a0671427472b5a60d
+    command: ["server", "/data", "--address", ":9000"]
+    environment:
+      MINIO_ROOT_USER: ofc-test
+      MINIO_ROOT_PASSWORD: test-only-minio-password
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3-bucket:
+    image: cgr.dev/chainguard/minio:latest-dev@sha256:3ba9d4f45ca08987e5820ce22646090cb238235ad1230d7a0671427472b5a60d
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://s3:9000 ofc-test "$$(cat /run/test-config/s3-secret-key)"
+        && mc mb --with-lock --ignore-existing local/ofc-test
+        && mc retention set --default GOVERNANCE 1d local/ofc-test
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+    configs:
+      - source: test-s3-secret-key
+        target: /run/test-config/s3-secret-key
+        mode: 0444
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  migrate:
+    image: ghcr.io/open-fitness-framework/off-catalogue:${OFC_VERSION:?OFC_VERSION is ofc.version from pom.xml}
+    command: ["ofc", "migrate"]
+    environment: *ofc-environment
+    configs: *ofc-configs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ofc:
+    image: ghcr.io/open-fitness-framework/off-catalogue:${OFC_VERSION:?OFC_VERSION is ofc.version from pom.xml}
+    command: ["ofc", "serve"]
+    environment:
+      <<: *ofc-environment
+      PORT: "8080"
+      # Gateway (OFC PROJ-5): the test's gateway on the runner; default role claim `roles` with
+      # `ofc:publish`
+      OFC_GATEWAY_ISSUER: https://gateway.test/
+      OFC_GATEWAY_AUDIENCE: off-catalogue-test
+      OFC_GATEWAY_JWKS_URL: ${OFC_GATEWAY_JWKS_URL:?OFC_GATEWAY_JWKS_URL is the test gateway's JWKS}
+      OFC_FETCH_ALLOWED_HOSTS: host.docker.internal
+      OFC_OPERATOR_NAME: OFC test environment
+      OFC_OPERATOR_URL: https://operator.test/
+      OFC_CONTACT_EMAIL: contact@operator.test
+      OFC_LEGAL_NOTICE_URL: https://operator.test/legal
+      OFC_PRIVACY_URL: https://operator.test/privacy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    configs: *ofc-configs
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${OFC_PORT:?OFC_PORT is the host port of the OFC}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          && printf 'GET /livez HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          && head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      s3-bucket:
+        condition: service_completed_successfully

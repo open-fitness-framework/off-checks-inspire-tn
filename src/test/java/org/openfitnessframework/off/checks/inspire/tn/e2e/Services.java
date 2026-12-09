@@ -35,9 +35,10 @@ import org.openfitnessframework.off.core.model.ArtifactRef;
  * One Compose project of {@code ofe serve} and {@code ofe runner} on the host's loopback, as the
  * service path tests start it (PROJ-9 {@code ServicePathIT}, PROJ-11 {@code ComposeExampleIT}):
  * Compose commands with the project's environment, the job API, and the comparison of a job's
- * report with the CLI path's.
+ * report with the CLI path's. PROJ-13's {@code OfcPublishIT} uses its Compose commands for the OFC
+ * test environment.
  */
-final class Services implements AutoCloseable {
+public final class Services implements AutoCloseable {
 
   private static final HttpClient HTTP =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -48,7 +49,7 @@ final class Services implements AutoCloseable {
    * @param code the exit code, or -1 if it timed out
    * @param output standard output and error
    */
-  record Result(int code, String output) {}
+  public record Result(int code, String output) {}
 
   private final Path work;
   private final List<Path> files;
@@ -66,7 +67,8 @@ final class Services implements AutoCloseable {
    * @param environment the variables the Compose files need
    * @param port the port {@code ofe serve} listens on (loopback of the host)
    */
-  Services(Path work, String prefix, List<Path> files, Map<String, String> environment, int port) {
+  public Services(
+      Path work, String prefix, List<Path> files, Map<String, String> environment, int port) {
     this.work = work;
     this.files = List.copyOf(files);
     this.project = prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
@@ -79,7 +81,7 @@ final class Services implements AutoCloseable {
    *
    * @param timeout how long {@code docker compose up --wait} may take
    */
-  void up(Duration timeout) {
+  public void up(Duration timeout) {
     started = true;
     compose(
         timeout.plusMinutes(1),
@@ -114,7 +116,7 @@ final class Services implements AutoCloseable {
    * @param args the arguments after {@code docker compose --project-name … --file …}
    * @return its output
    */
-  String compose(Duration timeout, String... args) {
+  public String compose(Duration timeout, String... args) {
     Result result = composeResult(timeout, args);
     if (result.code() != 0) {
       throw new AssertionError(
@@ -135,7 +137,7 @@ final class Services implements AutoCloseable {
    * @param args the arguments after {@code docker compose --project-name … --file …}
    * @return its exit and output
    */
-  Result composeResult(Duration timeout, String... args) {
+  public Result composeResult(Duration timeout, String... args) {
     List<String> command = new ArrayList<>(List.of("docker", "compose", "--project-name", project));
     for (Path file : files) {
       command.add("--file");
@@ -150,7 +152,7 @@ final class Services implements AutoCloseable {
    *
    * @return the logs, without colours
    */
-  String logs() {
+  public String logs() {
     return composeResult(Duration.ofMinutes(1), "logs", "--no-color").output();
   }
 
@@ -328,7 +330,7 @@ final class Services implements AutoCloseable {
    * @param command the command
    * @return its output
    */
-  static String run(
+  public static String run(
       Path dir, Duration timeout, Map<String, String> environment, String... command) {
     Result result = execute(dir, timeout, environment, command);
     if (result.code() != 0) {
@@ -391,7 +393,7 @@ final class Services implements AutoCloseable {
    * @return the port
    * @throws IOException if no socket can be opened
    */
-  static int freePort() throws IOException {
+  public static int freePort() throws IOException {
     try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
       return socket.getLocalPort();
     }

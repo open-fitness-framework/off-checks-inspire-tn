@@ -1,0 +1,2993 @@
+openapi: 3.1.1
+info:
+  title: OFF Catalogue API
+  summary: Repository and discovery service of the Open Fitness Framework.
+  description: |
+    HTTP API of the OFF Catalogue (OFC). The catalogue stores and finds artifacts; it makes no
+    claims about validity, trust or fitness.
+
+    This document is the contract: an endpoint that is not described here does not exist.
+
+    Every request may carry an `X-Request-Id` of 1 to 128 characters from `[A-Za-z0-9._-]`; it is
+    taken over, otherwise the catalogue generates one. Every response returns it in
+    `X-Request-Id`, and every log line of the request carries it as `requestId`.
+  version: 0.1.0
+  license:
+    name: Apache License 2.0
+    identifier: Apache-2.0
+externalDocs:
+  description: OFF specification (0.3 draft)
+  url: https://github.com/open-fitness-framework/off-specification
+tags:
+  - name: operations
+    description: |
+      Process and readiness probes for the orchestrator, the protected health details for
+      operators, and this document.
+  - name: artifacts
+    description: |
+      Pinned retrieval: the exact bytes of an artifact by digest, resolution of an `ArtifactRef`
+      (id + digest), the metadata of a digest and the versions held for an id; and the upload
+      of the blob-store artifact types by publishers. Bytes are served
+      exactly as stored; the catalogue makes no claims about their validity, trust or fitness.
+  - name: reports
+    description: |
+      Publishing signed reports. The catalogue keeps what off-core accepts with the key the issuer
+      publishes and flags equivocations; it never decides which reports to trust.
+  - name: issuers
+    description: |
+      The issuer directory: the issuers that have reports in the catalogue, where they publish
+      their keys, which keys they used and when. It lists issuers for findability only and is
+      filled only from stored reports; being listed implies no trust, validity or fitness.
+  - name: search
+    description: |
+      Finding reports and profiles: reports by snapshot binding, issuer, definition, a profile's
+      requirements or a list of statements; profiles by purpose and definition. Results are
+      candidates for an evaluation, not admitted evidence: the catalogue never filters on
+      outcomes, ranks or judges, and negative reports are always returned.
+  - name: withdrawal
+    description: |
+      Publishers withdraw a digest they published from search, and undo it. A withdrawal only
+      hides the digest from the search lists (`withdrawn=include` still lists it) and keeps new
+      profiles from pinning a withdrawn definition. It is **not a revocation** (OFF §10): it
+      changes no evaluation, and pinned retrieval keeps working so that decisions stay
+      reproducible. Legal deletion is an operator command, not an endpoint; a deleted digest
+      answers `410 ARTIFACT_DELETED` with its deletion time and reason category.
+  - name: publishers
+    description: |
+      Publishers check their gateway token before they publish. This is the one `GET` endpoint
+      that needs the gateway token; every other `GET` is public.
+  - name: publication
+    description: |
+      Publication of assertion definitions and fitness profiles by publishers: one document per
+      request, checked by off-core, stored exactly as received. Published versions never change.
+paths:
+  /livez:
+    get:
+      operationId: getLivez
+      tags: [operations]
+      summary: Liveness probe
+      description: Answers 200 while the process runs. Never checks a dependency.
+      responses:
+        "200":
+          description: The process runs.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStatus"
+              example:
+                status: up
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [operations]
+      summary: Readiness probe
+      description: |
+        Answers 200 when the critical components can be used: `db` (PostgreSQL answers and the
+        newest migration of the image is applied) and `storage` (the blob store is reachable and
+        accepts writes); otherwise 503. Answers within 5 seconds: a component that does not answer
+        within 3 seconds counts as down. The body never contains details about components or
+        errors; operators find them in `/health`.
+      responses:
+        "200":
+          description: Ready to serve requests.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStatus"
+              example:
+                status: up
+        "503":
+          description: A critical dependency cannot be used.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStatus"
+              example:
+                status: down
+  /health:
+    get:
+      operationId: getHealth
+      tags: [operations]
+      summary: Health of every component (operators only)
+      description: |
+        The state of every configured component, with the version and commit of the image. Needs
+        the health token (`Authorization: Bearer <token>`, the content of the file named by
+        `HEALTH_TOKEN_FILE`). Components: `db` (critical), `storage` (critical) and
+        `gateway-jwks` (not critical, only when a gateway is configured); a component that is not
+        configured is left out. Each component is checked with a time limit of 3 seconds; results
+        are reused for 2 seconds.
+
+        `status` is `down` (HTTP 503) if a critical component is down, `degraded` (HTTP 200) if
+        only a non-critical one is, otherwise `up`.
+      security:
+        - healthToken: []
+      responses:
+        "200":
+          description: Every critical component is up.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/HealthNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+              example:
+                status: degraded
+                version: 0.1.0
+                commit: 3f2c1e9a7b
+                checks:
+                  db:
+                    status: up
+                    critical: true
+                    latencyMs: 4
+                  storage:
+                    status: up
+                    critical: true
+                    latencyMs: 21
+                  gateway-jwks:
+                    status: down
+                    critical: false
+                    error: no gateway JWKS copy younger than the max age
+        "401":
+          description: |
+            The token is missing or wrong, or no health token is configured. No details.
+          headers:
+            WWW-Authenticate:
+              description: The authentication scheme.
+              required: true
+              schema:
+                type: string
+                const: Bearer
+            Cache-Control:
+              $ref: "#/components/headers/HealthNoStore"
+        "503":
+          description: A critical component is down.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/HealthNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+              example:
+                status: down
+                version: 0.1.0
+                commit: 3f2c1e9a7b
+                checks:
+                  db:
+                    status: down
+                    critical: true
+                    error: timeout
+                  storage:
+                    status: up
+                    critical: true
+                    latencyMs: 18
+  /openapi.json:
+    get:
+      operationId: getOpenApiDocument
+      tags: [operations]
+      summary: This OpenAPI document
+      responses:
+        "200":
+          description: The OpenAPI 3.1 document of this API, as JSON.
+          content:
+            application/json:
+              schema:
+                type: object
+  /dcat:
+    get:
+      operationId: getDcat
+      tags: [operations]
+      summary: DCAT description of the catalogue
+      description: |
+        A DCAT 3 description of the catalogue for data portals: the OFC as one `dcat:Catalog`
+        (title, description, `foaf:homepage` the read-only pages, `dct:conformsTo` the OFF 0.3
+        specification, and the operator as `dct:publisher` and `dcat:contactPoint` when
+        configured) with one `dcat:service`: a `dcat:DataService` whose `dcat:endpointURL` is this
+        API and whose `dcat:endpointDescription` is `/openapi.json`. It lists no datasets: the
+        artifacts are found through the API. JSON-LD unless the `Accept` header prefers
+        `text/turtle`; both carry the same triples. URLs are absolute when the public base URL is
+        configured, otherwise relative to this document.
+      parameters:
+        - name: Accept
+          in: header
+          required: false
+          description: "`text/turtle` for Turtle; anything else (also `text/html`, `*/*`) gives JSON-LD."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The catalog description.
+          headers:
+            Vary:
+              description: The answer depends on `Accept`.
+              schema:
+                type: string
+                const: Accept
+            X-Content-Type-Options:
+              $ref: "#/components/headers/NoSniff"
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                required: ["@context", "@graph"]
+            text/turtle:
+              schema:
+                type: string
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /artifacts/sha256/{hex}:
+    parameters:
+      - $ref: "#/components/parameters/PathDigest"
+    get:
+      operationId: getArtifactBytes
+      tags: [artifacts]
+      summary: The exact bytes of an artifact
+      description: |
+        Streams the stored bytes exactly as received, with the stored media type. The URL is
+        permanent. `Range` requests are not supported: the header is ignored and the full body
+        is sent. The OFC never compresses the bytes. A withdrawn digest is served as before; a
+        digest deleted for a legal reason answers `410`, never bytes.
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          $ref: "#/components/responses/ArtifactBytes"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/InvalidDigest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/BytesMissingOrInternal"
+        "503":
+          $ref: "#/components/responses/BlobStoreUnavailable"
+    head:
+      operationId: headArtifactBytes
+      tags: [artifacts]
+      summary: The headers of the bytes, without the body
+      description: Same status and headers as `GET`, without a body.
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          $ref: "#/components/responses/ArtifactBytes"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/InvalidDigest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/BytesMissingOrInternal"
+        "503":
+          $ref: "#/components/responses/BlobStoreUnavailable"
+  /v1/artifacts/resolve:
+    get:
+      operationId: resolveArtifactRef
+      tags: [artifacts]
+      summary: Resolve an ArtifactRef (id + digest)
+      description: |
+        Answers `308` to the byte URL when the catalogue holds the digest under exactly this id
+        (compared as an exact string, without normalisation). Otherwise `404`, never another
+        version. Evidence has no id and is never resolved here. A digest deleted for a legal
+        reason answers `410` under any id.
+      parameters:
+        - $ref: "#/components/parameters/QueryId"
+        - name: digest
+          in: query
+          required: true
+          description: SHA-256 digest, 64 lowercase hexadecimal characters.
+          schema:
+            $ref: "#/components/schemas/HexDigest"
+      responses:
+        "308":
+          description: The pair is held; `Location` is the byte URL.
+          headers:
+            Location:
+              description: The byte URL, absolute when a public base URL is configured, otherwise root-relative.
+              required: true
+              schema:
+                type: string
+                pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+            Cache-Control:
+              $ref: "#/components/headers/Immutable"
+        "400":
+          description: "`id` or `digest` is missing or invalid, or given twice."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [MISSING_PARAMETER, INVALID_ARTIFACT_ID, INVALID_DIGEST]
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/artifacts/sha256/{hex}:
+    parameters:
+      - $ref: "#/components/parameters/PathDigest"
+    get:
+      operationId: getArtifactMetadata
+      tags: [artifacts]
+      summary: Metadata of a digest
+      description: |
+        What a digest is: size, media type, artifact type, when it was first stored, the ids it
+        is held under (sorted, at most 100) and the byte URL. A published definition has a
+        `definition` object, a published profile a `profile` object (id, version, name and kind
+        or purpose); other artifact types have neither. A digest withdrawn from search by its
+        publisher has `withdrawnAt`; it is served as before. A digest deleted for a legal reason
+        answers `410` with the deletion time and reason category.
+      responses:
+        "200":
+          description: The metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactMetadata"
+        "400":
+          $ref: "#/components/responses/InvalidDigest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/artifacts/sha256/{hex}/withdrawal:
+    parameters:
+      - $ref: "#/components/parameters/PathDigest"
+    put:
+      operationId: withdrawArtifact
+      tags: [withdrawal]
+      summary: Withdraw a digest from search
+      description: |
+        Hides the digest from `GET /v1/reports`, `POST /v1/reports/search` and `GET /v1/profiles`
+        (unless `withdrawn=include`) and refuses new profiles that pin it as a definition
+        (`422 DEFINITION_WITHDRAWN`). Nothing else changes: bytes, metadata, resolution and the
+        versions list keep working, now with `withdrawnAt`; the issuer directory, equivocation
+        and the `profile` filter are unchanged. A withdrawal is **not a revocation** and changes
+        no evaluation; it carries no reason or note.
+
+        Who may: for `report` and `evidence` the publisher who first stored the digest; for every
+        other type a publisher who owns every id the digest is held under. Repeating the request
+        changes nothing and keeps the first `withdrawnAt`. Storing the same bytes again does not
+        undo it.
+      security:
+        - gatewayToken: []
+      responses:
+        "200":
+          description: The digest is withdrawn; the metadata, with `withdrawnAt`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactMetadata"
+        "400":
+          $ref: "#/components/responses/InvalidDigest"
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          $ref: "#/components/responses/WithdrawalForbidden"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/GatewayUnavailable"
+    delete:
+      operationId: reinstateArtifact
+      tags: [withdrawal]
+      summary: Undo the withdrawal of a digest
+      description: |
+        The digest is listed in search again. Who may: as for `PUT`. For a digest that is not
+        withdrawn, nothing changes.
+      security:
+        - gatewayToken: []
+      responses:
+        "200":
+          description: The digest is not withdrawn; the metadata, without `withdrawnAt`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactMetadata"
+        "400":
+          $ref: "#/components/responses/InvalidDigest"
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          $ref: "#/components/responses/WithdrawalForbidden"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/GatewayUnavailable"
+  /v1/artifacts:
+    get:
+      operationId: listArtifactVersions
+      tags: [artifacts]
+      summary: The versions (ArtifactRefs) held for an id
+      description: |
+        The refs the catalogue holds for exactly this id, oldest first (`storedAt`, then
+        digest), in keyset pages. An id the catalogue does not hold gives an empty list. Refs of
+        profiles and definitions carry their `version`; refs of other types have none. A ref of
+        a withdrawn digest stays in the list and has `withdrawnAt`; a deleted digest leaves it.
+      parameters:
+        - $ref: "#/components/parameters/QueryId"
+        - name: limit
+          in: query
+          required: false
+          description: Page size, 1 to 1000.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the `next` link of the previous page, for the same id.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One page of refs.
+          headers:
+            Link:
+              description: '`<url>; rel="next"` when there is a next page; absent on the last page.'
+              schema:
+                type: string
+                pattern: '^<[^>]+>; rel="next"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactRefPage"
+        "400":
+          description: "`id` is missing or invalid, `limit` is outside 1 to 1000, or the cursor is malformed or belongs to another id; or a parameter is given twice."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [MISSING_PARAMETER, INVALID_ARTIFACT_ID, INVALID_LIMIT, INVALID_CURSOR]
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: uploadArtifact
+      tags: [artifacts]
+      summary: Upload one evidence file, method, schema, schema bundle, codelist or configuration
+      description: |
+        The request body is the artifact: its raw bytes, stored exactly as received under their
+        SHA-256 digest, with the `Content-Type` value (parameters included) as the media type.
+        One artifact per request; no multipart, no compression, no byte ranges. The catalogue does
+        not look into the bytes: it checks size, media type and digest only, and makes no claims
+        about their validity, trust or fitness.
+
+        `report`, `profile` and `definition` are not accepted here (`422`).
+
+        Every check that does not need the bytes runs before the body is read, in this order:
+        gateway token (`503`, `401`), publisher role (`403`), query parameters (`400`, `422`),
+        `Content-Encoding` (`415`), `Content-Type` (`415`), `Content-Length` (`413`),
+        `Content-Digest` (`400`), a free upload slot (`503`), then the id's artifact type (`409`)
+        and owner (`403`). A client sending `Expect: 100-continue` gets every one of these
+        refusals before it sends the body.
+
+        **Size limits** (bytes, configurable as `OFC_UPLOAD_MAX_BYTES_<TYPE>`; a body of exactly
+        the limit is accepted):
+
+        | artifactType | default limit |
+        |---|---|
+        | `evidence` | 16777216 (16 MiB) |
+        | `schema-bundle` | 67108864 (64 MiB) |
+        | `codelist` | 16777216 (16 MiB) |
+        | `method` | 4194304 (4 MiB) |
+        | `schema` | 4194304 (4 MiB) |
+        | `configuration` | 1048576 (1 MiB) |
+
+        **Media-type allowlists** (`type/subtype`, compared case-insensitively, any parameters;
+        configurable as `OFC_UPLOAD_MEDIA_TYPES_<TYPE>`):
+
+        | artifactType | default list |
+        |---|---|
+        | `evidence` | `application/json`, `application/ld+json`, `application/geo+json`, `text/csv`, `text/plain`, `application/xml`, `application/pdf`, `application/zip`, `application/gzip`, `image/png`, `image/jpeg` |
+        | `method` | `text/markdown`, `text/plain`, `application/pdf`, `application/json` |
+        | `schema` | `application/schema+json`, `application/json`, `application/xml`, `text/turtle`, `application/ld+json` |
+        | `schema-bundle` | `application/zip`, `application/gzip`, `application/json` |
+        | `codelist` | `application/json`, `text/csv`, `application/xml`, `text/turtle`, `application/ld+json` |
+        | `configuration` | `application/json`, `application/yaml`, `text/plain` |
+
+        `text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/javascript`,
+        `application/javascript` and `application/ecmascript` are active content and refused for
+        every type, whatever the configuration.
+
+        At most `OFC_UPLOAD_CONCURRENCY` uploads (default 4) run at once. An upload that sends no
+        bytes for 30 seconds, fewer bytes than its `Content-Length`, or whose client disconnects
+        is aborted and nothing is stored.
+
+        The first publisher of an id owns it; only the owner adds digests to it. An id keeps the
+        artifact type of its first publication, and a digest keeps its artifact type and media
+        type.
+      security:
+        - gatewayToken: []
+      parameters:
+        - name: artifactType
+          in: query
+          required: true
+          description: One of the six uploadable artifact types.
+          schema:
+            type: string
+            enum: [method, schema, schema-bundle, codelist, configuration, evidence]
+        - name: id
+          in: query
+          required: false
+          description: |
+            Required for every type except `evidence`, which is held by digest only and must not
+            have one. An absolute URI of at most 2048 characters, percent-encoded as a query value
+            (RFC 3986; `+` is a plus sign). The decoded value is compared exactly.
+          schema:
+            $ref: "#/components/schemas/ArtifactId"
+        - name: Content-Type
+          in: header
+          required: true
+          description: The media type of the bytes; stored exactly as sent.
+          schema:
+            type: string
+            maxLength: 255
+        - name: Content-Length
+          in: header
+          required: false
+          description: The size of the body. Over the type's limit → `413` before the body is read.
+          schema:
+            type: integer
+            minimum: 0
+        - name: Content-Digest
+          in: header
+          required: false
+          description: |
+            RFC 9530: a `sha-256` member is the expected digest of the body (`422` on mismatch);
+            members of other algorithms are ignored.
+          schema:
+            type: string
+          example: "sha-256=:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=:"
+        - name: Content-Encoding
+          in: header
+          required: false
+          description: Only `identity`; anything else is `415`.
+          schema:
+            type: string
+            const: identity
+      requestBody:
+        required: true
+        description: The raw bytes of the artifact, at most the size limit of its type.
+        content:
+          "*/*":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: |
+            Nothing new was recorded (the same bytes again under the same id, or the same evidence
+            again): an identical re-upload. Nothing was written.
+          headers:
+            Location:
+              description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+              required: true
+              schema:
+                type: string
+                pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactMetadata"
+        "201":
+          description: |
+            Something new was recorded: new bytes, or a new id for bytes the catalogue already
+            holds with the same artifact type and media type.
+          headers:
+            Location:
+              description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+              required: true
+              schema:
+                type: string
+                pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactMetadata"
+        "400":
+          description: |
+            `MISSING_PARAMETER`: `artifactType`, or `id` for a type other than `evidence`, is
+            missing. `INVALID_ARTIFACT_TYPE`: `artifactType` is given twice or not one of the nine
+            artifact types. `INVALID_ARTIFACT_ID`: `id` is given twice or is not an absolute URI of at
+            most 2048 characters. `ID_NOT_ALLOWED`: an `id` for `evidence`. `INVALID_CONTENT_DIGEST`:
+            `Content-Digest` is not a valid RFC 9530 dictionary, or its `sha-256` member is not a
+            32-byte byte sequence. `UPLOAD_INCOMPLETE`: the upload broke off (usually nobody receives
+            this answer); nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [MISSING_PARAMETER, INVALID_ARTIFACT_TYPE, INVALID_ARTIFACT_ID, ID_NOT_ALLOWED, INVALID_CONTENT_DIGEST, UPLOAD_INCOMPLETE]
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          description: |
+            `PUBLISHER_ROLE_REQUIRED`: the token is valid but has no publisher role.
+            `ID_OWNED_BY_ANOTHER_PUBLISHER`: the id belongs to another publisher. `ID_WITHOUT_OWNER`:
+            the id was stored before ownership existed and has no owner yet; an operator assigns one.
+            Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 403
+                      code:
+                        enum: [PUBLISHER_ROLE_REQUIRED, ID_OWNED_BY_ANOTHER_PUBLISHER, ID_WITHOUT_OWNER]
+        "409":
+          description: |
+            `CONFLICTING_ID_TYPE`: the id already holds artifacts of another artifact type.
+            `CONFLICTING_DIGEST`: these bytes are already held with another artifact type or another
+            media type (the media type is compared exactly, parameters included). Nothing changed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 409
+                      code:
+                        enum: [CONFLICTING_ID_TYPE, CONFLICTING_DIGEST, ARTIFACT_DELETED]
+        "413":
+          description: |
+            `UPLOAD_TOO_LARGE`: `Content-Length` announces more than the type's size limit (answered
+            before the body is read), or a body without `Content-Length` passed the limit (answered as
+            soon as it does). Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 413
+                      code:
+                        const: UPLOAD_TOO_LARGE
+        "415":
+          description: |
+            `UNSUPPORTED_MEDIA_TYPE`: `Content-Type` is missing, malformed or not on the list of the
+            type. `ACTIVE_CONTENT_NOT_ACCEPTED`: HTML, XHTML, SVG or JavaScript. `UNSUPPORTED_CONTENT_ENCODING`:
+            a `Content-Encoding` other than `identity`. Answered before the body is read.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 415
+                      code:
+                        enum: [UNSUPPORTED_MEDIA_TYPE, ACTIVE_CONTENT_NOT_ACCEPTED, UNSUPPORTED_CONTENT_ENCODING]
+        "422":
+          description: |
+            `ARTIFACT_TYPE_NOT_ACCEPTED`: `report`, `profile` and `definition` are not uploaded
+            here. `DIGEST_MISMATCH`: the bytes do not match the `sha-256` member of `Content-Digest`;
+            nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 422
+                      code:
+                        enum: [ARTIFACT_TYPE_NOT_ACCEPTED, DIGEST_MISMATCH]
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: |
+            `GATEWAY_NOT_CONFIGURED`: no gateway is configured, so uploads are switched off (no
+            `Retry-After`). `GATEWAY_JWKS_UNAVAILABLE`: no usable copy of the gateway's keys.
+            `TOO_MANY_UPLOADS`: all upload slots are in use. `BLOB_STORE_UNAVAILABLE`: the blob store
+            cannot be used; nothing became visible. `TEMPORARY_STORAGE_UNAVAILABLE`: the upload could
+            not be buffered (e.g. the temporary directory is full); nothing was stored. Every code
+            except `GATEWAY_NOT_CONFIGURED` comes with `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying; absent only with `GATEWAY_NOT_CONFIGURED`.
+              schema:
+                type: integer
+                minimum: 1
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 503
+                      code:
+                        enum: [GATEWAY_NOT_CONFIGURED, GATEWAY_JWKS_UNAVAILABLE, TOO_MANY_UPLOADS, BLOB_STORE_UNAVAILABLE, TEMPORARY_STORAGE_UNAVAILABLE]
+  /v1/reports:
+    get:
+      operationId: listReports
+      tags: [search]
+      summary: Find reports by snapshot binding, issuer, definition or a profile's requirements
+      description: |
+        The reports the catalogue holds that match every given filter (AND); without filters,
+        all reports. Results are **candidates** for an evaluation, not admitted evidence: the
+        catalogue never filters on outcomes, values or execution status, so reports whose records
+        are all negative are listed like any other, and it never says that a report is valid,
+        trusted or fit. Evaluators verify, pin and judge what they take.
+
+        Items are ordered newest stored first, then by digest (ascending), in keyset pages:
+        `next` and `Link: <…>; rel="next"` carry an opaque cursor for the same filters; the last
+        page has neither. Values are percent-decoded (UTF-8, `+` stays a plus sign) and compared
+        exactly. A statement matches as in off-core's evaluation (OFF §10.3): equal definition
+        `id` and digest, and `parameters` equal after JCS (key order and whitespace do not
+        matter). No match gives `200` with an empty list.
+
+        Reports withdrawn from search by their publisher are not listed unless
+        `withdrawn=include`; then they are listed like any other, with `withdrawnAt`. A
+        withdrawal is not a revocation and changes no evaluation. A `profile` that is withdrawn
+        still works as a filter; one deleted for a legal reason answers `410`.
+      parameters:
+        - name: assetId
+          in: query
+          required: false
+          description: The subject's `assetId` (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: representationId
+          in: query
+          required: false
+          description: The subject's `representationId` (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: snapshotId
+          in: query
+          required: false
+          description: The subject's `snapshotId` (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: digest
+          in: query
+          required: false
+          description: The `value` of the subject's `sha-256` digest.
+          schema:
+            $ref: "#/components/schemas/HexDigest"
+        - name: digestKind
+          in: query
+          required: false
+          description: |
+            How the subject digest was computed (`content` or `manifest`). Accepted only together
+            with `digest`, because it only qualifies that digest.
+          schema:
+            type: string
+            enum: [content, manifest]
+        - name: issuer
+          in: query
+          required: false
+          description: The credential `issuer`, exactly (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: definition
+          in: query
+          required: false
+          description: |
+            Only reports with at least one record pinning a definition with this `id` (1 to 2048
+            characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: definitionDigest
+          in: query
+          required: false
+          description: Only records pinning the definition with this `sha-256` digest; needs `definition`.
+          schema:
+            $ref: "#/components/schemas/HexDigest"
+        - name: parameters
+          in: query
+          required: false
+          description: |
+            A JSON object: only records pinning `definition` whose `parameters` equal it after
+            JCS; needs `definition`.
+          schema:
+            type: string
+            minLength: 2
+        - name: profile
+          in: query
+          required: false
+          description: |
+            The `id` of a profile the catalogue holds; needs `profileDigest`. Only reports with
+            at least one record matching a statement of the profile's requirements are listed,
+            each with `matches`: the ids of the requirements it has matching records for.
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: profileDigest
+          in: query
+          required: false
+          description: The digest of that profile; needs `profile`.
+          schema:
+            $ref: "#/components/schemas/HexDigest"
+        - name: limit
+          in: query
+          required: false
+          description: Page size, 1 to 1000.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - $ref: "#/components/parameters/Withdrawn"
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the `next` link of the previous page, for the same filters.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One page of candidate reports.
+          headers:
+            Link:
+              description: '`<url>; rel="next"` when there is a next page; absent on the last page.'
+              schema:
+                type: string
+                pattern: '^<[^>]+>; rel="next"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSearchPage"
+        "400":
+          description: |
+            `INVALID_FILTER` (`assetId`, `representationId`, `snapshotId` empty, repeated or
+            longer than 2048 characters), `INVALID_ISSUER`, `INVALID_ARTIFACT_ID` (`definition`,
+            `profile`), `INVALID_DIGEST` (`digest`, `definitionDigest`, `profileDigest` not 64
+            lowercase hex characters, or repeated), `INVALID_DIGEST_KIND`, `INVALID_PARAMETERS`
+            (not a JSON object), `MISSING_PARAMETER` (`digestKind` without `digest`, `parameters`
+            or `definitionDigest` without `definition`, `profile` without `profileDigest` or the
+            reverse), `INVALID_WITHDRAWN` (not `exclude` or `include`, or repeated),
+            `INVALID_LIMIT`, `INVALID_CURSOR` (repeated, malformed or made for other filters,
+            including another `withdrawn` value).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [INVALID_FILTER, INVALID_ISSUER, INVALID_ARTIFACT_ID, INVALID_DIGEST, INVALID_DIGEST_KIND, INVALID_PARAMETERS, MISSING_PARAMETER, INVALID_WITHDRAWN, INVALID_LIMIT, INVALID_CURSOR]
+        "404":
+          description: "`PROFILE_NOT_FOUND`: the catalogue holds no profile with this `profile` and `profileDigest`."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 404
+                      code:
+                        const: PROFILE_NOT_FOUND
+        "410":
+          $ref: "#/components/responses/ArtifactDeleted"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: ingestReport
+      tags: [reports]
+      summary: Publish one signed report (raw JWS)
+      description: |
+        The request body is one report: a JWS Compact Serialization (`application/vc+jwt`) of a
+        fitness report credential (OFF 0.3 §6.1, §8.1), at most 1 MiB, stored exactly as received
+        as artifact type `report` under the credential `id`, with the media type
+        `application/vc+jwt`. Any publisher may publish a report of any issuer (relay); report ids
+        have no owner.
+
+        Before the body is read: gateway token (`503`, `401`), publisher role (`403`),
+        `Content-Encoding` (`415`), `Content-Type` (`415`; exactly `application/vc+jwt`, compared
+        case-insensitively, no parameters), `Content-Length` (`413`), `Content-Digest` (`400`).
+
+        Bytes the catalogue already holds as a report are answered with `200` at once: nothing is
+        checked again, written or fetched. New bytes are checked by off-core's `ReportVerifier`
+        with the key the issuer publishes: the credential's `issuer` URI is fetched over HTTPS as
+        a JWKS (`application/jwk-set+json` or `application/json`), and only the EC P-256 key whose
+        `kid` equals the JWS `kid` exactly is used; no other URL, never a key from the report.
+        Issuer JWKS are cached for 10 minutes per issuer (at most 1,000 issuers); an unknown `kid`
+        causes one refetch; an issuer is fetched at most once every 30 seconds.
+
+        The catalogue checks exactly what off-core checks, nothing that belongs to an evaluator
+        (validity period, freshness, trust). A stored report is a candidate, never a verdict.
+
+        Two reports of the same `issuer` and `id` whose payloads differ after JCS (RFC 8785) are an
+        equivocation (OFF §10.2): every variant is kept, and all of them carry
+        `report.equivocation: true` in their metadata.
+      security:
+        - gatewayToken: []
+      parameters:
+        - name: Content-Type
+          in: header
+          required: true
+          description: Exactly `application/vc+jwt` (case-insensitive), without parameters.
+          schema:
+            type: string
+        - name: Content-Length
+          in: header
+          required: false
+          description: The size of the body. Over 1048576 → `413` before the body is read.
+          schema:
+            type: integer
+            minimum: 0
+        - name: Content-Digest
+          in: header
+          required: false
+          description: |
+            RFC 9530: a `sha-256` member is the expected digest of the body (`422` on mismatch);
+            members of other algorithms are ignored.
+          schema:
+            type: string
+        - name: Content-Encoding
+          in: header
+          required: false
+          description: Only `identity`; anything else is `415`.
+          schema:
+            type: string
+            const: identity
+      requestBody:
+        required: true
+        description: The JWS bytes, at most 1048576. Never trimmed or changed.
+        content:
+          application/vc+jwt:
+            schema:
+              type: string
+              maxLength: 1048576
+      responses:
+        "200":
+          description: The same bytes are already held as a report. Nothing was checked, written or fetched.
+          headers:
+            Location:
+              description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+              required: true
+              schema:
+                type: string
+                pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportMetadata"
+        "201":
+          description: A new digest was stored under the credential `id` (also a re-signed report).
+          headers:
+            Location:
+              description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+              required: true
+              schema:
+                type: string
+                pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportMetadata"
+        "400":
+          description: |
+            `INVALID_CONTENT_DIGEST`: `Content-Digest` is not a valid RFC 9530 dictionary, or its
+            `sha-256` member is not a 32-byte byte sequence. `UPLOAD_INCOMPLETE`: the upload broke
+            off; nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [INVALID_CONTENT_DIGEST, UPLOAD_INCOMPLETE]
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          description: "`PUBLISHER_ROLE_REQUIRED`: the token is valid but has no publisher role."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 403
+                      code:
+                        const: PUBLISHER_ROLE_REQUIRED
+        "409":
+          description: |
+            `CONFLICTING_ID_TYPE`: the credential `id` already holds artifacts of another artifact
+            type. `CONFLICTING_DIGEST`: these bytes are already held with another artifact type or
+            media type. Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 409
+                      code:
+                        enum: [CONFLICTING_ID_TYPE, CONFLICTING_DIGEST, ARTIFACT_DELETED]
+        "413":
+          description: |
+            `UPLOAD_TOO_LARGE`: `Content-Length` announces more than 1048576 bytes (answered before
+            the body is read), or a body without `Content-Length` passed that limit (answered as soon
+            as it does). Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 413
+                      code:
+                        const: UPLOAD_TOO_LARGE
+        "415":
+          description: |
+            `UNSUPPORTED_MEDIA_TYPE`: `Content-Type` is not exactly `application/vc+jwt` (parameters
+            are refused). `UNSUPPORTED_CONTENT_ENCODING`: a `Content-Encoding` other than
+            `identity`. Answered before the body is read.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 415
+                      code:
+                        enum: [UNSUPPORTED_MEDIA_TYPE, UNSUPPORTED_CONTENT_ENCODING]
+        "422":
+          description: |
+            `REPORT_REJECTED`: off-core's `ReportVerifier` refused the JWS or the credential; its
+            violations are in `violations`, unchanged (e.g. `MALFORMED_JWS`, `INVALID_HEADER`,
+            `UNSUPPORTED_ALGORITHM`, a structure violation with its JSON Pointer,
+            `INVALID_SIGNATURE`, `UNKNOWN_KEY` when the issuer's JWKS has no EC P-256 key with the
+            `kid`). `ISSUER_JWKS_UNUSABLE`: the issuer URI publishes no usable JWKS (`404`, `410`
+            or another refusing status, not a JWKS media type, not a JSON object with a `keys`
+            array, two keys with the same `kid`, private key members, larger than the size limit,
+            too many redirects, not HTTPS, an issuer URI longer than 2048 characters, or an address
+            the network controls block).
+            `REPORT_ID_NOT_ACCEPTED`: the credential `id` is longer than 2048 characters.
+            `DIGEST_MISMATCH`: the bytes do not match `Content-Digest`. Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 422
+                      code:
+                        enum: [REPORT_REJECTED, ISSUER_JWKS_UNUSABLE, REPORT_ID_NOT_ACCEPTED, DIGEST_MISMATCH]
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: |
+            `GATEWAY_NOT_CONFIGURED`: no gateway is configured, so publishing is switched off (no
+            `Retry-After`). `GATEWAY_JWKS_UNAVAILABLE`: no usable copy of the gateway's keys.
+            `ISSUER_JWKS_UNAVAILABLE`: the issuer's JWKS could not be fetched right now (time limit,
+            connection or TLS failure, `5xx`, `429`). Every code except `GATEWAY_NOT_CONFIGURED`
+            comes with `Retry-After`. Nothing was stored.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying; absent only with `GATEWAY_NOT_CONFIGURED`.
+              schema:
+                type: integer
+                minimum: 1
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 503
+                      code:
+                        enum: [GATEWAY_NOT_CONFIGURED, GATEWAY_JWKS_UNAVAILABLE, ISSUER_JWKS_UNAVAILABLE]
+  /v1/reports/search:
+    post:
+      operationId: searchReports
+      tags: [search]
+      summary: Find reports by a list of statements
+      description: |
+        A public read with a body: it writes nothing and needs no token (the one exception to
+        "writes need the gateway token"). The body lists 1 to 1000 statements (definition
+        `ArtifactRef` and `parameters`) and may add the binding filters, `issuer`, `limit` and
+        `cursor`; unknown members are refused. Only reports with at least one record matching
+        a statement are listed (all filters must hold), each with `matches`: the indexes of the
+        statements it has matching records for.
+
+        Results are **candidates** for an evaluation, not admitted evidence; outcomes are never
+        read or filtered on. Order and paging as in `GET /v1/reports`; the next page is asked
+        for by sending the same body with `cursor` set to `next`.
+
+        `Content-Type` must be `application/json` (optionally `charset=utf-8`) and
+        `Content-Encoding` only `identity` (otherwise `415`); a body over 256 KiB is `413`.
+
+        Withdrawn reports are not listed unless `"withdrawn": "include"`, as in
+        `GET /v1/reports`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportSearchBody"
+      responses:
+        "200":
+          description: One page of candidate reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSearchPostPage"
+        "400":
+          description: |
+            `INVALID_SEARCH`: the body is not a strict JSON object, has an unknown member, a
+            statement that is not a valid `ArtifactRef` and `parameters` object, no or more than
+            1000 statements, an invalid filter, `limit` or a cursor made for another body; every
+            problem is listed in `violations`. `UPLOAD_INCOMPLETE`: the body broke off.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [INVALID_SEARCH, UPLOAD_INCOMPLETE]
+        "413":
+          description: "`UPLOAD_TOO_LARGE`: the body is larger than 256 KiB."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 413
+                      code:
+                        const: UPLOAD_TOO_LARGE
+        "415":
+          description: "`UNSUPPORTED_MEDIA_TYPE` (not `application/json`) or `UNSUPPORTED_CONTENT_ENCODING`."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 415
+                      code:
+                        enum: [UNSUPPORTED_MEDIA_TYPE, UNSUPPORTED_CONTENT_ENCODING]
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/issuers:
+    get:
+      operationId: listIssuers
+      tags: [issuers]
+      summary: The issuer directory
+      description: |
+        The issuers that have reports in the catalogue, sorted by issuer URI in byte order, in
+        keyset pages. An issuer appears with its first stored report and is never registered,
+        edited or removed through the API. The directory lists issuers for findability: being
+        listed implies no trust, validity or fitness. Evaluators confirm an issuer's keys out of
+        band before they pin them.
+
+        `issuer` finds exactly one issuer, `prefix` every issuer whose URI starts with the given
+        string; both are percent-decoded (UTF-8, `+` stays a plus sign) and compared exactly. They
+        cannot be combined. No match gives an empty list.
+      parameters:
+        - name: issuer
+          in: query
+          required: false
+          description: Exactly this issuer URI (an absolute URI, at most 2048 characters).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        - name: prefix
+          in: query
+          required: false
+          description: Every issuer whose URI starts with this string (at most 2048 characters).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        - name: limit
+          in: query
+          required: false
+          description: Page size, 1 to 1000.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the `next` link of the previous page, for the same filter.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One page of the directory.
+          headers:
+            Link:
+              description: '`<url>; rel="next"` when there is a next page; absent on the last page.'
+              schema:
+                type: string
+                pattern: '^<[^>]+>; rel="next"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuerPage"
+              example:
+                items:
+                  - issuer: https://issuer.example/jwks
+                    jwksUrl: https://issuer.example/jwks
+                    firstReportAt: "2026-11-02T09:15:00.123456Z"
+                    lastReportAt: "2026-12-06T12:00:00Z"
+                    reportCount: 2
+                    kids:
+                      - kid: https://issuer.example/keys/2
+                        firstReportAt: "2026-12-06T12:00:00Z"
+                        lastReportAt: "2026-12-06T12:00:00Z"
+                      - kid: https://issuer.example/keys/1
+                        firstReportAt: "2026-11-02T09:15:00.123456Z"
+                        lastReportAt: "2026-11-02T09:15:00.123456Z"
+                    kidsTruncated: false
+                next: /v1/issuers?limit=1&cursor=aTEuMGEx
+        "400":
+          description: "`issuer` and `prefix` together; `issuer` empty, repeated, longer than 2048 characters or not an absolute URI; `prefix` empty, repeated or longer than 2048 characters; `limit` outside 1 to 1000; or the cursor repeated, malformed or made for other filters."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [CONFLICTING_FILTERS, INVALID_ISSUER, INVALID_PREFIX, INVALID_LIMIT, INVALID_CURSOR]
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions:
+    get:
+      operationId: listDefinitions
+      tags: [search]
+      summary: List assertion definitions
+      description: |
+        The assertion definitions the catalogue holds, every held version, sorted by `id` in byte
+        order, then by `storedAt` and digest, in keyset pages. `kind` and `prefix` (the start of
+        the `id`, percent-decoded as UTF-8, `+` stays a plus sign, compared exactly) combine with
+        AND; without filters every definition is listed. Withdrawn definitions are left out unless
+        `withdrawn=include`. No match gives an empty list. Being listed says nothing about a
+        definition's validity or fitness.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: The definition `kind`.
+          schema:
+            type: string
+            enum: [test, measurement]
+        - name: prefix
+          in: query
+          required: false
+          description: Every definition whose `id` starts with this string (1 to 2048 characters).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        - $ref: "#/components/parameters/Withdrawn"
+        - name: limit
+          in: query
+          required: false
+          description: Page size, 1 to 1000.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the `next` link of the previous page, for the same filters.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One page of definitions.
+          headers:
+            Link:
+              description: '`<url>; rel="next"` when there is a next page; absent on the last page.'
+              schema:
+                type: string
+                pattern: '^<[^>]+>; rel="next"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionListPage"
+              example:
+                items:
+                  - id: https://defs.example.org/off/attribute-completeness/1.0
+                    digest:
+                      algorithm: sha-256
+                      value: 9e2efca934af8ac63cd33de17381b3641b0ef24031fb6eeb06e216d3099e282d
+                    href: /artifacts/sha256/9e2efca934af8ac63cd33de17381b3641b0ef24031fb6eeb06e216d3099e282d
+                    version: 1.0.0
+                    name: Share of features with a value for an attribute
+                    kind: measurement
+                next: /v1/definitions?limit=1&cursor=ZDEuMTc4
+        "400":
+          description: |
+            `INVALID_FILTER` (`kind` not `test` or `measurement`, or repeated), `INVALID_PREFIX`
+            (`prefix` empty, repeated or longer than 2048 characters), `INVALID_WITHDRAWN`,
+            `INVALID_LIMIT`, `INVALID_CURSOR` (repeated, malformed or made for other filters).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [INVALID_FILTER, INVALID_PREFIX, INVALID_WITHDRAWN, INVALID_LIMIT, INVALID_CURSOR]
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: publishDefinition
+      tags: [publication]
+      summary: Publish one assertion definition
+      description: |
+        The request body is one `AssertionDefinition` document (OFF 0.3 §7.1), stored exactly as
+        received under its SHA-256 digest, as artifact type `definition` under the document's
+        `id`, with the media type `application/json`. off-core reads the document with its strict
+        JSON rules and compiles its `parameterSchema` (JSON Schema draft 2020-12, no external
+        `$ref`). The catalogue makes no claims about validity, trust or fitness.
+
+        An `id` + `version` names exactly one digest: other bytes under a held version (also
+        when they differ only in formatting) are `409 VERSION_TAKEN`; the same bytes again are
+        `200`. Versions are opaque strings, compared exactly, without ordering. The first
+        publisher of an id owns it; only the owner adds versions.
+
+        The order of checks: gateway token (`503`, `401`) and publisher role (`403`) before the
+        body is read; `Content-Encoding` and `Content-Type` (`415`), `Content-Length` (`413`) and
+        `Content-Digest` (`400`), also before the body is read; then the body (`413` as soon as
+        it passes 1 MiB, `400 UPLOAD_INCOMPLETE` if it breaks off) and its digest (`422`); the
+        off-core checks of the document (`422`); `version` and `id` length (`422`); the owner and
+        artifact type of the id (`403`, `409`); a version already held with other bytes (`409`); then the store.
+      security:
+        - gatewayToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublicationContentType"
+        - $ref: "#/components/parameters/PublicationContentLength"
+        - $ref: "#/components/parameters/PublicationContentDigest"
+        - $ref: "#/components/parameters/PublicationContentEncoding"
+      requestBody:
+        required: true
+        description: The raw JSON bytes of the `AssertionDefinition` document, at most 1 MiB (1048576 bytes).
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          $ref: "#/components/responses/PublicationUnchanged"
+        "201":
+          $ref: "#/components/responses/PublicationStored"
+        "400":
+          $ref: "#/components/responses/PublicationBadRequest"
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          $ref: "#/components/responses/PublicationForbidden"
+        "409":
+          $ref: "#/components/responses/PublicationConflict"
+        "413":
+          $ref: "#/components/responses/PublicationTooLarge"
+        "415":
+          $ref: "#/components/responses/PublicationUnsupportedMediaType"
+        "422":
+          description: |
+            `INVALID_DEFINITION`: off-core refuses the definition, its structure or a
+            `parameterSchema` that does not compile (e.g. `INVALID_SCHEMA`,
+            `UNRESOLVABLE_SCHEMA_REFERENCE` for an external `$ref`, a strict-JSON error such as a
+            duplicate member name, a byte order mark or a trailing comma, or `INVALID_ENUM_VALUE`
+            for a document of another `type`); `violations` lists off-core's violations unchanged.
+            `VERSION_TOO_LONG`: `version` has more than 255 characters. `ID_NOT_ACCEPTED`: `id` has
+            more than 2048 characters or is not an RFC 3986 absolute URI. `DIGEST_MISMATCH`: the
+            bytes do not match the `sha-256` member of `Content-Digest`.
+            Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 422
+                      code:
+                        enum: [DIGEST_MISMATCH, INVALID_DEFINITION, VERSION_TOO_LONG, ID_NOT_ACCEPTED]
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/GatewayUnavailable"
+  /v1/profiles:
+    get:
+      operationId: listProfiles
+      tags: [search]
+      summary: Find profiles by purpose or definition
+      description: |
+        The profiles the catalogue holds whose `purpose.id` equals `purpose` and/or that have a
+        requirement pinning `definition` (with `definitionDigest`: exactly that digest); filters
+        combine with AND, without filters all profiles. Every held version is listed; there is
+        no "latest version". Order, paging and errors as in `GET /v1/reports`. Being listed says
+        nothing about a profile's validity or fitness.
+      parameters:
+        - name: purpose
+          in: query
+          required: false
+          description: The profile's `purpose.id`, exactly (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: definition
+          in: query
+          required: false
+          description: A definition `id` a requirement pins (1 to 2048 characters).
+          schema:
+            $ref: "#/components/schemas/FilterValue"
+        - name: definitionDigest
+          in: query
+          required: false
+          description: The `sha-256` digest of that definition; needs `definition`.
+          schema:
+            $ref: "#/components/schemas/HexDigest"
+        - name: limit
+          in: query
+          required: false
+          description: Page size, 1 to 1000.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - $ref: "#/components/parameters/Withdrawn"
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the `next` link of the previous page, for the same filters.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One page of profiles.
+          headers:
+            Link:
+              description: '`<url>; rel="next"` when there is a next page; absent on the last page.'
+              schema:
+                type: string
+                pattern: '^<[^>]+>; rel="next"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileSearchPage"
+        "400":
+          description: |
+            `INVALID_FILTER` (`purpose`), `INVALID_ARTIFACT_ID` (`definition`), `INVALID_DIGEST`
+            (`definitionDigest`), `MISSING_PARAMETER` (`definitionDigest` without `definition`),
+            `INVALID_WITHDRAWN`, `INVALID_LIMIT`, `INVALID_CURSOR` (also a cursor made with another
+            `withdrawn` value).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 400
+                      code:
+                        enum: [INVALID_FILTER, INVALID_ARTIFACT_ID, INVALID_DIGEST, MISSING_PARAMETER, INVALID_WITHDRAWN, INVALID_LIMIT, INVALID_CURSOR]
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: publishProfile
+      tags: [publication]
+      summary: Publish one fitness profile
+      description: |
+        The request body is one `FitnessProfile` document (OFF 0.3 §5.1), stored exactly as
+        received under its SHA-256 digest, as artifact type `profile` under the document's `id`,
+        with the media type `application/json`. off-core reads the document with its strict JSON
+        rules. Every requirement's `statement.definition` must name a definition the catalogue
+        holds with exactly that `id` + digest (publish the definitions first), and off-core
+        checks each requirement against it: `parameters` against the `parameterSchema`, the
+        expected value's type and unit (an expected value outside the definition's `range` is
+        not refused). The catalogue makes no claims about validity, trust or fitness.
+
+        Versions and ownership as for definitions.
+
+        The order of checks: gateway token (`503`, `401`) and publisher role (`403`) before the
+        body is read; `Content-Encoding` and `Content-Type` (`415`), `Content-Length` (`413`) and
+        `Content-Digest` (`400`), also before the body is read; then the body (`413` as soon as
+        it passes 1 MiB, `400 UPLOAD_INCOMPLETE` if it breaks off) and its digest (`422`); the
+        off-core checks of the document (`422`); `version` and `id` length (`422`); the owner and
+        artifact type of the id (`403`, `409`); a version already held with other bytes (`409`); the pinned definitions and the requirement check (`422`); then the store.
+      security:
+        - gatewayToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublicationContentType"
+        - $ref: "#/components/parameters/PublicationContentLength"
+        - $ref: "#/components/parameters/PublicationContentDigest"
+        - $ref: "#/components/parameters/PublicationContentEncoding"
+      requestBody:
+        required: true
+        description: The raw JSON bytes of the `FitnessProfile` document, at most 1 MiB (1048576 bytes).
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          $ref: "#/components/responses/PublicationUnchanged"
+        "201":
+          $ref: "#/components/responses/PublicationStored"
+        "400":
+          $ref: "#/components/responses/PublicationBadRequest"
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "403":
+          $ref: "#/components/responses/PublicationForbidden"
+        "409":
+          $ref: "#/components/responses/PublicationConflict"
+        "413":
+          $ref: "#/components/responses/PublicationTooLarge"
+        "415":
+          $ref: "#/components/responses/PublicationUnsupportedMediaType"
+        "422":
+          description: |
+            `INVALID_PROFILE`: off-core refuses the profile, its structure (e.g. `MISSING_MEMBER`
+            for a missing `purpose`, `DUPLICATE_LOCAL_ID` for requirement ids used twice,
+            extension members off-core does not accept, strict-JSON errors) or its requirements
+            against the pinned definitions (`SCHEMA_VIOLATION` at
+            `/requirements/<i>/statement/parameters…`, `VALUE_TYPE_MISMATCH` or `UNIT_MISMATCH` at
+            `/requirements/<i>/condition/expected`), for all requirements; `violations` lists
+            off-core's violations unchanged. `UNRESOLVED_DEFINITION`: a requirement pins a
+            definition the catalogue does not hold with that exact `id` + digest (unknown, held
+            under another id, held as another artifact type, or another version of the id);
+            `violations` has one entry per such requirement at
+            `/requirements/<i>/statement/definition`. `DEFINITION_WITHDRAWN`: a requirement of a
+            new profile pins a definition its publisher withdrew from search; `violations` has one
+            entry per such requirement at `/requirements/<i>/statement/definition` (an identical
+            re-publish of a stored profile is answered `200` as before). `VERSION_TOO_LONG`,
+            `ID_NOT_ACCEPTED`, `DIGEST_MISMATCH`: as for definitions.
+            Nothing was stored.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ProblemNoStore"
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      status:
+                        const: 422
+                      code:
+                        enum: [DIGEST_MISMATCH, INVALID_PROFILE, UNRESOLVED_DEFINITION, DEFINITION_WITHDRAWN, VERSION_TOO_LONG, ID_NOT_ACCEPTED]
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/GatewayUnavailable"
+  /v1/publisher:
+    get:
+      operationId: getPublisher
+      tags: [publishers]
+      summary: Check the caller's gateway token
+      description: |
+        Checks the gateway token like every authenticated endpoint and names the caller: its
+        `sub`, whether the token carries the publisher role (a valid token without it still gets
+        `200`) and its public label, if the gateway sends one. The answer is never cached.
+
+        A token is accepted only if it is a compact JWS with `alg` `ES256` or `RS256` and a `kid`
+        of the gateway's JWKS, without `crit`, `jku`, `jwk`, `x5u` or `x5c`, its signature
+        verifies, `iss` and `aud` match the configuration, `exp` is present and not past and
+        `nbf` (if present) not in the future (60 s tolerance), and `sub` is a non-empty string of
+        at most 255 characters. Every refusal is the same `401`, whatever check failed.
+      security:
+        - gatewayToken: []
+      responses:
+        "200":
+          description: The token is valid.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublisherCheck"
+              example:
+                sub: 0b7e5c4e-6f1a-4d1e-9a51-3f0f5c2d8a11
+                publisher: true
+                label: Example Fitness Lab
+        "401":
+          $ref: "#/components/responses/AuthenticationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/GatewayUnavailable"
+components:
+  securitySchemes:
+    gatewayToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        A JWT signed by the gateway of the combined deployment (`ES256` or `RS256`), sent as
+        `Authorization: Bearer <token>`; never in the query string or a cookie. The publisher
+        role is one configurable claim (default `roles` containing `ofc:publish`).
+    healthToken:
+      type: http
+      scheme: bearer
+      description: |
+        The health token of the deployment, sent as `Authorization: Bearer <token>`. The OFC reads
+        it from the file named by `HEALTH_TOKEN_FILE`, never from an environment variable.
+  parameters:
+    Withdrawn:
+      name: withdrawn
+      in: query
+      required: false
+      description: |
+        `exclude` (default) hides items their publisher withdrew from search; `include` lists them
+        like any other, each with `withdrawnAt`. A withdrawal is not a revocation. A cursor is
+        valid only with the value it was made with.
+      schema:
+        type: string
+        enum: [exclude, include]
+        default: exclude
+    PathDigest:
+      name: hex
+      in: path
+      required: true
+      description: SHA-256 digest, exactly 64 lowercase hexadecimal characters.
+      schema:
+        $ref: "#/components/schemas/HexDigest"
+    QueryId:
+      name: id
+      in: query
+      required: true
+      description: |
+        Artifact id: an absolute URI of at most 2048 characters, percent-encoded as a query
+        value (RFC 3986; `+` is a plus sign, not a space). The decoded value is compared exactly.
+      schema:
+        $ref: "#/components/schemas/ArtifactId"
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: The ETag of a cached copy; a match gives `304`.
+      schema:
+        type: string
+    PublicationContentType:
+      name: Content-Type
+      in: header
+      required: true
+      description: |
+        `application/json` (compared case-insensitively); the only parameter allowed is
+        `charset=utf-8`. Anything else is `415`. The stored media type is always
+        `application/json`.
+      schema:
+        type: string
+    PublicationContentLength:
+      name: Content-Length
+      in: header
+      required: false
+      description: The size of the body. Over 1 MiB (1048576 bytes) → `413` before the body is read.
+      schema:
+        type: integer
+        minimum: 0
+    PublicationContentDigest:
+      name: Content-Digest
+      in: header
+      required: false
+      description: |
+        RFC 9530: a `sha-256` member is the expected digest of the body (`422 DIGEST_MISMATCH`
+        on mismatch); members of other algorithms are ignored; an invalid header is `400`.
+      schema:
+        type: string
+    PublicationContentEncoding:
+      name: Content-Encoding
+      in: header
+      required: false
+      description: Only `identity`; anything else is `415`.
+      schema:
+        type: string
+        const: identity
+  responses:
+    PublicationUnchanged:
+      description: |
+        The same bytes are already held under their id and version: an identical re-publish.
+        Nothing was written; same `Location` and body as the first answer.
+      headers:
+        Location:
+          description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+          required: true
+          schema:
+            type: string
+            pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+        Cache-Control:
+          $ref: "#/components/headers/PrivateNoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactMetadata"
+    PublicationStored:
+      description: |
+        The document was stored: a new version, or the first version of a new id (the caller
+        now owns the id). The metadata carries the `definition` or `profile` object.
+      headers:
+        Location:
+          description: The metadata URL of the digest, `/v1/artifacts/sha256/<hex>` (absolute with `OFC_PUBLIC_BASE_URL`).
+          required: true
+          schema:
+            type: string
+            pattern: "/v1/artifacts/sha256/[0-9a-f]{64}$"
+        Cache-Control:
+          $ref: "#/components/headers/PrivateNoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactMetadata"
+    PublicationBadRequest:
+      description: |
+        `INVALID_CONTENT_DIGEST`: `Content-Digest` is not a valid RFC 9530 dictionary, or its
+        `sha-256` member is not a 32-byte byte sequence. `UPLOAD_INCOMPLETE`: the body broke off
+        (usually nobody receives this answer). Nothing was stored.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 400
+                  code:
+                    enum: [INVALID_CONTENT_DIGEST, UPLOAD_INCOMPLETE]
+    PublicationForbidden:
+      description: |
+        `PUBLISHER_ROLE_REQUIRED`: the token is valid but has no publisher role (the body is not
+        read). `ID_OWNED_BY_ANOTHER_PUBLISHER`: the document's id belongs to another publisher
+        (also for bytes identical to a held version). `ID_WITHOUT_OWNER`: the id was stored
+        before ownership existed and has no owner yet; an operator assigns one. Nothing was
+        stored.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 403
+                  code:
+                    enum: [PUBLISHER_ROLE_REQUIRED, ID_OWNED_BY_ANOTHER_PUBLISHER, ID_WITHOUT_OWNER]
+    PublicationConflict:
+      description: |
+        `VERSION_TAKEN`: the document's `id` + `version` is already held with other bytes (also
+        when they differ only in formatting, and for the loser of two parallel first
+        publications); publish a new version. `CONFLICTING_ID_TYPE`: the id already holds
+        artifacts of another artifact type (e.g. a definition id used for a profile).
+        `CONFLICTING_DIGEST`: these exact bytes are already held as another artifact type.
+        `ARTIFACT_DELETED`: these bytes were deleted for a legal reason (with `deletedAt` and
+        `reason`); they are not stored again while the deletion stands. Nothing was stored.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 409
+                  code:
+                    enum: [VERSION_TAKEN, CONFLICTING_ID_TYPE, CONFLICTING_DIGEST, ARTIFACT_DELETED]
+    PublicationTooLarge:
+      description: |
+        `UPLOAD_TOO_LARGE`: `Content-Length` announces more than 1 MiB (answered before the body
+        is read), or a body without `Content-Length` passed 1 MiB (answered as soon as it does).
+        Nothing was stored.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 413
+                  code:
+                    const: UPLOAD_TOO_LARGE
+    PublicationUnsupportedMediaType:
+      description: |
+        `UNSUPPORTED_MEDIA_TYPE`: `Content-Type` is missing, not `application/json`, or has a
+        parameter other than `charset=utf-8`. `UNSUPPORTED_CONTENT_ENCODING`: a
+        `Content-Encoding` other than `identity`. Answered before the body is read.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 415
+                  code:
+                    enum: [UNSUPPORTED_MEDIA_TYPE, UNSUPPORTED_CONTENT_ENCODING]
+    ArtifactBytes:
+      description: The exact stored bytes (no body for `HEAD`).
+      headers:
+        Content-Type:
+          description: The media type recorded at the first store.
+          required: true
+          schema:
+            type: string
+        Content-Length:
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        ETag:
+          $ref: "#/components/headers/ETag"
+        Repr-Digest:
+          description: SHA-256 digest of the bytes (RFC 9530).
+          required: true
+          schema:
+            type: string
+            pattern: '^sha-256=:[A-Za-z0-9+/]{43}=:$'
+        Cache-Control:
+          $ref: "#/components/headers/Immutable"
+        X-Content-Type-Options:
+          $ref: "#/components/headers/NoSniff"
+        Content-Security-Policy:
+          $ref: "#/components/headers/Sandbox"
+        Accept-Ranges:
+          description: Byte ranges are not supported.
+          required: true
+          schema:
+            type: string
+            const: none
+      content:
+        "*/*":
+          schema:
+            type: string
+            format: binary
+    NotModified:
+      description: The `If-None-Match` ETag matches; no body.
+      headers:
+        ETag:
+          $ref: "#/components/headers/ETag"
+        Cache-Control:
+          $ref: "#/components/headers/Immutable"
+    WithdrawalForbidden:
+      description: |
+        `PUBLISHER_ROLE_REQUIRED`: the token is valid but has no publisher role.
+        `WITHDRAWAL_NOT_PERMITTED`: the caller is not the publisher who first stored this
+        `report` or `evidence`, or does not own every id this digest of another type is held
+        under. Nothing changed.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 403
+                  code:
+                    enum: [PUBLISHER_ROLE_REQUIRED, WITHDRAWAL_NOT_PERMITTED]
+    InvalidDigest:
+      description: The path digest is not exactly 64 lowercase hexadecimal characters.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 400
+                  code:
+                    const: INVALID_DIGEST
+    ArtifactDeleted:
+      description: |
+        `ARTIFACT_DELETED`: the digest was deleted for a legal reason by an operator; only a
+        tombstone remains. `deletedAt` is the time of the deletion, `reason` its category. Never
+        bytes. Evaluators can record why a pinned artifact is unavailable.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - required: [deletedAt, reason]
+                properties:
+                  status:
+                    const: 410
+                  code:
+                    const: ARTIFACT_DELETED
+    ArtifactNotFound:
+      description: The catalogue does not hold the artifact. Never another version.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 404
+                  code:
+                    const: ARTIFACT_NOT_FOUND
+    BytesMissingOrInternal:
+      description: |
+        `ARTIFACT_BYTES_MISSING`: the artifact is recorded but its object is missing from the
+        blob store (logged as `artifact.bytes_missing`). `INTERNAL_ERROR`: an unexpected error.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 500
+                  code:
+                    enum: [ARTIFACT_BYTES_MISSING, INTERNAL_ERROR]
+    InternalError:
+      description: An unexpected error.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 500
+                  code:
+                    const: INTERNAL_ERROR
+    AuthenticationFailed:
+      description: |
+        The token is missing, malformed or refused. The code never says which check failed.
+      headers:
+        WWW-Authenticate:
+          description: The authentication scheme.
+          required: true
+          schema:
+            type: string
+            const: Bearer
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 401
+                  code:
+                    const: AUTHENTICATION_FAILED
+    GatewayUnavailable:
+      description: |
+        `GATEWAY_NOT_CONFIGURED`: this catalogue has no gateway, so authenticated endpoints
+        (writes) are switched off; reads work. `GATEWAY_JWKS_UNAVAILABLE`: there is no copy of
+        the gateway's keys younger than its max age; retry after `Retry-After` seconds.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying; only with `GATEWAY_JWKS_UNAVAILABLE`.
+          schema:
+            type: integer
+            minimum: 1
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 503
+                  code:
+                    enum: [GATEWAY_NOT_CONFIGURED, GATEWAY_JWKS_UNAVAILABLE]
+    BlobStoreUnavailable:
+      description: |
+        The bytes are in the blob store, which is unreachable, does not answer in time or
+        refuses the configured credentials or bucket (logged as `blob_store.unavailable`).
+        Retry later.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        Cache-Control:
+          $ref: "#/components/headers/ProblemNoStore"
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  status:
+                    const: 503
+                  code:
+                    const: BLOB_STORE_UNAVAILABLE
+  headers:
+    NoStore:
+      description: Probe results are never cached.
+      schema:
+        type: string
+        const: no-store
+    HealthNoStore:
+      description: Health answers are never cached.
+      required: true
+      schema:
+        type: string
+        const: no-store
+    ProblemNoStore:
+      description: Problem responses are not cached.
+      required: true
+      schema:
+        type: string
+        const: no-store
+    PrivateNoStore:
+      description: Answers about the caller are never cached.
+      required: true
+      schema:
+        type: string
+        const: no-store
+    ETag:
+      description: Strong ETag from the SHA-256 digest, the quoted 64 hexadecimal characters.
+      required: true
+      schema:
+        type: string
+        pattern: '^"[0-9a-f]{64}"$'
+    Immutable:
+      description: The bytes behind a digest never change.
+      required: true
+      schema:
+        type: string
+        const: public, max-age=31536000, immutable
+    NoSniff:
+      required: true
+      schema:
+        type: string
+        const: nosniff
+    Sandbox:
+      description: Uploaded HTML or SVG can never run on the catalogue's origin.
+      required: true
+      schema:
+        type: string
+        const: sandbox; default-src 'none'
+  schemas:
+    FilterValue:
+      type: string
+      description: An id or URI filter value, compared exactly.
+      minLength: 1
+      maxLength: 2048
+    ArtifactRef:
+      type: object
+      description: A pin of an artifact by `id` and digest.
+      required: [id, digest]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        digest:
+          type: object
+          required: [algorithm, value]
+          additionalProperties: false
+          properties:
+            algorithm:
+              type: string
+            value:
+              type: string
+    SearchStatement:
+      type: object
+      description: |
+        A statement: the definition `ArtifactRef` and the `parameters` (in answers: the JCS text
+        written by off-core, so key order and whitespace may differ from the report's record).
+      required: [definition, parameters]
+      additionalProperties: false
+      properties:
+        definition:
+          $ref: "#/components/schemas/ArtifactRef"
+        parameters:
+          type: object
+    ReportSearchItem:
+      type: object
+      description: |
+        A candidate report: the indexed facts of the stored credential and the distinct
+        statements of its records. It carries no outcome, value, execution status or other
+        summary of results, and never says that the report is valid, trusted or fit.
+      required: [id, digest, href, issuer, kid, equivocation, subject, issuedAt, validFrom, assessmentEndedAt, statements, statementsTruncated]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: The credential `id`.
+        digest:
+          $ref: "#/components/schemas/Digest"
+        href:
+          type: string
+          description: The byte URL of the report (the JWS exactly as stored).
+          pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+        issuer:
+          type: string
+          description: The credential `issuer`.
+        kid:
+          type: string
+          description: The `kid` of the protected header.
+        equivocation:
+          type: boolean
+          description: |
+            True when the catalogue holds another report of the same `issuer` and `id` whose
+            payload differs after JCS (OFF §10.2); every matching variant is listed with `true`.
+        subject:
+          type: object
+          description: The report's `subject` binding.
+          required: [assetId, representationId, snapshotId, digestKind, digest]
+          additionalProperties: false
+          properties:
+            assetId:
+              type: string
+            representationId:
+              type: string
+            snapshotId:
+              type: string
+            digestKind:
+              type: string
+              enum: [content, manifest]
+            digest:
+              type: object
+              required: [algorithm, value]
+              additionalProperties: false
+              properties:
+                algorithm:
+                  type: string
+                value:
+                  type: string
+        issuedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+          description: Absent when the credential has none.
+        assessmentEndedAt:
+          type: string
+          format: date-time
+          description: The assessment's `endedAt`.
+        statements:
+          type: array
+          description: The distinct statements of the report's records, in record order, at most 100.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/SearchStatement"
+        statementsTruncated:
+          type: boolean
+          description: True if the report has more distinct statements than listed.
+        matches:
+          type: array
+          description: |
+            Only in requirement and statement searches: the requirement ids (`profile`) or the
+            statement indexes (`POST /v1/reports/search`) the report has matching records for.
+            A match says that a record exists, never that it passes.
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+                minimum: 0
+        withdrawnAt:
+          $ref: "#/components/schemas/WithdrawnAt"
+    ReportSearchPage:
+      type: object
+      description: One page of candidate reports, newest stored first.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportSearchItem"
+        next:
+          type: string
+          description: The URL of the next page; absent on the last page.
+    ReportSearchPostPage:
+      type: object
+      description: One page of candidate reports, newest stored first.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportSearchItem"
+        next:
+          type: string
+          description: The cursor of the next page, to send as `cursor` in the same body; absent on the last page.
+    ReportSearchBody:
+      type: object
+      required: [statements]
+      additionalProperties: false
+      properties:
+        statements:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/SearchStatement"
+        assetId:
+          $ref: "#/components/schemas/FilterValue"
+        representationId:
+          $ref: "#/components/schemas/FilterValue"
+        snapshotId:
+          $ref: "#/components/schemas/FilterValue"
+        digestKind:
+          type: string
+          enum: [content, manifest]
+          description: Accepted only together with `digest`.
+        digest:
+          $ref: "#/components/schemas/HexDigest"
+        issuer:
+          $ref: "#/components/schemas/FilterValue"
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 100
+        cursor:
+          type: string
+          minLength: 1
+        withdrawn:
+          type: string
+          enum: [exclude, include]
+          default: exclude
+          description: |
+            `include` also lists reports withdrawn from search, with `withdrawnAt`. A cursor is
+            valid only with the value it was made with.
+    ProfileSearchItem:
+      type: object
+      description: A held profile version and the definitions its requirements pin.
+      required: [id, digest, href, version, name, purpose, definitions]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        digest:
+          $ref: "#/components/schemas/Digest"
+        href:
+          type: string
+          description: The byte URL of the profile.
+          pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+        version:
+          type: string
+        name:
+          type: string
+        purpose:
+          type: object
+          required: [id]
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+        definitions:
+          type: array
+          description: The distinct definition `ArtifactRef`s the requirements pin, in requirement order.
+          items:
+            $ref: "#/components/schemas/ArtifactRef"
+        withdrawnAt:
+          $ref: "#/components/schemas/WithdrawnAt"
+    ProfileSearchPage:
+      type: object
+      description: One page of profiles, newest stored first.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileSearchItem"
+        next:
+          type: string
+          description: The URL of the next page; absent on the last page.
+    DefinitionListItem:
+      type: object
+      description: A held assertion definition version.
+      required: [id, digest, href, version, name, kind]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        digest:
+          $ref: "#/components/schemas/Digest"
+        href:
+          type: string
+          description: The byte URL of the definition.
+          pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+        version:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [test, measurement]
+        withdrawnAt:
+          $ref: "#/components/schemas/WithdrawnAt"
+    DefinitionListPage:
+      type: object
+      description: One page of definitions, by id, then storage time and digest.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DefinitionListItem"
+        next:
+          type: string
+          description: The URL of the next page; absent on the last page.
+    ProbeStatus:
+      type: object
+      description: Result of a probe, without details.
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [up, down]
+    HealthStatus:
+      type: object
+      description: |
+        The health of the OFC and each configured component. Says whether a component can be
+        used; never anything about the artifacts it holds.
+      required: [status, version, commit, checks]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [up, degraded, down]
+        version:
+          type: string
+          description: The version the image was built with (`APP_VERSION`).
+        commit:
+          type: string
+          description: The commit the image was built from (`GIT_COMMIT`).
+        checks:
+          type: object
+          description: One entry per configured component, keyed by its name.
+          propertyNames:
+            enum: [db, storage, gateway-jwks]
+          additionalProperties:
+            $ref: "#/components/schemas/HealthCheck"
+    HealthCheck:
+      type: object
+      description: The result of one component's check.
+      required: [status, critical]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [up, down]
+        critical:
+          type: boolean
+          description: Whether the OFC is down (and not ready) while this component is down.
+        latencyMs:
+          type: integer
+          minimum: 0
+          description: How long the check took; only when up.
+        error:
+          type: string
+          description: Why the component is down, e.g. `timeout`; only when down.
+      oneOf:
+        - required: [latencyMs]
+          properties:
+            status:
+              const: up
+          not:
+            required: [error]
+        - required: [error]
+          properties:
+            status:
+              const: down
+          not:
+            required: [latencyMs]
+    HexDigest:
+      type: string
+      description: SHA-256 digest, 64 lowercase hexadecimal characters.
+      pattern: "^[0-9a-f]{64}$"
+    ArtifactId:
+      type: string
+      description: An absolute URI of at most 2048 characters, compared as an exact string.
+      minLength: 3
+      maxLength: 2048
+      pattern: "^[A-Za-z][A-Za-z0-9+.-]*:.+$"
+    Digest:
+      type: object
+      description: A digest in the format of the specification.
+      required: [algorithm, value]
+      additionalProperties: false
+      properties:
+        algorithm:
+          type: string
+          const: sha-256
+        value:
+          $ref: "#/components/schemas/HexDigest"
+    ArtifactType:
+      type: string
+      description: The closed list of artifact types.
+      enum: [report, profile, definition, method, schema, schema-bundle, codelist, configuration, evidence]
+    ArtifactMetadata:
+      type: object
+      required: [digest, size, mediaType, artifactType, storedAt, ids, idsTruncated, href]
+      additionalProperties: false
+      properties:
+        digest:
+          $ref: "#/components/schemas/Digest"
+        size:
+          type: integer
+          minimum: 0
+          description: Number of bytes.
+        mediaType:
+          type: string
+          description: The media type recorded at the first store; the byte URL serves it as `Content-Type`.
+        artifactType:
+          $ref: "#/components/schemas/ArtifactType"
+        storedAt:
+          type: string
+          format: date-time
+          description: When the bytes were first stored (RFC 3339, UTC).
+        ids:
+          type: array
+          description: The ids the artifact is held under, sorted, at most 100; empty for evidence.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ArtifactId"
+        idsTruncated:
+          type: boolean
+          description: True if the artifact is held under more ids than listed.
+        href:
+          type: string
+          description: The byte URL.
+          pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+        publisherLabel:
+          $ref: "#/components/schemas/PublisherLabel"
+        report:
+          $ref: "#/components/schemas/ReportObject"
+        definition:
+          $ref: "#/components/schemas/DefinitionSummary"
+        profile:
+          $ref: "#/components/schemas/ProfileSummary"
+        withdrawnAt:
+          $ref: "#/components/schemas/WithdrawnAt"
+    DocumentVersion:
+      type: string
+      description: |
+        The `version` of a published profile or definition: an opaque string of 1 to 255
+        characters, compared exactly, without ordering. An `id` + `version` names one digest.
+      minLength: 1
+      maxLength: 255
+    DefinitionSummary:
+      type: object
+      description: |
+        Members of a published assertion definition (only in the metadata of a `definition`).
+        Says what the document is, never that it is valid or trusted.
+      required: [id, version, name, kind]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ArtifactId"
+        version:
+          $ref: "#/components/schemas/DocumentVersion"
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [test, measurement]
+    ProfileSummary:
+      type: object
+      description: |
+        Members of a published fitness profile (only in the metadata of a `profile`). Says what
+        the document is, never that it is valid or trusted.
+      required: [id, version, name, purpose]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ArtifactId"
+        version:
+          $ref: "#/components/schemas/DocumentVersion"
+        name:
+          type: string
+        purpose:
+          type: object
+          required: [id]
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              description: The profile's `purpose.id`, an absolute URI.
+    ReportMetadata:
+      description: The metadata of a report digest; always with the `report` object.
+      allOf:
+        - $ref: "#/components/schemas/ArtifactMetadata"
+        - required: [report]
+          properties:
+            artifactType:
+              const: report
+            mediaType:
+              const: application/vc+jwt
+    ReportObject:
+      type: object
+      description: |
+        Only in the metadata of report digests. Facts from the stored credential, never a
+        statement about validity, trust or fitness.
+      required: [id, issuer, kid, equivocation]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: The credential `id`, exactly as signed.
+        issuer:
+          type: string
+          description: The credential `issuer`, exactly as signed.
+        kid:
+          type: string
+          description: The `kid` of the protected header.
+        equivocation:
+          type: boolean
+          description: |
+            True when the catalogue holds another report of the same `issuer` and `id` whose
+            payload differs after JCS (OFF §10.2). Then every variant carries `true`; evaluators
+            quarantine all of them. The catalogue never decides which variant is right.
+    PublisherLabel:
+      type: string
+      description: |
+        The public label of the gateway account that first stored this digest (metadata) or
+        added this id + digest pair (versions), as recorded at that time. Absent when no label
+        was recorded. A label tells publishers apart; it is never a statement about validity,
+        trust or fitness.
+      minLength: 1
+      maxLength: 128
+    PublisherCheck:
+      type: object
+      description: The caller of `GET /v1/publisher`.
+      required: [sub, publisher]
+      additionalProperties: false
+      properties:
+        sub:
+          type: string
+          description: The `sub` of the caller's own token. Never shown by any other endpoint.
+          minLength: 1
+          maxLength: 255
+        publisher:
+          type: boolean
+          description: True when the role claim names the publisher role.
+        label:
+          type: string
+          description: The caller's public label from the configured label claim; absent without one.
+          minLength: 1
+          maxLength: 128
+    ArtifactRefItem:
+      type: object
+      description: An `ArtifactRef` (id + digest) with the metadata of the artifact.
+      required: [id, digest, mediaType, size, artifactType, storedAt, href]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ArtifactId"
+        digest:
+          $ref: "#/components/schemas/Digest"
+        mediaType:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+        artifactType:
+          $ref: "#/components/schemas/ArtifactType"
+        storedAt:
+          type: string
+          format: date-time
+        href:
+          type: string
+          pattern: "/artifacts/sha256/[0-9a-f]{64}$"
+        publisherLabel:
+          $ref: "#/components/schemas/PublisherLabel"
+        version:
+          $ref: "#/components/schemas/DocumentVersion"
+        withdrawnAt:
+          $ref: "#/components/schemas/WithdrawnAt"
+    ArtifactRefPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ArtifactRefItem"
+        next:
+          type: string
+          description: URL of the next page (the same as the `Link` header); absent on the last page.
+    IssuerEntry:
+      type: object
+      description: |
+        One issuer of the directory: observed facts from its stored reports only. Being listed
+        implies no trust, validity or fitness.
+      required: [issuer, jwksUrl, firstReportAt, lastReportAt, reportCount, kids, kidsTruncated]
+      additionalProperties: false
+      properties:
+        issuer:
+          type: string
+          description: The issuer URI, exactly as in its reports.
+        jwksUrl:
+          type: string
+          description: Where the issuer publishes its keys (the issuer URI; the catalogue fetched the keys there when it stored the reports).
+        firstReportAt:
+          type: string
+          format: date-time
+          description: When the first report digest of the issuer was stored (UTC).
+        lastReportAt:
+          type: string
+          format: date-time
+          description: When the newest report digest of the issuer was stored (UTC).
+        reportCount:
+          type: integer
+          minimum: 1
+          description: The number of distinct report ids stored for the issuer; re-signed reports and other variants under the same id count once.
+        kids:
+          type: array
+          maxItems: 100
+          description: The keys the stored reports were signed with, most recently used first (then by `kid`).
+          items:
+            $ref: "#/components/schemas/IssuerKid"
+        kidsTruncated:
+          type: boolean
+          description: True if the issuer has used more keys than the 100 listed.
+    IssuerKid:
+      type: object
+      required: [kid, firstReportAt, lastReportAt]
+      additionalProperties: false
+      properties:
+        kid:
+          type: string
+          description: The `kid` of the protected header.
+        firstReportAt:
+          type: string
+          format: date-time
+          description: When the first report digest signed with this key was stored (UTC).
+        lastReportAt:
+          type: string
+          format: date-time
+          description: When the newest report digest signed with this key was stored (UTC).
+    IssuerPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/IssuerEntry"
+        next:
+          type: string
+          description: URL of the next page (the same as the `Link` header); absent on the last page.
+    WithdrawnAt:
+      type: string
+      format: date-time
+      description: |
+        When the publisher withdrew the digest from search (RFC 3339, UTC). A withdrawal only
+        hides the digest from the search lists; it is **not a revocation** and changes no
+        evaluation. Bytes, metadata, resolution and the versions list keep working, so that
+        decisions pinned to the digest stay reproducible. Absent when the digest is not
+        withdrawn.
+    DeletionReason:
+      type: string
+      enum: [personal-data, copyright, illegal-content, court-order, other]
+      description: The reason category of a legal deletion; the catalogue keeps no other note.
+    Problem:
+      type: object
+      description: RFC 9457 problem details with a stable code.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          const: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+            - INVALID_DIGEST
+            - INVALID_ARTIFACT_ID
+            - MISSING_PARAMETER
+            - INVALID_LIMIT
+            - INVALID_CURSOR
+            - AUTHENTICATION_FAILED
+            - ARTIFACT_NOT_FOUND
+            - BLOB_STORE_UNAVAILABLE
+            - GATEWAY_NOT_CONFIGURED
+            - GATEWAY_JWKS_UNAVAILABLE
+            - ARTIFACT_BYTES_MISSING
+            - INTERNAL_ERROR
+            - INVALID_ARTIFACT_TYPE
+            - ID_NOT_ALLOWED
+            - INVALID_CONTENT_DIGEST
+            - UPLOAD_INCOMPLETE
+            - PUBLISHER_ROLE_REQUIRED
+            - ID_OWNED_BY_ANOTHER_PUBLISHER
+            - ID_WITHOUT_OWNER
+            - CONFLICTING_ID_TYPE
+            - CONFLICTING_DIGEST
+            - UPLOAD_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - ACTIVE_CONTENT_NOT_ACCEPTED
+            - UNSUPPORTED_CONTENT_ENCODING
+            - ARTIFACT_TYPE_NOT_ACCEPTED
+            - DIGEST_MISMATCH
+            - TOO_MANY_UPLOADS
+            - TEMPORARY_STORAGE_UNAVAILABLE
+            - REPORT_REJECTED
+            - ISSUER_JWKS_UNUSABLE
+            - ISSUER_JWKS_UNAVAILABLE
+            - REPORT_ID_NOT_ACCEPTED
+            - INVALID_ISSUER
+            - INVALID_PREFIX
+            - CONFLICTING_FILTERS
+            - VERSION_TAKEN
+            - INVALID_DEFINITION
+            - INVALID_PROFILE
+            - UNRESOLVED_DEFINITION
+            - VERSION_TOO_LONG
+            - ID_NOT_ACCEPTED
+            - INVALID_FILTER
+            - INVALID_DIGEST_KIND
+            - INVALID_PARAMETERS
+            - INVALID_SEARCH
+            - PROFILE_NOT_FOUND
+            - ISSUER_NOT_FOUND
+            - INVALID_WITHDRAWN
+            - WITHDRAWAL_NOT_PERMITTED
+            - ARTIFACT_DELETED
+            - DEFINITION_WITHDRAWN
+        detail:
+          type: string
+        deletedAt:
+          type: string
+          format: date-time
+          description: Only with `ARTIFACT_DELETED`, the time of the legal deletion (RFC 3339, UTC).
+        reason:
+          $ref: "#/components/schemas/DeletionReason"
+        violations:
+          type: array
+          description: |
+            The violations of the input: off-core's violations, unchanged, for `REPORT_REJECTED`,
+            `INVALID_DEFINITION` and `INVALID_PROFILE`; for the catalogue's own publication codes
+            (`UNRESOLVED_DEFINITION`, `DEFINITION_WITHDRAWN`, `VERSION_TOO_LONG`, `ID_NOT_ACCEPTED`)
+            the entry's `code` is the problem code. For `INVALID_SEARCH`: off-core's violations of the body or a
+            statement (pointers into the body), or the catalogue's own codes (`NOT_AN_OBJECT`,
+            `UNKNOWN_MEMBER`, `MISSING_MEMBER`, `NOT_AN_ARRAY`, `STATEMENT_COUNT`, `INVALID_VALUE`,
+            `INVALID_DIGEST`, `INVALID_DIGEST_KIND`, `INVALID_LIMIT`, `INVALID_CURSOR`,
+            `INVALID_WITHDRAWN`,
+            `NOT_CANONICALISABLE`).
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Violation"
+    Violation:
+      type: object
+      description: One violation of an input rule, passed through from off-core unchanged.
+      required: [code, pointer, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: |
+            The off-core violation code, e.g. `INVALID_SIGNATURE` or `SCHEMA_VIOLATION`, or the
+            problem code for the catalogue's own publication codes.
+        pointer:
+          type: string
+          description: |
+            JSON Pointer (RFC 6901) into the payload (reports) or the document (profiles and
+            definitions); empty for the whole JWS or document.
+        message:
+          type: string
+          description: English text for humans; may change.
