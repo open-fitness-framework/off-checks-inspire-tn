@@ -20,7 +20,7 @@ Next free ID: PROJ-16
 | PROJ-12 | Release: one tag and one approval; gates incl. Docker service path and the full performance run; Maven Central (JAR, sources, javadoc, SBOM, signatures) and GitHub Release (JAR, artifacts archive, definitions, `SHA256SUMS`, attestations, notes with digests and figures); released definitions frozen; dry run; README downloads | Product | Planned | [PROJ-12-release](PROJ-12-release/) |
 | PROJ-13 | Publishing the definitions and artifacts to the OFC | Product | Roadmap | – |
 | PROJ-14 | Lean resolution index: references resolved in a second reading pass, ids and identifiers as 128-bit hashes, link–node geometry streamed; reference and link–node checks at most 0.4 GiB at the design target, scaled bounds tightened, results unchanged | Product | Done | [PROJ-14-lean-resolution-index](PROJ-14-lean-resolution-index/) |
-| PROJ-15 | Performance in the check runner's worker layout: every performance run also assesses each variant through `ofe serve` and the runner of `deploy/compose.yml` (2 CPUs, two statements at once, 1 GiB worker, 2 GiB container), data downloaded over HTTPS; both layouts side by side; small size in CI; README sizing measured | Product | Planned | [PROJ-15-runner-layout-performance](PROJ-15-runner-layout-performance/) |
+| PROJ-15 | Performance in the check runner's worker layout: every performance run also assesses each variant through `ofe serve` and the runner of `deploy/compose.yml` (2 CPUs, two statements at once, 1 GiB worker, 2 GiB container), data downloaded over HTTPS; both layouts side by side; small size in CI; README sizing measured | Product | Done | [PROJ-15-runner-layout-performance](PROJ-15-runner-layout-performance/) |
 
 **Build order:**
 ```
