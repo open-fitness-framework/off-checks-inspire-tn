@@ -13,6 +13,9 @@ OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code i
 
 ## [Unreleased]
 
+### Changed
+- `NOTICE` records the reuse terms of the ISO 19139 schemas (© ISO; redistributed unmodified only so that the checks can validate offline) and of the INSPIRE registry codelists (CC BY 4.0, © European Union); the release notes no longer say that they are being clarified (PROJ-5, PROJ-6).
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

@@ -38,11 +38,17 @@ updates:
           - "*"
 
   # The JRE base image of the PROJ-10 measuring image, pinned by digest. It follows the OFE's own
-  # image (off-engine's Dockerfile); update both together.
+  # image (off-engine's Dockerfile at the pinned OFE release); update both together.
   - package-ecosystem: docker
     directory: /scripts/performance-image
     schedule:
       interval: weekly
+    ignore:
+      # The OFE image runs Java 21 (LTS), so the measuring image does too. It moves to another Java
+      # release only when an OFE release does (docs/operations.md, "New OFE release"), as off-engine
+      # ignores these updates for its own image.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
       include: scope

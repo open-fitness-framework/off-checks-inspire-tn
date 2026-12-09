@@ -382,8 +382,8 @@ The repository vendors third-party files in `artifacts/`. They are not part of t
 |---|---|---|---|
 | 1. INSPIRE schemas | in the TN Road schema bundle (base 3.3, gn 4.0, net 4.0, tn 4.0, tn-ro 4.0) | https://inspire.ec.europa.eu/schemas/ | CC BY 4.0, under Commission Decision 2011/833/EU; © European Union |
 | 2. OGC schemas: GML 3.2.1, WFS 2.0, FES 2.0 (filter), OWS 1.1.0 | in the TN Road schema bundle | https://schemas.opengis.net/ | OGC Software License |
-| 3. ISO 19139 schemas (gmd, gco, gss, gts, gsr) | in the TN Road schema bundle | https://schemas.opengis.net/iso/19139/ | **not yet confirmed**; being asked for |
+| 3. ISO 19139 schemas (gmd, gco, gss, gts, gsr) | in the TN Road schema bundle | https://schemas.opengis.net/iso/19139/ | © ISO, all rights reserved; redistributed unmodified only as required to implement the standard (offline validation), not as a schema location for others |
 | 4. W3C schemas: XLink (xlink.xsd) and the XML namespace (xml.xsd) | in the TN Road schema bundle | https://www.w3.org/ | W3C Document License |
-| 5. INSPIRE registry codelists | `artifacts/inspire-codelist-*-2026-12-08.en.json` | http://inspire.ec.europa.eu/codelist | **not yet confirmed**; being asked for |
+| 5. INSPIRE registry codelists | `artifacts/inspire-codelist-*-2026-12-08.en.json` | http://inspire.ec.europa.eu/codelist | CC BY 4.0 (parts that count as metadata: CC0 1.0); © European Union |
 
-The schema bundle is `artifacts/inspire-tn-ro-4.0-schemas-2026-12-07.zip` (groups 1 to 4, retrieved 2026-12-07 with `scripts/build-schema-bundle`); the codelists were retrieved on 2026-12-08 with `scripts/fetch-codelists`.
+The schema bundle is `artifacts/inspire-tn-ro-4.0-schemas-2026-12-07.zip` (groups 1 to 4, retrieved 2026-12-07 with `scripts/build-schema-bundle`); the codelists were retrieved on 2026-12-08 with `scripts/fetch-codelists`. Because of ISO's terms, the bundle is distributed only with the plug-in (this repository and the artifacts archive of each GitHub Release), never as a schema location of its own: if you take it into your plug-in, keep it that way.
