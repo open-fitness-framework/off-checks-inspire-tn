@@ -296,7 +296,21 @@ Every check is within the 5-minute budget on both variants. The peak memory is t
 
 **Runner sizing of `deploy/compose.yml`:** runner limited to 2 CPUs and **two statements at once** (`OFE_CHECK_PARALLELISM`, set in both services whatever the host's CPUs), runner process heap 512 MiB, `checkWorkerMaxHeap` 1 GiB (off-engine's default), runner container 2 GiB. off-engine's sizing rule: container memory ≥ runner process (heap + about 150 MiB) + workers per job × (`checkWorkerMaxHeap` + about 150 MiB). OFE 0.2.0 starts one worker per Java source a job uses, so a job with only this plug-in's checks, as the example profile, starts one: 662 MiB + 1,174 MiB ≈ 1.8 GiB, within 2 GiB.
 
-This sizing is **measured by the performance job at the design target** in the runner layout (PROJ-15): `deploy/compose.yml` as it is, one job with the four checks through `ofe serve` and the runner. **Runner layout:** its figures follow the first GitHub-hosted run on `main` after PROJ-15. They will be recorded in [docs/operations.md](docs/operations.md#13-performance-job-proj-10), section 13, and here. More CPUs help only together with a larger worker heap and container: the four checks of a job share the one worker's heap, so more statements at once need a larger `OFE_CHECK_WORKER_MAX_HEAP` and `mem_limit`, not only more CPUs. Still calculated, not measured:
+This sizing is **measured by the performance job at the design target** in the runner layout (PROJ-15): `deploy/compose.yml` as it is, one job with the four checks through `ofe serve` and the runner, recorded in [docs/operations.md](docs/operations.md#13-performance-job-proj-10), section 13. **Runner layout:** the first full run on `main` after PROJ-15: **2026-12-09, commit `8e7e833`** ([run 48243644893](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48243644893)). Setup: runner with 4 CPUs and 15.6 GiB; `deploy/compose.yml` as it is (runner container with 2 CPUs and 2 GiB, runner heap 512 MiB, `checkWorkerMaxHeap` 1 GiB, two statements at once in both services), OFE 0.2.0, the dataset downloaded over HTTPS on loopback; beside it the in-process figures of the same run. **Passed** on both variants in both layouts with the expected results; every count of the defect variant equals the planted count in both layouts.
+
+| Figure | Valid: in-process | Valid: runner layout | Defect: in-process | Defect: runner layout |
+|---|---|---|---|---|
+| Download (97 files, 5.05 GB) | – | 15.6 s | – | 15.0 s |
+| Check worker start | – | 0.4 s | – | 0.5 s |
+| XML schema conformity | 1 min 57 s | 5 min 33 s (marked over budget) | 1 min 52 s | 5 min 31 s (marked over budget) |
+| Codelist conformance | 57.6 s | 2 min 43 s | 55.4 s | 2 min 41 s |
+| Reference resolution | 1 min 50 s | 4 min 59 s | 1 min 46 s | 5 min 6 s (marked over budget) |
+| Link–node geometry | 1 min 11 s | 3 min 16 s | 1 min 7 s | 3 min 15 s |
+| Total: assessment, or job from submission to issued report | 3 min 11 s | 9 min 5 s | 3 min 2 s | 9 min 2 s |
+| Memory before the job (runner idle) | – | 0.09 GiB | – | 0.08 GiB |
+| Peak memory without page cache | 1.58 GiB (within 1.6 GiB) | 1.07 GiB (within 1.6 GiB) | 1.60 GiB (within 1.6 GiB) | 1.02 GiB (within 1.6 GiB) |
+
+Memory fits with room to spare: the runner container peaks at about 1.1 GiB of its 2 GiB. Each check takes about three times as long as in-process, so two checks are marked over the 5-minute budget, still more than 4 minutes inside the OFE's 10-minute check timeout; a job at the design target takes about 9 minutes. More CPUs help only together with a larger worker heap and container: the four checks of a job share the one worker's heap, so more statements at once need a larger `OFE_CHECK_WORKER_MAX_HEAP` and `mem_limit`, not only more CPUs. Still calculated, not measured:
 - a profile whose reference statement indexes every identifier (PROJ-14's worst case) needs a larger worker heap: raise `OFE_CHECK_WORKER_MAX_HEAP` and the runner's `mem_limit` by the same amount;
 - a profile that also uses the OFE's built-in checks starts a second worker in the runner container: add about 1.2 GiB (`checkWorkerMaxHeap` + about 150 MiB) to `mem_limit`.
 
