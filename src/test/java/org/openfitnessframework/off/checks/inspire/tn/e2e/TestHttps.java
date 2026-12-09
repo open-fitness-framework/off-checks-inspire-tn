@@ -1,5 +1,6 @@
 package org.openfitnessframework.off.checks.inspire.tn.e2e;
 
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.IOException;
@@ -62,6 +63,18 @@ public final class TestHttps implements AutoCloseable {
    */
   public static TestHttps directory(Path dir, String prefix, Path root) {
     return new TestHttps(dir, server -> streamed(server, prefix, root));
+  }
+
+  /**
+   * Generates the certificates and serves every request with one handler (PROJ-13: the stand-in OFC
+   * and the HTTPS front of the real OFC).
+   *
+   * @param dir an empty temporary folder for the certificates
+   * @param handler the handler of every path
+   * @return the started server
+   */
+  public static TestHttps handling(Path dir, HttpHandler handler) {
+    return new TestHttps(dir, server -> server.createContext("/", handler));
   }
 
   private TestHttps(Path dir, java.util.function.Consumer<HttpsServer> contexts) {

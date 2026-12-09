@@ -18,11 +18,16 @@ import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * A test authentication gateway for the job API of {@code ofe serve} (off-engine PROJ-13): an ES256
  * key generated at test time, its JWKS served over plain HTTP on loopback (which the OFE accepts
  * only there), and bearer tokens signed with it. Nothing of it is committed.
+ *
+ * <p>PROJ-13 uses it as the OFC's gateway too, with the OFC test environment's issuer and audience
+ * and its JWKS reachable from a container ({@link #TestGateway(String, String, InetAddress)}).
  */
 public final class TestGateway implements AutoCloseable {
 
@@ -38,17 +43,33 @@ public final class TestGateway implements AutoCloseable {
   private static final String KID = "e2e-gateway";
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
 
+  private final String issuer;
+  private final String audience;
   private final KeyPair key;
   private final HttpServer server;
 
-  /** Generates the key and serves the JWKS. */
+  /** Generates the key and serves the JWKS on loopback, for the OFE of {@code compose.e2e.yml}. */
   public TestGateway() {
+    this(ISSUER, AUDIENCE, InetAddress.getLoopbackAddress());
+  }
+
+  /**
+   * Generates the key and serves the JWKS.
+   *
+   * @param issuer the {@code iss} of the tokens
+   * @param audience the {@code aud} of the tokens
+   * @param bind the address the JWKS is served on (the wildcard address for a container that
+   *     reaches the host as {@code host.docker.internal})
+   */
+  public TestGateway(String issuer, String audience, InetAddress bind) {
+    this.issuer = issuer;
+    this.audience = audience;
     try {
       KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
       generator.initialize(new ECGenParameterSpec("secp256r1"));
       key = generator.generateKeyPair();
       byte[] jwks = jwks((ECPublicKey) key.getPublic()).getBytes(UTF_8);
-      server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+      server = HttpServer.create(new InetSocketAddress(bind, 0), 0);
       server.createContext(
           "/jwks",
           exchange -> {
@@ -72,7 +93,17 @@ public final class TestGateway implements AutoCloseable {
    * @return the URL
    */
   public String jwksUrl() {
-    return "http://127.0.0.1:" + server.getAddress().getPort() + "/jwks";
+    return jwksUrl("127.0.0.1");
+  }
+
+  /**
+   * The JWKS URL with another host name.
+   *
+   * @param host the host name or address the JWKS is reached by
+   * @return the URL
+   */
+  public String jwksUrl(String host) {
+    return "http://" + host + ":" + server.getAddress().getPort() + "/jwks";
   }
 
   private static String jwks(ECPublicKey publicKey) {
@@ -104,22 +135,34 @@ public final class TestGateway implements AutoCloseable {
    * @return the compact JWS
    */
   public String token(String subject) {
+    return token(subject, List.of(SUBMIT_ROLE));
+  }
+
+  /**
+   * A bearer token for a subject with the given roles (claim {@code roles}), valid for five
+   * minutes.
+   *
+   * @param subject the subject
+   * @param roles the roles, possibly none
+   * @return the compact JWS
+   */
+  public String token(String subject, List<String> roles) {
     long now = Instant.now().getEpochSecond();
     String header = "{\"alg\":\"ES256\",\"kid\":\"" + KID + "\",\"typ\":\"JWT\"}";
     String claims =
         "{\"iss\":\""
-            + ISSUER
+            + issuer
             + "\",\"aud\":\""
-            + AUDIENCE
+            + audience
             + "\",\"sub\":\""
             + subject
             + "\",\"iat\":"
             + now
             + ",\"exp\":"
             + (now + 300)
-            + ",\"roles\":[\""
-            + SUBMIT_ROLE
-            + "\"]}";
+            + ",\"roles\":["
+            + roles.stream().map(r -> "\"" + r + "\"").collect(Collectors.joining(","))
+            + "]}";
     String input =
         B64.encodeToString(header.getBytes(UTF_8))
             + "."
