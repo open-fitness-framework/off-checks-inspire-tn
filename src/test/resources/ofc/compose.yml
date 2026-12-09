@@ -56,8 +56,11 @@ services:
       retries: 30
 
   s3:
-    # The digest-pinned MinIO image of off-catalogue's test environment (v0.1.1)
-    image: cgr.dev/chainguard/minio:latest-dev@sha256:3ba9d4f45ca08987e5820ce22646090cb238235ad1230d7a0671427472b5a60d
+    # The MinIO image of off-catalogue's test environment (v0.1.1), by its tag and NOT by digest:
+    # Chainguard's free images serve only their newest build, so a pinned digest stops pulling with
+    # the next build (HTTP 403 on its layers). MinIO's own images (Docker Hub, Quay) cannot be
+    # pulled anonymously.
+    image: cgr.dev/chainguard/minio:latest-dev
     command: ["server", "/data", "--address", ":9000"]
     environment:
       MINIO_ROOT_USER: ofc-test
@@ -71,7 +74,7 @@ services:
       retries: 30
 
   s3-bucket:
-    image: cgr.dev/chainguard/minio:latest-dev@sha256:3ba9d4f45ca08987e5820ce22646090cb238235ad1230d7a0671427472b5a60d
+    image: cgr.dev/chainguard/minio:latest-dev
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
