@@ -3,7 +3,7 @@
   "checks": [
     {
       "id": "https://open-fitness-framework.org/ofe/checks/codelist-conformance",
-      "version": "0.1.0-SNAPSHOT",
+      "version": "${project.version}",
       "definitions": [
         {
           "definition": {
@@ -20,7 +20,7 @@
     },
     {
       "id": "https://open-fitness-framework.org/ofe/checks/inspire-tn/link-node-geometry",
-      "version": "0.1.0-SNAPSHOT",
+      "version": "${project.version}",
       "definitions": [
         {
           "definition": {
@@ -37,7 +37,7 @@
     },
     {
       "id": "https://open-fitness-framework.org/ofe/checks/xml-reference-resolution",
-      "version": "0.1.0-SNAPSHOT",
+      "version": "${project.version}",
       "definitions": [
         {
           "definition": {
@@ -54,7 +54,7 @@
     },
     {
       "id": "https://open-fitness-framework.org/ofe/checks/xml-schema-conformity",
-      "version": "0.1.0-SNAPSHOT",
+      "version": "${project.version}",
       "definitions": [
         {
           "definition": {

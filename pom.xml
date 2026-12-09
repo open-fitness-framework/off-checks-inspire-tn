@@ -44,7 +44,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <!-- Reproducible builds: fixed timestamp in archives. Updated on release. -->
+    <!-- Reproducible builds: fixed timestamp in archives. Set by scripts/release/prepare (PROJ-12). -->
     <project.build.outputTimestamp>2026-12-07T00:00:00Z</project.build.outputTimestamp>
 
     <!-- Specification version the checks implement -->
@@ -78,6 +78,8 @@
 
     <!-- The service path of the end-to-end tests needs Docker; its CI job sets this to true (PROJ-9) -->
     <ofe.e2e.service>false</ofe.e2e.service>
+    <!-- The artifact directory of the end-to-end tests; the release gate sets the unpacked artifacts archive (PROJ-12) -->
+    <ofe.e2e.artifactDir>artifacts</ofe.e2e.artifactDir>
 
     <!-- Plugins -->
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -90,6 +92,13 @@
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
     <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+    <!-- Generates InspireTnChecksInfo with the project version (PROJ-12 AC-6) -->
+    <templating-maven-plugin.version>3.2.1</templating-maven-plugin.version>
+    <!-- Release (PROJ-12): staging for Maven Central by the release component; it signs and uploads -->
+    <maven-install-plugin.version>3.1.4</maven-install-plugin.version>
+    <maven-deploy-plugin.version>3.1.4</maven-deploy-plugin.version>
+    <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+    <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
   </properties>
@@ -158,6 +167,20 @@
     <resources>
       <resource>
         <directory>src/main/resources</directory>
+        <excludes>
+          <exclude>META-INF/ofe/plugin-manifest.json</exclude>
+        </excludes>
+      </resource>
+      <!--
+        The plug-in manifest takes every check's version from the project version (PROJ-12 AC-6).
+        Only this file is filtered: definitions and artifacts keep their exact bytes.
+      -->
+      <resource>
+        <filtering>true</filtering>
+        <directory>src/main/resources</directory>
+        <includes>
+          <include>META-INF/ofe/plugin-manifest.json</include>
+        </includes>
       </resource>
       <resource>
         <targetPath>META-INF</targetPath>
@@ -193,6 +216,23 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-resources-plugin</artifactId>
           <version>${maven-resources-plugin.version}</version>
+          <configuration>
+            <!-- ${...} only: "@" in a filtered file stays as it is -->
+            <useDefaultDelimiters>false</useDefaultDelimiters>
+            <delimiters>
+              <delimiter>${*}</delimiter>
+            </delimiters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>${maven-install-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${maven-deploy-plugin.version}</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
@@ -244,6 +284,24 @@
                 </requireReleaseDeps>
               </rules>
             </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!--
+        InspireTnChecksInfo is generated from src/main/java-templates with the project version, so
+        the checks' versions follow pom.xml in every build (PROJ-12 AC-6).
+      -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>templating-maven-plugin</artifactId>
+        <version>${templating-maven-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>version-info</id>
+            <goals>
+              <goal>filter-sources</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>
@@ -381,6 +439,7 @@
             <ofe.jar>${project.build.directory}/ofe/ofe.jar</ofe.jar>
             <ofe.version>${off-engine.version}</ofe.version>
             <ofe.e2e.service>${ofe.e2e.service}</ofe.e2e.service>
+            <ofe.e2e.artifactDir>${ofe.e2e.artifactDir}</ofe.e2e.artifactDir>
           </systemPropertyVariables>
         </configuration>
         <executions>
@@ -533,4 +592,109 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      The release (PROJ-12): what the release component of factory-pipelines stages for Maven Central
+      (central.stage in .factory/release.json). Sources and javadoc JARs, both with META-INF/LICENSE,
+      and the CycloneDX SBOM in JSON and XML. No signing and no upload plugin: the component signs
+      the staged files after the approval and uploads them itself.
+    -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>${maven-source-plugin.version}</version>
+            <configuration>
+              <archive>
+                <manifest>
+                  <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                </manifest>
+              </archive>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <!-- The license for the javadoc JAR: copied into the javadoc output directory before it is packaged -->
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-resources-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>javadoc-license</id>
+                <goals>
+                  <goal>copy-resources</goal>
+                </goals>
+                <phase>prepare-package</phase>
+                <configuration>
+                  <outputDirectory>${project.build.directory}/javadoc-jar/apidocs/META-INF</outputDirectory>
+                  <resources>
+                    <resource>
+                      <directory>${project.basedir}</directory>
+                      <includes>
+                        <include>LICENSE</include>
+                      </includes>
+                    </resource>
+                  </resources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+                <configuration>
+                  <outputDirectory>${project.build.directory}/javadoc-jar</outputDirectory>
+                  <archive>
+                    <manifest>
+                      <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                    </manifest>
+                  </archive>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <!-- SBOM: exactly the runtime dependencies (compile and runtime scope; the plug-in has none) -->
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <version>${cyclonedx-maven-plugin.version}</version>
+            <configuration>
+              <outputFormat>all</outputFormat>
+              <outputName>${project.artifactId}-${project.version}-cyclonedx</outputName>
+              <includeCompileScope>true</includeCompileScope>
+              <includeRuntimeScope>true</includeRuntimeScope>
+              <includeProvidedScope>false</includeProvidedScope>
+              <includeSystemScope>false</includeSystemScope>
+              <includeTestScope>false</includeTestScope>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sbom</id>
+                <goals>
+                  <goal>makeBom</goal>
+                </goals>
+                <phase>package</phase>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
