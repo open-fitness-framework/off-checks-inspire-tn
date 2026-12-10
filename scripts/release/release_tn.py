@@ -311,6 +311,25 @@ def _get(data: object, *path: str) -> object:
     return data
 
 
+# The labels of the performance summary (Report.java, PROJ-16 AC-7), quoted as they are (AC-9)
+LIVE_HEAP_LABEL = "Peak live heap (what the checks keep alive)"
+CONTAINER_PEAK_LABEL = "Container peak memory without page cache (includes the JVM's committed heap)"
+RUNNER_LIVE_HEAP = "not measurable (fixed worker JVM)"
+_MARKS = {"within": "✅ within", "over budget": "⚠️ over budget"}
+
+
+def _live_heap(variant: dict) -> str:
+    live = _get(variant, "liveHeap")
+    if not isinstance(live, dict):
+        return "–"
+    peak = live.get("peakBytes")
+    if not isinstance(peak, (int, float)) or peak < 0:
+        return "not measured"
+    mark = live.get("budget")
+    mark = _MARKS.get(mark, mark) if isinstance(mark, str) and mark else ""
+    return f"{_gib(peak)} {mark}".rstrip()
+
+
 def performance_lines(results: dict | None, run_url: str, reason: str) -> list[str]:
     lines = ["### Performance at the design target", ""]
     if results is None:
@@ -336,7 +355,11 @@ def performance_lines(results: dict | None, run_url: str, reason: str) -> list[s
             lines.append(f"| {title} | {_duration(a.get('durationSeconds'))} | {_duration(b.get('durationSeconds'))} |")
         in_peak = _get(variant, "memory", "figures", "peakBytes")
         runner_peak = _get(runner, "memory", "peakBytes") if isinstance(runner, dict) else None
-        lines += [f"| Peak memory | {_gib(in_peak)} | {_gib(runner_peak)} |", ""]
+        lines += [
+            f"| {LIVE_HEAP_LABEL} | {_live_heap(variant)} | {RUNNER_LIVE_HEAP} |",
+            f"| {CONTAINER_PEAK_LABEL} | {_gib(in_peak)} | {_gib(runner_peak)} |",
+            "",
+        ]
     return lines
 
 

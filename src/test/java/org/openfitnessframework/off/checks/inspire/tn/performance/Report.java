@@ -33,11 +33,27 @@ import org.openfitnessframework.off.core.json.JsonValue;
  * of the runner container). The summary shows it beside the in-process layout; a run passes only if
  * both layouts pass on both variants. {@code run.json}'s {@code runnerLayout} is {@code run} or the
  * reason it was skipped (Docker Desktop, AC-8).
+ *
+ * <p>PROJ-16 judges the in-process memory by the <em>peak live heap</em> ({@link LiveHeap}, in
+ * {@code <variant>-assess.json}, or {@code <variant>-live-heap.json} if the JVM ended early) at 80
+ * % of the {@code checkWorkerMaxHeap} of {@code deploy/compose.yml} ({@link WorkerHeap}); the
+ * in-process container peak is shown without a mark, as it follows the JVM's 1.5 GiB heap limit.
+ * The runner layout keeps its container budget.
  */
 final class Report {
 
-  /** The peak memory budget: 80 % of the 2 GiB limit (AC-14). */
+  /** The runner layout's container peak budget: 80 % of the 2 GiB limit (PROJ-15 AC-4). */
   static final long MEMORY_BUDGET = 1_717_986_918L; // 1.6 GiB
+
+  /** The label of the live heap figure, the same in the summary and the release notes. */
+  static final String LIVE_HEAP_LABEL = "Peak live heap (what the checks keep alive)";
+
+  /** The label of the container peak, the same in the summary and the release notes. */
+  static final String CONTAINER_PEAK_LABEL =
+      "Container peak memory without page cache (includes the JVM's committed heap)";
+
+  /** The runner column of the live heap: the worker JVM's options are fixed by the OFE. */
+  static final String RUNNER_LIVE_HEAP = "not measurable (fixed worker JVM)";
 
   /** JVM exit code of -XX:+ExitOnOutOfMemoryError. */
   static final int JVM_OUT_OF_MEMORY_EXIT = 3;
@@ -52,11 +68,24 @@ final class Report {
    * @throws IOException if a file cannot be read or written
    */
   static boolean write(Path out) throws IOException {
+    return write(out, WorkerHeap.read(null));
+  }
+
+  /**
+   * Writes {@code results.json} and {@code summary.md} into the output directory.
+   *
+   * @param out the output directory with the step files
+   * @param worker the worker heap of deploy/compose.yml, for the live heap budget
+   * @return whether the run passed
+   * @throws IOException if a file cannot be read or written
+   */
+  static boolean write(Path out, WorkerHeap worker) throws IOException {
     JsonObject run = readOrEmpty(out.resolve("run.json"));
     boolean local = !JsonTree.optionalString(run, "/kind").orElse("local").equals("github");
     String runnerLayout = JsonTree.optionalString(run, "/runnerLayout").orElse("run");
     boolean withRunner = runnerLayout.equals("run");
     String size = JsonTree.optionalString(run, "/size").orElse("?");
+    boolean judged = size.equals("full");
     Map<String, Object> results = new LinkedHashMap<>();
     results.put("run", JsonTree.plain(run));
     List<Object> variants = new ArrayList<>();
@@ -65,11 +94,11 @@ final class Report {
     StringBuilder body = new StringBuilder();
     for (Variant variant : Variant.values()) {
       Map<String, Object> v = new LinkedHashMap<>();
-      List<String> problems = variant(out, variant, v, body);
+      List<String> problems = variant(out, variant, v, body, worker, judged);
       boolean generated = !v.containsKey("generationFailed");
       v.remove("generationFailed");
       List<String> runnerProblems =
-          withRunner && generated ? runner(out, variant, v, body) : List.of();
+          withRunner && generated ? runner(out, variant, v, body, worker, judged) : List.of();
       List<String> all = new ArrayList<>();
       for (String p : problems) {
         String prefix = generated ? "in-process layout, " : "";
@@ -148,9 +177,14 @@ final class Report {
         .append(seed(out, run).map(String::valueOf).orElse("?"))
         .append(" |\n");
     md.append("| Budgets | each check ≤ 5 min (half the OFE's 10-minute check timeout);")
-        .append(
-            " peak memory ≤ 1.6 GiB (80 % of 2 GiB), in both layouts. Above: marked *over budget*,"
-                + " not failed |\n");
+        .append(" in-process: peak live heap ≤ ")
+        .append(gib(worker.budget()))
+        .append(" (80 % of `checkWorkerMaxHeap` ")
+        .append(gib(worker.bytes()))
+        .append(", ")
+        .append(worker.source())
+        .append("), the container peak is shown, not judged; runner layout: container peak")
+        .append(" memory ≤ 1.6 GiB (80 % of 2 GiB). Above: marked *over budget*, not failed |\n");
     md.append('\n').append(body);
     if (!runProblems.isEmpty()) {
       md.append("### Why the run failed\n\n");
@@ -162,8 +196,12 @@ final class Report {
     md.append("<sub>The run fails only on CHECK_TIMEOUT or CHECK_FAILED, a memory kill (container")
         .append(" or JVM), a failed job (RUNNER_FAILED, a download problem) or wrong results, in")
         .append(" either layout. Per-check times are the engine's own figures; two")
-        .append(" checks share two CPUs, so the assessment takes longer than any one check. Peak")
-        .append(" memory is the container's memory without the page cache, sampled every 200 ms.")
+        .append(" checks share two CPUs, so the assessment takes longer than any one check. The")
+        .append(
+            " peak live heap is the heap in use right after a full garbage collection, the most")
+        .append(" the checks kept alive at once; the container peak is the container's memory")
+        .append(" without the page cache, sampled every 200 ms, and in-process follows the JVM's")
+        .append(" heap limit.")
         .append(" Details: docs/operations.md, section \"Performance job\".</sub>\n");
     Files.writeString(out.resolve("summary.md"), md, StandardCharsets.UTF_8);
     return passed;
@@ -174,7 +212,13 @@ final class Report {
   }
 
   private static List<String> variant(
-      Path out, Variant variant, Map<String, Object> v, StringBuilder md) throws IOException {
+      Path out,
+      Variant variant,
+      Map<String, Object> v,
+      StringBuilder md,
+      WorkerHeap worker,
+      boolean judged)
+      throws IOException {
     List<String> problems = new ArrayList<>();
     String id = variant.id();
     v.put("variant", id);
@@ -284,18 +328,43 @@ final class Report {
         md.append('\n');
       }
     }
+    JsonObject assess = readOrEmpty(assessFile);
+    JsonObject live = liveHeap(out, id);
+    long livePeak = JsonTree.optionalNumber(live, "/peakBytes").orElse(-1L);
+    String liveMark = liveMark(livePeak, worker, judged);
+    long heapLimit =
+        JsonTree.optionalNumber(live, "/maxHeapBytes")
+            .or(() -> JsonTree.optionalNumber(assess, "/jvm/maxHeapBytes"))
+            .orElse(-1L);
+    Map<String, Object> lh = new LinkedHashMap<>();
+    lh.put("label", LIVE_HEAP_LABEL);
+    lh.put("peakBytes", livePeak);
+    lh.putAll(worker.tree());
+    lh.put("budget", liveMark);
+    lh.put("heapLimitBytes", heapLimit);
+    lh.put("figures", JsonTree.plain(live));
+    v.put("liveHeap", lh);
+    md.append(LIVE_HEAP_LABEL)
+        .append(": ")
+        .append(liveHeapCell(live, liveMark))
+        .append(" (budget ")
+        .append(gib(worker.budget()))
+        .append(": 80 % of `checkWorkerMaxHeap` ")
+        .append(gib(worker.bytes()))
+        .append("; JVM heap limit ")
+        .append(gib(heapLimit))
+        .append(collections(live))
+        .append(")\n\n");
     long peak = JsonTree.optionalNumber(memory, "/peakBytes").orElse(-1L);
-    String memoryMark = peak < 0 ? "not measured" : peak > MEMORY_BUDGET ? "over budget" : "within";
     Map<String, Object> mem = new LinkedHashMap<>();
+    mem.put("label", CONTAINER_PEAK_LABEL);
     mem.put("figures", JsonTree.plain(memory));
-    mem.put("budgetBytes", MEMORY_BUDGET);
-    mem.put("budget", memoryMark);
+    mem.put("budget", "not judged");
     v.put("memory", mem);
-    md.append("Peak memory: ")
+    md.append(CONTAINER_PEAK_LABEL)
+        .append(": ")
         .append(peak < 0 ? "not measured" : gib(peak))
-        .append(" ")
-        .append(mark(memoryMark))
-        .append(" (with page cache: ")
+        .append(", shown, not judged (with page cache: ")
         .append(gib(JsonTree.optionalNumber(memory, "/peakWithCacheBytes").orElse(-1L)))
         .append("; limit seen inside: ")
         .append(gib(JsonTree.optionalNumber(memory, "/memoryLimitBytes").orElse(-1L)))
@@ -323,7 +392,13 @@ final class Report {
 
   /** The runner layout of one variant, beside the in-process layout (PROJ-15 AC-3, AC-4). */
   private static List<String> runner(
-      Path out, Variant variant, Map<String, Object> v, StringBuilder md) throws IOException {
+      Path out,
+      Variant variant,
+      Map<String, Object> v,
+      StringBuilder md,
+      WorkerHeap worker,
+      boolean judged)
+      throws IOException {
     List<String> problems = new ArrayList<>();
     String id = variant.id();
     md.append("#### Runner layout\n\n");
@@ -387,10 +462,19 @@ final class Report {
             ? m
             : readOrEmpty(out.resolve(id + "-memory.json"));
     long inPeak = JsonTree.optionalNumber(inMemory, "/peakBytes").orElse(-1L);
-    md.append("| Peak memory without page cache | ")
+    JsonObject live = liveHeap(out, id);
+    long livePeak = JsonTree.optionalNumber(live, "/peakBytes").orElse(-1L);
+    md.append("| ")
+        .append(LIVE_HEAP_LABEL)
+        .append(" | ")
+        .append(liveHeapCell(live, liveMark(livePeak, worker, judged)))
+        .append(" | ")
+        .append(RUNNER_LIVE_HEAP)
+        .append(" |\n");
+    md.append("| ")
+        .append(CONTAINER_PEAK_LABEL)
+        .append(" | ")
         .append(inPeak < 0 ? "not measured" : gib(inPeak))
-        .append(" ")
-        .append(mark(inPeak < 0 ? "" : inPeak > MEMORY_BUDGET ? "over budget" : "within"))
         .append(" | ")
         .append(peak < 0 ? "not measured" : gib(peak))
         .append(" ")
@@ -455,6 +539,56 @@ final class Report {
     r.put("problems", problems);
     r.put("verdict", problems.isEmpty() ? "passed" : "failed");
     return problems;
+  }
+
+  /** The live heap figures: from the assessment, or the progress file if the JVM ended early. */
+  private static JsonObject liveHeap(Path out, String id) throws IOException {
+    JsonObject assess = readOrEmpty(out.resolve(id + "-assess.json"));
+    if (JsonTree.at(assess, "/liveHeap").orElse(null) instanceof JsonObject m) {
+      return m;
+    }
+    return readOrEmpty(out.resolve(id + "-live-heap.json"));
+  }
+
+  /**
+   * The live heap's mark (PROJ-16 AC-4, AC-8, EC-1).
+   *
+   * @param peak the peak live heap, or -1
+   * @param worker the worker heap of deploy/compose.yml
+   * @param judged whether the run's size is judged (full)
+   * @return {@code not measured}, {@code not judged}, {@code over budget} or {@code within}
+   */
+  static String liveMark(long peak, WorkerHeap worker, boolean judged) {
+    if (peak < 0) {
+      return "not measured";
+    }
+    if (!judged) {
+      return "not judged";
+    }
+    return peak > worker.budget() ? "over budget" : "within";
+  }
+
+  /** The live heap with its mark, or "not measured" with the reason (EC-1). */
+  private static String liveHeapCell(JsonObject live, String mark) {
+    long peak = JsonTree.optionalNumber(live, "/peakBytes").orElse(-1L);
+    if (peak < 0) {
+      return "not measured: "
+          + JsonTree.optionalString(live, "/reason")
+              .orElse("the assessment left no live heap figures");
+    }
+    return gib(peak) + " " + mark(mark);
+  }
+
+  private static String collections(JsonObject live) {
+    Optional<Long> full = JsonTree.optionalNumber(live, "/fullCollections");
+    if (full.isEmpty()) {
+      return "";
+    }
+    return "; "
+        + full.get()
+        + " full collections, "
+        + JsonTree.optionalNumber(live, "/requestedFullCollections").orElse(0L)
+        + " requested by the measurement";
   }
 
   /** One check's cell: time, mark, result. */

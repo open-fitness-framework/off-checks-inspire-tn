@@ -292,6 +292,62 @@ class ReadmeTest {
     return lines;
   }
 
+  /**
+   * PROJ-16 AC-10: section 9 and section 13 of docs/operations.md explain both memory figures, and
+   * carry either both the note that the full-size peak live heap follows the performance run on the
+   * pull request's branch, or both the same figures; never one of each.
+   */
+  @Test
+  void theLiveHeapFiguresAreTheSameInBothDocumentsOrBothPending() {
+    Readme operations = Readme.read(Path.of("docs/operations.md"));
+    String recordedText = operations.section("13.").text();
+    String limits = README.section("9.").text();
+    for (String text : List.of(recordedText, limits)) {
+      assertThat(text)
+          .contains("peak live heap")
+          .contains("what the checks keep alive")
+          .contains("80 % of `checkWorkerMaxHeap`")
+          .contains("1.5 GiB heap limit")
+          .contains("an effect of the heap limit, not of the checks");
+    }
+    List<String> recorded = liveHeap(operations.section("13.").prose());
+    List<String> shown = liveHeap(README.section("9.").prose());
+    assertThat(recorded).as("docs/operations.md section 13, peak live heap").isNotEmpty();
+    assertThat(shown).as("README section 9, peak live heap").isNotEmpty();
+    String note = "follow the performance run on this pull request's branch";
+    boolean pending = recorded.getFirst().contains(note);
+    assertThat(shown.getFirst().contains(note))
+        .as("both carry the note, or neither")
+        .isEqualTo(pending);
+    if (!pending) {
+      assertThat(shown).as("the same figures in both documents").isEqualTo(recorded);
+    }
+  }
+
+  /**
+   * The live heap figures: the paragraph starting with {@code **Peak live heap:**} and the table
+   * rows right after it.
+   */
+  private static List<String> liveHeap(List<String> prose) {
+    List<String> lines = new java.util.ArrayList<>();
+    boolean in = false;
+    for (String line : prose) {
+      if (!in && line.startsWith("**Peak live heap:**")) {
+        in = true;
+        lines.add(line);
+        continue;
+      }
+      if (in) {
+        if (line.startsWith("|")) {
+          lines.add(line);
+        } else if (!line.isBlank() || lines.size() > 1) {
+          break;
+        }
+      }
+    }
+    return lines;
+  }
+
   /** AC-12: every group of NOTICE is listed with its title, and NOTICE is linked. */
   @Test
   void theThirdPartySectionListsEveryNoticeGroup() {

@@ -21,10 +21,12 @@
 # -> build the measuring image (scripts/performance-image/Dockerfile) -> per variant (valid,
 # then defects): generate into a Docker volume, compare every file's SHA-256 with the record,
 # assess in a container limited to 2 CPUs and 2 GiB (no swap), then the runner layout (below)
-# -> delete the dataset -> write the summary and the JSON results. Exit code 0 if the run
-# passed, 1 if it failed, 2 on a usage or environment problem. Needs: Docker, a JDK 21+ for
-# ./mvnw, at least 2 CPUs and 3 GiB memory for Docker (4 GiB with the runner layout), and free
-# disk for the dataset (twice with the runner layout; docs/operations.md, "Performance job").
+# -> delete the dataset -> write the summary and the JSON results. In-process, the harness also
+# records the peak live heap (PROJ-16), judged against checkWorkerMaxHeap of deploy/compose.yml.
+# Exit code 0 if the run passed, 1 if it failed, 2 on a usage or environment problem. Needs:
+# Docker, a JDK 21+ for ./mvnw, at least 2 CPUs and 3 GiB memory for Docker (4 GiB with the
+# runner layout), and free disk for the dataset (twice with the runner layout; docs/operations.md,
+# "Performance job").
 #
 # The runner layout (PROJ-15), per variant on Linux: a helper container from the measuring image
 # serves a test gateway and the dataset over HTTPS on the host's loopback; deploy/compose.yml is
@@ -57,7 +59,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     -h | --help)
-      sed -n '2,34p' "$0"
+      sed -n '2,37p' "$0"
       exit 0
       ;;
     *)
@@ -151,6 +153,8 @@ cp "$JAR" "$IMAGE_DIR/plugin.jar"
 cp -R target/test-classes "$IMAGE_DIR/test-classes"
 cp -R artifacts "$IMAGE_DIR/artifacts"
 cp .github/workflows/performance-statements.json "$IMAGE_DIR/performance-statements.json"
+# The worker heap operators deploy with sets the in-process live heap budget (PROJ-16 AC-4)
+cp "$COMPOSE_FILE" "$IMAGE_DIR/compose.yml"
 
 TAG=$(date +%s)-$$
 IMAGE=off-checks-inspire-tn-performance:$TAG
@@ -362,7 +366,7 @@ done
 docker run --rm -v "$VOLUME:/data" --entrypoint rm "$IMAGE" -rf /data/snapshot
 
 set +e
-docker run --rm -v "$OUT:/out" "$IMAGE" report /out
+docker run --rm -v "$OUT:/out" "$IMAGE" report /out /opt/performance/compose.yml
 VERDICT=$?
 set -e
 # Files written in the containers belong to root on Linux; hand them back to the caller.
