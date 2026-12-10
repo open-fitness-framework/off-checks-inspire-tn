@@ -28,11 +28,14 @@ import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
  *                                       the runner layout: the job's downloaded copy), generation,
  *                                       digest check
  * assess   SIZE VARIANT DATA OUT JAR ARTIFACTS STATEMENTS
- *                                       one assessment of the four statements, judged
+ *                                       one assessment of the four statements, judged, with
+ *                                       the peak live heap of the JVM (PROJ-16, LiveHeap)
  * runner   SIZE VARIANT DATA OUT WORK STATEMENTS ARTIFACTS CGROUPS
  *                                       the runner layout of PROJ-15 (RunnerLayoutRun): one job
  *                                       through deploy/compose.yml, judged
- * report   OUT                          summary.md and results.json; exit 1 if the run failed
+ * report   OUT [COMPOSE]                summary.md and results.json; exit 1 if the run failed;
+ *                                       COMPOSE is deploy/compose.yml, whose checkWorkerMaxHeap
+ *                                       sets the live heap budget (PROJ-16)
  * record   WORK [SIZE...]               regenerates sizes and rewrites datasets.json (developers)
  * </pre>
  *
@@ -61,7 +64,7 @@ public final class PerformanceMain {
             case "generate" -> args.length == 5 || args.length == 6 ? generate(args) : usage();
             case "assess" -> args.length == 8 ? assess(args) : usage();
             case "runner" -> args.length == 9 ? runner(args) : usage();
-            case "report" -> args.length == 2 ? (Report.write(Path.of(args[1])) ? 0 : 1) : usage();
+            case "report" -> args.length == 2 || args.length == 3 ? report(args) : usage();
             case "record" -> args.length >= 2 ? record(args) : usage();
             default -> usage();
           };
@@ -73,7 +76,7 @@ public final class PerformanceMain {
     System.err.println(
         "usage: generate SIZE VARIANT DATA OUT [COPIES] | assess SIZE VARIANT DATA OUT JAR"
             + " ARTIFACTS STATEMENTS | runner SIZE VARIANT DATA OUT WORK STATEMENTS ARTIFACTS"
-            + " CGROUPS | report OUT | record WORK [SIZE...]");
+            + " CGROUPS | report OUT [COMPOSE] | record WORK [SIZE...]");
     return 2;
   }
 
@@ -189,9 +192,11 @@ public final class PerformanceMain {
         variant.id(), size.id(), threads(), Runtime.getRuntime().maxMemory() / 1073741824.0);
     AssessmentRun.Result result;
     MemorySampler sampler = MemorySampler.start(out.resolve(variant.id() + "-memory.json"));
+    LiveHeap live = LiveHeap.start(out.resolve(variant.id() + "-live-heap.json"));
     try {
       result = AssessmentRun.run(jar, data, artifacts, statements, recorded);
     } finally {
+      live.close();
       sampler.stop();
     }
     Map<String, Object> memory = sampler.figures();
@@ -205,6 +210,7 @@ public final class PerformanceMain {
     m.put("jvm", jvm);
     m.putAll(result.tree());
     m.put("memory", memory);
+    m.put("liveHeap", live.figures());
     write(out.resolve(variant.id() + "-assess.json"), m);
     System.out.printf(
         "assessment of %s: %s in %.1f s%n",
@@ -216,10 +222,20 @@ public final class PerformanceMain {
           "  %-24s %8.1f s  %-12s %s%n",
           c.title(), c.durationMillis() / 1000.0, c.budget(), c.result());
     }
+    System.out.printf(
+        "  peak live heap %s (%d full collections, %d requested by the measurement)%n",
+        live.peak() < 0 ? "not measured" : Report.gib(live.peak()),
+        live.fullCollections(),
+        live.requestedCollections());
     for (String p : result.problems()) {
       System.err.println("  " + p);
     }
     return result.passed() ? 0 : 1;
+  }
+
+  private static int report(String[] args) throws IOException {
+    Path compose = args.length == 3 ? Path.of(args[2]) : null;
+    return Report.write(Path.of(args[1]), WorkerHeap.read(compose)) ? 0 : 1;
   }
 
   private static int runner(String[] args) throws IOException, InterruptedException {

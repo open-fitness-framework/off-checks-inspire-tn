@@ -11,9 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * PROJ-10 AC-11 to AC-15, EC-3, EC-5, EC-7 and PROJ-15 AC-3, AC-4, AC-8, AC-10, AC-13, EC-1, EC-2,
- * EC-4 to EC-6: the summary and results of a run from its step files. The containers themselves
- * only run on a machine with Docker; these step files stand in for them.
+ * PROJ-10 AC-11 to AC-15, EC-3, EC-5, EC-7, PROJ-15 AC-3, AC-4, AC-8, AC-10, AC-13, EC-1, EC-2,
+ * EC-4 to EC-6 and PROJ-16 AC-4 to AC-8, EC-1 to EC-4: the summary and results of a run from its
+ * step files. The containers themselves only run on a machine with Docker; these step files stand
+ * in for them.
  */
 class ReportTest {
 
@@ -42,7 +43,10 @@ class ReportTest {
      "problems": [%s],
      "memory": {"source": "cgroup v2", "samples": 2500, "peakBytes": 1288490188,
                 "peakWithCacheBytes": 2147483648, "memoryLimitBytes": 2147483648,
-                "cpuLimit": "2"}}
+                "cpuLimit": "2"},
+     "liveHeap": {"peakBytes": 644245094, "fullCollections": 18, "requestedFullCollections": 16,
+                  "collections": 900, "collectors": ["G1 Old Generation", "G1 Young Generation"],
+                  "maxHeapBytes": 1610612736, "intervalSeconds": 15.0, "method": "full"}}
     """
         .formatted(variant, schemaSeconds, budget, problems);
   }
@@ -111,6 +115,11 @@ class ReportTest {
     Files.writeString(out.resolve(name), text, StandardCharsets.UTF_8);
   }
 
+  /** The worker heap of the example deploy/compose.yml: 1 GiB, budget 0.8 GiB. */
+  private static WorkerHeap example() throws Exception {
+    return WorkerHeap.read(Path.of("deploy", "compose.yml"));
+  }
+
   private String summary() throws Exception {
     return Files.readString(out.resolve("summary.md"), StandardCharsets.UTF_8);
   }
@@ -137,15 +146,33 @@ class ReportTest {
         "defects",
         assess("defects", 250.0, "within", ""),
         "{\"exitCode\": 0, \"oomKilled\": false}");
-    assertThat(Report.write(out)).isTrue();
+    assertThat(Report.write(out, example())).isTrue();
     assertThat(summary())
         .contains("passed ✅", "`abc123` (main)", "GitHub-hosted runner, 4 CPUs")
         .contains("| XML schema conformity | 4 min 1 s | ✅ within | earl:passed |")
-        .contains("Peak memory: 1.20 GiB ✅ within")
+        .contains(
+            "Peak live heap (what the checks keep alive): 0.60 GiB ✅ within (budget 0.80 GiB: 80"
+                + " % of `checkWorkerMaxHeap` 1.00 GiB; JVM heap limit 1.50 GiB; 18 full"
+                + " collections, 16 requested by the measurement)")
+        .contains(
+            "Container peak memory without page cache (includes the JVM's committed heap): 1.20"
+                + " GiB, shown, not judged (with page cache: 2.00 GiB")
+        .contains(
+            "in-process: peak live heap ≤ 0.80 GiB (80 % of `checkWorkerMaxHeap` 1.00 GiB,"
+                + " OFE_CHECK_WORKER_MAX_HEAP of deploy/compose.yml), the container peak is shown,"
+                + " not judged; runner layout: container peak memory ≤ 1.6 GiB (80 % of 2 GiB)")
         .contains("| codelist | invalid coded values | 4,000 | 4,000 | ✅ |")
         .doesNotContain("Local run");
     String results = Files.readString(out.resolve("results.json"), StandardCharsets.UTF_8);
-    assertThat(results).contains("\"verdict\": \"passed\"", "\"budgetBytes\": 1717986918");
+    assertThat(results)
+        .contains("\"verdict\": \"passed\"")
+        .contains("\"label\": \"Peak live heap (what the checks keep alive)\"")
+        .contains("\"peakBytes\": 644245094", "\"budgetBytes\": 858993459")
+        .contains("\"workerMaxHeapBytes\": 1073741824", "\"heapLimitBytes\": 1610612736")
+        .contains("\"budget\": \"within\"", "\"budget\": \"not judged\"")
+        .contains(
+            "\"label\": \"Container peak memory without page cache (includes the JVM's committed"
+                + " heap)\"");
   }
 
   @Test
@@ -156,10 +183,122 @@ class ReportTest {
         "{\"exitCode\": 0, \"oomKilled\": false}");
     variant(
         "defects",
-        assess("defects", 250.0, "within", "").replace("1288490188", "1900000000"),
+        assess("defects", 250.0, "within", "")
+            .replace("1288490188", "1900000000")
+            .replace("644245094", "966367641"),
         "{\"exitCode\": 0, \"oomKilled\": false}");
-    assertThat(Report.write(out)).isTrue();
-    assertThat(summary()).contains("⚠️ over budget", "Peak memory: 1.77 GiB ⚠️ over budget");
+    assertThat(Report.write(out, example())).isTrue();
+    assertThat(summary())
+        .contains("⚠️ over budget")
+        .contains("Peak live heap (what the checks keep alive): 0.90 GiB ⚠️ over budget")
+        .contains(
+            "Container peak memory without page cache (includes the JVM's committed heap): 1.77"
+                + " GiB, shown, not judged");
+  }
+
+  /**
+   * PROJ-16 AC-5: the in-process container peak is shown without a mark, whatever its size, and the
+   * live heap within its budget leaves the run passed.
+   */
+  @Test
+  void theInProcessContainerPeakIsNeverMarked() throws Exception {
+    variant(
+        "valid",
+        assess("valid", 241.0, "within", "").replace("1288490188", "1728724336"),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    variant(
+        "defects",
+        assess("defects", 250.0, "within", "").replace("1288490188", "1728724336"),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    assertThat(Report.write(out, example())).isTrue();
+    assertThat(summary())
+        .contains(
+            "Container peak memory without page cache (includes the JVM's committed heap): 1.61"
+                + " GiB, shown, not judged")
+        .contains(
+            "| Container peak memory without page cache (includes the JVM's committed heap) |"
+                + " 1.61 GiB | 1.40 GiB ✅ within |")
+        .doesNotContain("1.61 GiB ⚠️", "1.61 GiB ✅");
+  }
+
+  /** PROJ-16 AC-6: the runner layout's container peak keeps its 1.6 GiB budget and mark. */
+  @Test
+  void theRunnerLayoutKeepsItsContainerBudget() throws Exception {
+    bothLayoutsPass();
+    runnerLayout(
+        "valid",
+        runner("valid", "succeeded", "earl:passed", "").replace("1503238553", "1803238553"),
+        SERVICES);
+    assertThat(Report.write(out, example())).isTrue();
+    assertThat(summary())
+        .contains(
+            "| Container peak memory without page cache (includes the JVM's committed heap) |"
+                + " 1.20 GiB | 1.68 GiB ⚠️ over budget |");
+    String results = Files.readString(out.resolve("results.json"), StandardCharsets.UTF_8);
+    assertThat(results).contains("\"memoryBudget\": \"over budget\"");
+  }
+
+  /** PROJ-16 EC-1: no full collection: "not measured" with the reason, no mark, run judged. */
+  @Test
+  void aLiveHeapNotMeasuredIsShownWithTheReason() throws Exception {
+    String none =
+        "\"liveHeap\": {\"peakBytes\": -1, \"fullCollections\": 0, \"collections\": 3,"
+            + " \"maxHeapBytes\": 1610612736, \"reason\": \"no full garbage collection happened"
+            + " during the assessment\"}}";
+    variant(
+        "valid",
+        assess("valid", 241.0, "within", "").replaceAll("(?s)\"liveHeap\": \\{.*\\}\\}", none),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    variant(
+        "defects",
+        assess("defects", 250.0, "within", ""),
+        "{\"exitCode\": 0, \"oomKilled\": false}");
+    assertThat(Report.write(out, example())).isTrue();
+    assertThat(summary())
+        .contains(
+            "Peak live heap (what the checks keep alive): not measured: no full garbage"
+                + " collection happened during the assessment (budget 0.80 GiB")
+        .contains(
+            "| Peak live heap (what the checks keep alive) | not measured: no full garbage"
+                + " collection happened during the assessment | not measurable (fixed worker JVM) |");
+    String results = Files.readString(out.resolve("results.json"), StandardCharsets.UTF_8);
+    assertThat(results).contains("\"budget\": \"not measured\"");
+  }
+
+  /**
+   * PROJ-16 EC-3: another worker heap in deploy/compose.yml moves the budget; the summary names it.
+   */
+  @Test
+  void theBudgetFollowsTheWorkerHeapOfTheComposeFile() throws Exception {
+    bothLayoutsPass();
+    WorkerHeap two =
+        WorkerHeap.parse(
+            java.util.List.of(
+                "services:",
+                "  runner:",
+                "    environment:",
+                "      OFE_CHECK_WORKER_MAX_HEAP: \"2g\""));
+    assertThat(Report.write(out, two)).isTrue();
+    assertThat(summary())
+        .contains("peak live heap ≤ 1.60 GiB (80 % of `checkWorkerMaxHeap` 2.00 GiB,")
+        .contains("0.60 GiB ✅ within (budget 1.60 GiB: 80 % of `checkWorkerMaxHeap` 2.00 GiB;");
+  }
+
+  /** PROJ-16 EC-4: the JVM out of memory: the run fails and still shows the live heap so far. */
+  @Test
+  void aJvmOutOfMemoryStillShowsThePeakLiveHeapMeasuredUntilThen() throws Exception {
+    variant("valid", null, "{\"exitCode\": 3, \"oomKilled\": false}");
+    write(
+        "valid-live-heap.json",
+        "{\"peakBytes\": 1395864371, \"fullCollections\": 7, \"requestedFullCollections\": 5,"
+            + " \"maxHeapBytes\": 1610612736}");
+    assertThat(Report.write(out, example())).isFalse();
+    assertThat(summary())
+        .contains("the JVM ran out of memory while assessing the valid dataset")
+        .contains(
+            "Peak live heap (what the checks keep alive): 1.30 GiB ⚠️ over budget (budget 0.80"
+                + " GiB: 80 % of `checkWorkerMaxHeap` 1.00 GiB; JVM heap limit 1.50 GiB; 7 full"
+                + " collections, 5 requested by the measurement)");
   }
 
   @Test
@@ -168,12 +307,14 @@ class ReportTest {
         "valid", assess("valid", 241.0, "within", ""), "{\"exitCode\": 0, \"oomKilled\": false}");
     variant("defects", null, "{\"exitCode\": 137, \"oomKilled\": true}");
     write("defects-memory.json", "{\"peakBytes\": 2100000000, \"peakWithCacheBytes\": 2147483648}");
-    assertThat(Report.write(out)).isFalse();
+    assertThat(Report.write(out, example())).isFalse();
     assertThat(summary())
         .contains("failed ❌")
         .contains(
             "defect variant: the container was killed for memory (2 GiB limit) while assessing the defect variant")
-        .contains("Peak memory: 1.96 GiB");
+        .contains(
+            "Container peak memory without page cache (includes the JVM's committed heap): 1.96"
+                + " GiB, shown, not judged");
   }
 
   @Test
@@ -237,7 +378,7 @@ class ReportTest {
   @Test
   void bothLayoutsAreShownSideBySide() throws Exception {
     bothLayoutsPass();
-    assertThat(Report.write(out)).isTrue();
+    assertThat(Report.write(out, example())).isTrue();
     assertThat(summary())
         .contains("| Dataset | full, seed 20261208 |")
         .contains("| OFE (runner layout) | 0.2.0 |")
@@ -255,7 +396,12 @@ class ReportTest {
             "| XML schema conformity | 4 min 1 s ✅ within · earl:passed | 2 min 50 s ✅ within ·"
                 + " earl:passed |")
         .contains("| Memory before the job (runner idle) | – | 0.25 GiB |")
-        .contains("| Peak memory without page cache | 1.20 GiB ✅ within | 1.40 GiB ✅ within |")
+        .contains(
+            "| Peak live heap (what the checks keep alive) | 0.60 GiB ✅ within | not measurable"
+                + " (fixed worker JVM) |")
+        .contains(
+            "| Container peak memory without page cache (includes the JVM's committed heap) |"
+                + " 1.20 GiB | 1.40 GiB ✅ within |")
         .contains("| codelist | invalid coded values | 4,000 | 4,000 | ✅ |")
         .doesNotContain("Runner layout skipped")
         .doesNotContain("not judged at this size");
@@ -383,9 +529,13 @@ class ReportTest {
         "{\"kind\": \"github\", \"commit\": \"abc\", \"size\": \"small\", \"runnerLayout\":"
             + " \"run\"}");
     bothLayoutsPass();
-    assertThat(Report.write(out)).isTrue();
+    assertThat(Report.write(out, example())).isTrue();
     assertThat(summary())
         .contains("> **Size small:** times and memory are not judged at this size")
+        .contains("Peak live heap (what the checks keep alive): 0.60 GiB not judged (budget")
+        .contains("| Peak live heap (what the checks keep alive) | 0.60 GiB not judged |")
         .contains("#### Runner layout");
+    String results = Files.readString(out.resolve("results.json"), StandardCharsets.UTF_8);
+    assertThat(results).contains("\"budget\": \"not judged\"");
   }
 }

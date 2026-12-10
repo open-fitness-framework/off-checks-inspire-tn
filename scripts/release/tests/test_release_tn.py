@@ -303,15 +303,36 @@ RESULTS = {
             "variant": "valid",
             "assessment": {"checks": [{"title": "XML schema conformity", "durationSeconds": 95.4}]},
             "memory": {"figures": {"peakBytes": 1024 ** 3}},
+            "liveHeap": {"peakBytes": 3 * 1024 ** 3 // 5, "budget": "within"},
             "runnerLayout": {"figures": {"checks": [{"title": "XML schema conformity", "durationSeconds": 130}], "memory": {"peakBytes": 3 * 1024 ** 3 // 2}}},
         },
         {
             "variant": "defects",
             "assessment": {"checks": [{"title": "XML schema conformity", "durationSeconds": 7}]},
             "memory": {"figures": {"peakBytes": 512 * 1024 ** 2}},
+            "liveHeap": {"peakBytes": 9 * 1024 ** 3 // 10, "budget": "over budget"},
         },
     ],
 }
+
+
+class LiveHeapLabelsTest(unittest.TestCase):
+    """PROJ-16 AC-9: the labels are the summary's, and a live heap not measured says so."""
+
+    def test_labels_are_those_of_the_summary(self) -> None:
+        report = (Path(__file__).resolve().parents[3] / "src/test/java/org/openfitnessframework/off/checks/inspire/tn/performance/Report.java").read_text(encoding="utf-8")
+        self.assertIn(f'"{release_tn.LIVE_HEAP_LABEL}"', report)
+        self.assertIn(f'"{release_tn.RUNNER_LIVE_HEAP}"', report)
+        self.assertIn('"Container peak memory without page cache (includes the JVM\'s committed heap)"', report)
+
+    def test_not_measured_and_missing(self) -> None:
+        lines = release_tn.performance_lines(
+            {"verdict": "passed", "variants": [{"variant": "valid", "liveHeap": {"peakBytes": -1, "budget": "not measured"}}, {"variant": "defects"}]},
+            "u",
+            "-",
+        )
+        self.assertIn("| Peak live heap (what the checks keep alive) | not measured | not measurable (fixed worker JVM) |", lines)
+        self.assertIn("| Peak live heap (what the checks keep alive) | – | not measurable (fixed worker JVM) |", lines)
 
 
 class NotesSectionTest(unittest.TestCase):
@@ -337,7 +358,14 @@ class NotesSectionTest(unittest.TestCase):
             self.assertIn(f"| `https://example.org/defs/{name[0]}/1.0` | 1.0 | `{hashlib.sha256(data).hexdigest()}` |", section)
         self.assertIn(f"| `https://example.org/artifacts/s/1` | `{'ab' * 32}` |", section)
         self.assertIn("| XML schema conformity | 1 min 35 s | 2 min 10 s |", section)
-        self.assertIn("| Peak memory | 1.00 GiB | 1.50 GiB |", section)
+        # PROJ-16 AC-9: the in-process peak live heap next to the peak memory, with the summary's labels
+        self.assertIn("| Peak live heap (what the checks keep alive) | 0.60 GiB ✅ within | not measurable (fixed worker JVM) |", section)
+        self.assertIn(
+            "| Container peak memory without page cache (includes the JVM's committed heap) | 1.00 GiB | 1.50 GiB |", section
+        )
+        self.assertIn("| Peak live heap (what the checks keep alive) | 0.90 GiB ⚠️ over budget | not measurable (fixed worker JVM) |", section)
+        self.assertIn("| Container peak memory without page cache (includes the JVM's committed heap) | 0.50 GiB | – |", section)
+        self.assertNotIn("| Peak memory |", section)
         self.assertIn("| XML schema conformity | 7 s | – |", section)
         self.assertIn("[Run and full summary](https://github.com/o/r/actions/runs/1)", section)
         self.assertEqual(unconfirmed, ["ISO 19139 schemas (gmd, gco) (NOTICE, group 3)", "INSPIRE registry codelists (NOTICE, group 5)"])
