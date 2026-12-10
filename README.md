@@ -359,6 +359,10 @@ Memory fits with room to spare: the runner container peaks at about 1.1 GiB of i
 - a profile whose reference statement indexes every identifier (PROJ-14's worst case) needs a larger worker heap: raise `OFE_CHECK_WORKER_MAX_HEAP` and the runner's `mem_limit` by the same amount;
 - a profile that also uses the OFE's built-in checks starts a second worker in the runner container: add about 1.2 GiB (`checkWorkerMaxHeap` + about 150 MiB) to `mem_limit`.
 
+**Two memory figures (PROJ-16).** Since PROJ-16 the performance job shows two memory figures. The **peak live heap** is what the checks keep alive: the heap still in use right after a full garbage collection, at its largest over the assessment (the harness adds extra full collections to take it, at most one every 15 seconds; no JVM option). It is judged against the worker heap operators deploy: within budget at most 80 % of `checkWorkerMaxHeap` in `deploy/compose.yml` (0.8 GiB of 1 GiB), marked over budget above, never failed; it is the early warning that the runner's 1 GiB worker is getting tight. The **container peak** is what the container used; in-process it follows the JVM's 1.5 GiB heap limit, not the checks, which is why the in-process figures above sit at 1.57 to 1.61 GiB and the 1.61 GiB was marked over the old 1.6 GiB budget: an effect of the heap limit, not of the checks. It is now shown without a mark in-process; the runner layout keeps its 1.6 GiB container budget, and a memory kill still fails a run. The worker's own live heap in the runner layout cannot be measured (the OFE fixes its JVM options).
+
+**Peak live heap:** the full-size figures (PROJ-16) and the measurement's effect on the check times, compared with [run 48502676144](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48502676144) (the last full run without it, same OFE 0.3.0), follow the performance run on this pull request's branch, which the maintainer starts before the merge.
+
 ## 10. Replacing the checks with your own
 
 The repository is meant to be copied. Five steps take you from this plug-in to your own:
