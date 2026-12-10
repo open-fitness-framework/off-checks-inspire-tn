@@ -56,7 +56,7 @@
       off-engine-spi, off-engine-core, the runnable ofe JAR (end-to-end tests, PROJ-9) and the image
       tag in deploy/derived-image/Dockerfile move together (DerivedImageTest checks the tag).
     -->
-    <off-engine.version>0.2.0</off-engine.version>
+    <off-engine.version>0.3.0</off-engine.version>
     <off-core.version>0.1.0</off-core.version>
     <jspecify.version>1.0.1</jspecify.version>
 

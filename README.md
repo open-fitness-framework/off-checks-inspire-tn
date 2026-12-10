@@ -147,7 +147,7 @@ The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistenc
 
 ## 7. Installing in an OFE
 
-**Minimum OFE version: 0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19), check workers (PROJ-20) and the plug-in allowlist (PROJ-21); tested with 0.2.0. OFE 0.1.0 is not supported ([CHANGELOG.md](CHANGELOG.md#supported-ofe-versions)). The OFE takes the plug-in JAR in its **plug-in directory** and the pinned artifacts (schema bundle, codelists and the example profile, listed in `artifacts.json`) as its **artifact directory**.
+**Minimum OFE version: 0.3.0**: with the check runner, the first OFE release that gives every statement its full check timeout however the containers are sized, and whose check workers run with the optimizing JIT compiler ([off-engine #97](https://github.com/open-fitness-framework/off-engine/issues/97), [#98](https://github.com/open-fitness-framework/off-engine/issues/98)); the plug-in manifest (off-engine PROJ-19), check workers (PROJ-20) and the plug-in allowlist (PROJ-21) came with 0.2.0. Tested with 0.3.0. For OFE 0.2.x use plug-in 0.1.0; OFE 0.1.0 is not supported ([CHANGELOG.md](CHANGELOG.md#supported-ofe-versions)). The OFE takes the plug-in JAR in its **plug-in directory** and the pinned artifacts (schema bundle, codelists and the example profile, listed in `artifacts.json`) as its **artifact directory**.
 
 ### Download a release
 
@@ -195,10 +195,10 @@ This writes the plug-in JAR to `target/` and needs nothing else; this repository
 
 ### The CLI
 
-The commands call the OFE CLI as `ofe`. Get the runnable JAR of OFE 0.2.0 from [off-engine's release](https://github.com/open-fitness-framework/off-engine/releases/tag/v0.2.0) (`ofe-0.2.0.jar`; the build above also copies it to `target/ofe/ofe.jar`) and put a small script on your `PATH`, for example:
+The commands call the OFE CLI as `ofe`. Get the runnable JAR of OFE 0.3.0 from [off-engine's release](https://github.com/open-fitness-framework/off-engine/releases/tag/v0.3.0) (`ofe-0.3.0.jar`; the build above also copies it to `target/ofe/ofe.jar`) and put a small script on your `PATH`, for example:
 
 ```sh
-printf '#!/bin/sh\nexec java -jar "$HOME/ofe/ofe-0.2.0.jar" "$@"\n' > ~/.local/bin/ofe
+printf '#!/bin/sh\nexec java -jar "$HOME/ofe/ofe-0.3.0.jar" "$@"\n' > ~/.local/bin/ofe
 chmod +x ~/.local/bin/ofe
 ```
 
@@ -264,7 +264,7 @@ The report has one record per requirement of the profile. Verify and evaluate it
 
 ### `ofe serve` with the check runner: `deploy/compose.yml`
 
-[`deploy/compose.yml`](deploy/compose.yml) runs `ofe serve` and `ofe runner` from the released OFE image (`ghcr.io/open-fitness-framework/off-engine:0.2.0`). Plug-in code runs only in the runner: no network, no secrets, read-only root filesystem, no capabilities, `no-new-privileges`, sharing only the job volume with the `ofe` service; the runner process has a 512 MiB heap, each check worker at most `checkWorkerMaxHeap` 1 GiB, the container 2 GiB and 2 CPUs, and both services run at most two statements at once (`OFE_CHECK_PARALLELISM`; section [9](#9-measured-limits)). The file takes four inputs; everything else (issuer, public base URL, gateway) is an `example.org` placeholder with a comment, which you replace with your own values.
+[`deploy/compose.yml`](deploy/compose.yml) runs `ofe serve` and `ofe runner` from the released OFE image (`ghcr.io/open-fitness-framework/off-engine:0.3.0`). Plug-in code runs only in the runner: no network, no secrets, read-only root filesystem, no capabilities, `no-new-privileges`, sharing only the job volume with the `ofe` service; the runner process has a 512 MiB heap, each check worker at most `checkWorkerMaxHeap` 1 GiB, the container 2 GiB and 2 CPUs, and the runner runs at most two statements at once (`OFE_CHECK_PARALLELISM`; section [9](#9-measured-limits)); the `ofe` service needs no limit of its own, because since OFE 0.3.0 a job's deadline follows the runner's settings. The file takes four inputs; everything else (issuer, public base URL, gateway) is an `example.org` placeholder with a comment, which you replace with your own values.
 
 1. **Plug-in and artifact directories**, mounted read-only into **both** containers. They must have identical bytes in both: the OFE and the runner compare their check registries (definitions and JAR digests) when they connect, and a difference keeps `/readyz` at 503 and runs no job. Owned by root, so neither service can change what it trusts:
 
@@ -281,7 +281,7 @@ The report has one record per requirement of the profile. Verify and evaluate it
    ```sh
    sudo install -d -o 10001 -g 10001 -m 0700 /srv/ofe/secrets
    docker run --rm --network none --user 10001:10001 -v /srv/ofe/secrets:/out \
-     ghcr.io/open-fitness-framework/off-engine:0.2.0 \
+     ghcr.io/open-fitness-framework/off-engine:0.3.0 \
      ofe keys generate --issuer https://ofe.example.org/issuer --out /out/signing-key.jwk
    ```
 
@@ -309,7 +309,7 @@ docker build -f deploy/derived-image/Dockerfile \
   --build-arg PLUGIN_JAR=target/off-checks-inspire-tn-<version>.jar -t off-checks-inspire-tn-ofe .
 ```
 
-Use it in place of `ghcr.io/open-fitness-framework/off-engine:0.2.0` for both services and drop the two directory mounts; the allowlist entry stays the JAR's SHA-256. The image is not published; build it yourself.
+Use it in place of `ghcr.io/open-fitness-framework/off-engine:0.3.0` for both services and drop the two directory mounts; the allowlist entry stays the JAR's SHA-256. The image is not published; build it yourself.
 
 ## 8. Trust
 
@@ -317,7 +317,7 @@ Installing a plug-in JAR is a **trust decision**: its code runs with the permiss
 
 - **CLI and `checks.runner=local`:** `ofe assess`, `ofe checks list --verify` and `ofe serve` with `checks.runner=local` load the plug-in's classes into the process that holds the issuer's signing key. All plug-in code runs there, and the OFE warns with `checks.plugins_in_process`.
 - **`ofe serve` with the check runner** (the default, `checks.runner=remote`, as in `deploy/compose.yml`): the OFE reads only the plug-in manifests and the definition documents they name, and never loads plug-in code. Plug-in code runs only in fresh check workers in the runner, one set per job, in a container with no network and no secrets.
-- **OFE releases without off-engine PROJ-19** (0.1.0 included) read no plug-in manifest and load plug-in code in the OFE process even with the runner, next to the signing key. That is why 0.2.0 is the minimum supported version.
+- **OFE releases without off-engine PROJ-19** (0.1.0 included) read no plug-in manifest and load plug-in code in the OFE process even with the runner, next to the signing key. That is why this plug-in has never supported them (minimum version: section [7](#7-installing-in-an-ofe)).
 - **The plug-in allowlist** (`OFE_PLUGIN_ALLOWLIST`, `--plugin-allow`) limits the OFE and the runner to the exact JAR builds named by their SHA-256: an unlisted JAR is refused with `PLUGIN_NOT_ALLOWED` before it is opened. Set it for every OFE that serves.
 
 The plug-in itself uses no network and starts no processes (forbidden-apis), writes only into its output directory and keeps no state between assessments; the tests check this, and the source is here to review.
@@ -339,7 +339,7 @@ The plug-in itself uses no network and starts no processes (forbidden-apis), wri
 
 Every check is within the 5-minute budget on both variants. The peak memory is the container's, with the JVM allowed a 1.5 GiB heap: it shows that the design target fits the 2 GiB limit, not how small a heap would do. A smaller heap was measured only for the two resolution checks, each alone: reference resolution passes with 0.4 GiB (and with 320 MiB); link–node geometry passes with 0.4 GiB and runs out of memory at 320 MiB; PROJ-14's worst-case reference statement (no `targetTypes`, every `inspireId` indexed) needs between 480 and 614 MiB.
 
-**Runner sizing of `deploy/compose.yml`:** runner limited to 2 CPUs and **two statements at once** (`OFE_CHECK_PARALLELISM`, set in both services whatever the host's CPUs), runner process heap 512 MiB, `checkWorkerMaxHeap` 1 GiB (off-engine's default), runner container 2 GiB. off-engine's sizing rule: container memory ≥ runner process (heap + about 150 MiB) + workers per job × (`checkWorkerMaxHeap` + about 150 MiB). OFE 0.2.0 starts one worker per Java source a job uses, so a job with only this plug-in's checks, as the example profile, starts one: 662 MiB + 1,174 MiB ≈ 1.8 GiB, within 2 GiB.
+**Runner sizing of `deploy/compose.yml`:** runner limited to 2 CPUs and **two statements at once** (`OFE_CHECK_PARALLELISM` in the runner, whatever the host's CPUs; since OFE 0.3.0 the `ofe` service takes a job's deadline from the runner's settings and needs no limit of its own), runner process heap 512 MiB, `checkWorkerMaxHeap` 1 GiB (off-engine's default), runner container 2 GiB. off-engine's sizing rule: container memory ≥ runner process (heap + about 150 MiB) + workers per job × (`checkWorkerMaxHeap` + about 150 MiB). OFE 0.3.0 starts one worker per Java source a job uses, so a job with only this plug-in's checks, as the example profile, starts one: 662 MiB + 1,174 MiB ≈ 1.8 GiB, within 2 GiB.
 
 This sizing is **measured by the performance job at the design target** in the runner layout (PROJ-15): `deploy/compose.yml` as it is, one job with the four checks through `ofe serve` and the runner, recorded in [docs/operations.md](docs/operations.md#13-performance-job-proj-10), section 13. **Runner layout:** the first full run on `main` after PROJ-15: **2026-12-09, commit `8e7e833`** ([run 48243644893](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48243644893)). Setup: runner with 4 CPUs and 15.6 GiB; `deploy/compose.yml` as it is (runner container with 2 CPUs and 2 GiB, runner heap 512 MiB, `checkWorkerMaxHeap` 1 GiB, two statements at once in both services), OFE 0.2.0, the dataset downloaded over HTTPS on loopback; beside it the in-process figures of the same run. **Passed** on both variants in both layouts with the expected results; every count of the defect variant equals the planted count in both layouts.
 

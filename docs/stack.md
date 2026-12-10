@@ -10,15 +10,15 @@
 - **Login:** none.
 - **Libraries:**
   - `provided` (supplied by the OFE at runtime, never bundled):
-    - `org.open-fitness-framework:off-engine-spi` (0.1.0 at `/init`, 0.2.0 since PROJ-9): the check SPI;
-    - `org.open-fitness-framework:off-core` (0.1.0, the version OFE 0.2.0 uses): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
+    - `org.open-fitness-framework:off-engine-spi` (0.1.0 at `/init`, 0.2.0 since PROJ-9, 0.3.0 since 2026-12-10): the check SPI;
+    - `org.open-fitness-framework:off-core` (0.1.0, the version OFE 0.3.0 uses): model, strict JSON (`OffJson`), `ArtifactRef`, digests, `Validation`;
     - `org.jspecify:jspecify` (`@NullMarked`, `@Nullable`);
     - Jackson 3, only through off-core and the SPI; never used directly.
   - bundled: none. A runtime library a later feature needs is shaded and relocated under `org.openfitnessframework.off.checks.inspire.tn.shaded` (PROJ-3's test sample proves the mechanism). JTS was planned for the topology check and dropped with the PROJ-8 spec (2026-12-07): the check needs only end points, a planar and a geodesic distance.
   - from the JDK (`java.xml`): StAX for streaming reads, `javax.xml.validation` for XML Schema validation. Hardened: no DTDs, no external entities, no XInclude, no external schema or DTD loading (`ACCESS_EXTERNAL_*` empty), secure processing on; imports are resolved only from the pinned schema bundle through an `LSResourceResolver`; `xsi:schemaLocation` in the data is ignored.
   - No logging library: checks report only through their results, limitations and evidence.
   - A new runtime library needs a decision in a spec and an entry here; every bundled library is shaded and relocated.
-- **OFE version:** builds against **0.2.0** (pinned by PROJ-9), the first OFE release with PROJ-19 (released 2026-12-08). **Minimum supported OFE version: 0.2.0** (`CHANGELOG.md`); OFE 0.1.0 is not supported (it has no plug-in manifest and runs plug-in code next to the signing key). `off-engine-spi`, `off-engine-core`, the runnable `ofe` JAR of the end-to-end tests and the image tag of `deploy/derived-image/Dockerfile` always use the same version (`off-engine.version` in `pom.xml`; `DerivedImageTest`); PROJ-12 (release) builds against that pin. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
+- **OFE version:** builds against **0.3.0** (released 2026-12-10; PROJ-9 pinned 0.2.0, the first OFE release with PROJ-19): with the check runner it gives every statement its full check timeout and runs check workers with the optimizing JIT compiler (off-engine #97, #98). **Minimum supported OFE version: 0.3.0** (`CHANGELOG.md`); OFE 0.2.x is served by plug-in 0.1.0; OFE 0.1.0 is not supported (it has no plug-in manifest and runs plug-in code next to the signing key). `off-engine-spi`, `off-engine-core`, the runnable `ofe` JAR of the end-to-end tests and the image tag of `deploy/derived-image/Dockerfile` always use the same version (`off-engine.version` in `pom.xml`; `DerivedImageTest`); PROJ-12 (release) builds against that pin. The `Check` SPI is unchanged by PROJ-19; the manifest is a file in the JAR.
 - **Tests:**
   - JUnit 5 + AssertJ for unit tests;
   - integration tests that run the checks through the real registry and execution API of `off-engine-core` (test scope, same version as the SPI): the engine harness (`src/test/java/…/tn/plugin/EngineHarness`, PROJ-3) loads the packaged JAR from a plug-in directory and runs a full, signed `assess`; harness tests are failsafe `*IT` tests after `package`, never against `target/classes`;
