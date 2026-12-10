@@ -223,10 +223,12 @@ public final class PerformanceMain {
           c.title(), c.durationMillis() / 1000.0, c.budget(), c.result());
     }
     System.out.printf(
-        "  peak live heap %s (%d full collections, %d requested by the measurement)%n",
+        "  peak live heap %s (%d full collections, %d requested by the measurement, %.1f s of"
+            + " pauses)%n",
         live.peak() < 0 ? "not measured" : Report.gib(live.peak()),
         live.fullCollections(),
-        live.requestedCollections());
+        live.requestedCollections(),
+        live.requestedPauseMillis() / 1000.0);
     for (String p : result.problems()) {
       System.err.println("  " + p);
     }

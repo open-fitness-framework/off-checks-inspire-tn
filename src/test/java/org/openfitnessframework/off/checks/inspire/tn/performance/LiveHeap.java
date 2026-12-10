@@ -40,10 +40,12 @@ import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
  * an unknown share of garbage in the old generation, so the measurement requests a full collection
  * ({@link System#gc()}, from its own thread) when the heap could hold more live data than the peak
  * so far: when, after any other collection, the heap in use without the eden space is above the
- * peak by more than {@value #MARGIN_PERCENT} %, at most once per interval ({@value
- * #DEFAULT_INTERVAL_SECONDS} s in the performance job). The heap in use without eden after a
- * collection is never below the live data then, so a live heap above the peak is never left
- * unmeasured for longer than the interval. The measurement adds no JVM option; its extra full
+ * peak by more than {@value #MARGIN_PERCENT} %. Requests are spaced so that their pauses take at
+ * most about 1/{@value #SPACING_FACTOR} of the time: the next one comes no sooner than {@value
+ * #SPACING_FACTOR} times the last requested collection's pause after it, and never sooner than the
+ * minimum interval ({@value #DEFAULT_INTERVAL_MILLIS} ms in the performance job). The heap in use
+ * without eden after a collection is never below the live data then, so a live heap above the peak
+ * is measured at the next allowed request. The measurement adds no JVM option; its extra full
  * collections are counted in the figures and named in docs/operations.md section 13.
  *
  * <p>After each full collection the figures so far are written to a progress file, so that a JVM
@@ -52,7 +54,10 @@ import org.openfitnessframework.off.checks.inspire.tn.plugin.Json;
 final class LiveHeap implements AutoCloseable {
 
   /** The shortest time between two requested full collections in the performance job. */
-  static final long DEFAULT_INTERVAL_SECONDS = 15;
+  static final long DEFAULT_INTERVAL_MILLIS = 1000;
+
+  /** The time after a requested full collection is at least this many times its pause. */
+  static final int SPACING_FACTOR = 20;
 
   /** A full collection is requested when the heap may exceed the peak by more than this. */
   static final int MARGIN_PERCENT = 10;
@@ -63,7 +68,11 @@ final class LiveHeap implements AutoCloseable {
           + " (System.gc()) when, after another collection, the heap in use without eden is more"
           + " than "
           + MARGIN_PERCENT
-          + " % above the peak so far, at most once per interval; no JVM option";
+          + " % above the peak so far, spaced at least "
+          + SPACING_FACTOR
+          + " times the last one's pause and "
+          + DEFAULT_INTERVAL_MILLIS
+          + " ms apart; no JVM option";
 
   private static final String MAJOR = "end of major GC";
 
@@ -75,6 +84,8 @@ final class LiveHeap implements AutoCloseable {
   private final AtomicLong full = new AtomicLong();
   private final AtomicLong requested = new AtomicLong();
   private final AtomicLong seen = new AtomicLong();
+  private final AtomicLong requestedPauseMillis = new AtomicLong();
+  private volatile long lastPauseNanos;
   private final Set<String> collectors = new TreeSet<>();
   private final Set<String> heapPools = heapPools();
   private final long maxHeap = Runtime.getRuntime().maxMemory();
@@ -99,14 +110,15 @@ final class LiveHeap implements AutoCloseable {
    * @return the running measurement
    */
   static LiveHeap start(@Nullable Path progress) {
-    return start(progress, Duration.ofSeconds(DEFAULT_INTERVAL_SECONDS));
+    return start(progress, Duration.ofMillis(DEFAULT_INTERVAL_MILLIS));
   }
 
   /**
    * Starts the measurement.
    *
    * @param progress the file the figures are written to after each full collection, or {@code null}
-   * @param interval the shortest time between two requested full collections
+   * @param interval the shortest time between two requested full collections (the spacing by their
+   *     pauses comes on top)
    * @return the running measurement
    */
   static LiveHeap start(@Nullable Path progress, Duration interval) {
@@ -137,12 +149,18 @@ final class LiveHeap implements AutoCloseable {
     long used = withoutEden(info.getGcInfo().getMemoryUsageAfterGc(), heapPools);
     if (MAJOR.equals(info.getGcAction())) {
       full.incrementAndGet();
+      if ("System.gc()".equals(info.getGcCause())) {
+        long pause = info.getGcInfo().getDuration();
+        requestedPauseMillis.addAndGet(pause);
+        lastPauseNanos = pause * 1_000_000L;
+      }
       peak.accumulateAndGet(used, Math::max);
       writeProgress();
     } else if (exceeds(used, peak.get())) {
       synchronized (lock) {
         long now = System.nanoTime();
-        if (!pending && now - lastRequest >= intervalNanos) {
+        long spacing = Math.max(intervalNanos, SPACING_FACTOR * lastPauseNanos);
+        if (!pending && now - lastRequest >= spacing) {
           pending = true;
           lastRequest = now;
           lock.notifyAll();
@@ -243,6 +261,15 @@ final class LiveHeap implements AutoCloseable {
   }
 
   /**
+   * The pauses of the full collections the measurement requested, in total.
+   *
+   * @return milliseconds
+   */
+  long requestedPauseMillis() {
+    return requestedPauseMillis.get();
+  }
+
+  /**
    * All collections so far.
    *
    * @return the count
@@ -277,7 +304,8 @@ final class LiveHeap implements AutoCloseable {
     m.put("collections", seen.get());
     m.put("collectors", collectors());
     m.put("maxHeapBytes", maxHeap);
-    m.put("intervalSeconds", intervalNanos / 1e9);
+    m.put("requestedPauseSeconds", requestedPauseMillis.get() / 1000.0);
+    m.put("minimumIntervalSeconds", intervalNanos / 1e9);
     m.put("method", METHOD);
     if (p < 0) {
       m.put(
