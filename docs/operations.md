@@ -318,7 +318,18 @@ Memory fits with room to spare: the runner container (runner process and the one
 
 The runner held the four statements for 4 min 39 s (valid) and 4 min 41 s (defect), from handover to result. The `ofe` service carries no limit of its own: its `checks.loaded` shows 4 statements at once (this runner's CPUs), while `runner.connected` shows the runner's 2 and 600 s. Since OFE 0.3.0 the job's deadline follows the runner's values, so it is 20 minutes (two rounds of the 10-minute check timeout) whatever the `ofe` service's CPUs ([off-engine#97](https://github.com/open-fitness-framework/off-engine/issues/97)). With OFE 0.2.0 that service would have set 10 minutes on this runner, which is why both services carried the limit until 0.3.0.
 
-**Peak live heap:** the full-size figures (PROJ-16) and the measurement's effect on the check times, compared with [run 48502676144](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48502676144) (the last full run without it, same OFE 0.3.0), follow the performance run on this pull request's branch, which the maintainer starts before the merge.
+**Peak live heap:** the full run on the PROJ-16 pull request (#69): **2026-12-10, commit `64cc057`**, merged to `main` as `56755f0` with the same content ([run 48551069179](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48551069179)). Setup as for the runner layout figures above, on a faster runner than run 48502676144's.
+
+| Figure | Valid | Defect |
+|---|---|---|
+| Peak live heap (what the checks keep alive) | 0.43 GiB (within 0.8 GiB) | 0.43 GiB (within 0.8 GiB) |
+| Full collections, all requested by the measurement, and their pauses | 89, 1.6 s | 86, 1.5 s |
+| In-process container peak without page cache (shown, not judged) | 1.41 GiB | 1.44 GiB |
+| In-process assessment | 2 min 37 s | 2 min 32 s |
+| Runner layout: job from submission to issued report | 2 min 54 s | 2 min 47 s |
+| Runner layout: container peak without page cache | 1.06 GiB (within 1.6 GiB) | 1.08 GiB (within 1.6 GiB) |
+
+The checks keep at most 0.43 GiB alive at once on both variants: a little more than PROJ-14's 0.4 GiB for each resolution check alone, as two checks share the JVM (EC-5), and less than half of the runner layout's 1 GiB worker heap. The in-process container peak fell from 1.57 and 1.61 GiB to 1.41 and 1.44 GiB, because the requested full collections let G1 give heap back; so this figure, too, follows the collector rather than the checks. **Effect on the check times** (AC-3): the measurement's direct cost is the pauses of its full collections, 1.6 and 1.5 s, about 1 % of the assessment. The check times cannot show it in this run, because this runner was faster in both layouts: the in-process assessment took 2 min 37 s and 2 min 32 s instead of 4 min 0 s and 4 min 2 s, and the runner layout, which has no measurement, 2 min 54 s and 2 min 47 s instead of 4 min 52 s and 4 min 54 s. Against the runner layout of the same run, the in-process checks took 94 and 96 % of its check time, 84 % in run 48502676144; one run cannot separate how much of that comes from the measurement and how much from the other runner.
 
 **Small size in CI (PROJ-15).** The CI job "Service path (Docker)" runs `scripts/performance --size small` (1,000 links, both variants, both layouts) on every pull request that is not documentation-only, and fails if a result rule fails in either layout; times and memory are not judged at this size (the peak live heap is shown and marked "not judged"), and its summary says so. Its results are uploaded as `performance-small` (14 days).
 

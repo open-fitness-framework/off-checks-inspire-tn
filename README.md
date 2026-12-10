@@ -361,7 +361,18 @@ Memory fits with room to spare: the runner container peaks at about 1.1 GiB of i
 
 **Two memory figures (PROJ-16).** Since PROJ-16 the performance job shows two memory figures. The **peak live heap** is what the checks keep alive: the heap still in use right after a full garbage collection, at its largest over the assessment (the harness adds extra full collections to take it, spaced so that their pauses take at most about 5 % of the time; no JVM option). It is judged against the worker heap operators deploy: within budget at most 80 % of `checkWorkerMaxHeap` in `deploy/compose.yml` (0.8 GiB of 1 GiB), marked over budget above, never failed; it is the early warning that the runner's 1 GiB worker is getting tight. The **container peak** is what the container used; in-process it follows the JVM's 1.5 GiB heap limit, not the checks, which is why the in-process figures above sit at 1.57 to 1.61 GiB and the 1.61 GiB was marked over the old 1.6 GiB budget: an effect of the heap limit, not of the checks. It is now shown without a mark in-process; the runner layout keeps its 1.6 GiB container budget, and a memory kill still fails a run. The worker's own live heap in the runner layout cannot be measured (the OFE fixes its JVM options).
 
-**Peak live heap:** the full-size figures (PROJ-16) and the measurement's effect on the check times, compared with [run 48502676144](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48502676144) (the last full run without it, same OFE 0.3.0), follow the performance run on this pull request's branch, which the maintainer starts before the merge.
+**Peak live heap:** the full run on the PROJ-16 pull request (#69): **2026-12-10, commit `64cc057`**, merged to `main` as `56755f0` with the same content ([run 48551069179](https://github.com/open-fitness-framework/off-checks-inspire-tn/actions/runs/48551069179)). Setup as for the runner layout figures above, on a faster runner than run 48502676144's.
+
+| Figure | Valid | Defect |
+|---|---|---|
+| Peak live heap (what the checks keep alive) | 0.43 GiB (within 0.8 GiB) | 0.43 GiB (within 0.8 GiB) |
+| Full collections, all requested by the measurement, and their pauses | 89, 1.6 s | 86, 1.5 s |
+| In-process container peak without page cache (shown, not judged) | 1.41 GiB | 1.44 GiB |
+| In-process assessment | 2 min 37 s | 2 min 32 s |
+| Runner layout: job from submission to issued report | 2 min 54 s | 2 min 47 s |
+| Runner layout: container peak without page cache | 1.06 GiB (within 1.6 GiB) | 1.08 GiB (within 1.6 GiB) |
+
+The checks keep at most 0.43 GiB alive at once, less than half of the worker's 1 GiB heap. The measurement's own cost is the pauses of its full collections, about 1 % of the assessment; [docs/operations.md](docs/operations.md#13-performance-job-proj-10), section 13, compares the check times with the run before it.
 
 ## 10. Replacing the checks with your own
 
