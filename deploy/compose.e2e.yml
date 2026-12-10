@@ -1,8 +1,8 @@
 # deploy/compose.e2e.yml: the service path of the end-to-end tests (PROJ-9 AC-14, AC-15).
 #
 # `ofe serve` and `ofe runner` from the derived image (deploy/derived-image/Dockerfile) with the
-# runner settings of the pinned OFE release (off-engine v0.2.0: deploy/compose.test.yml and
-# docs/operations.md section 1, runner protocol v4 with check workers). Every value here is a test
+# runner settings of the pinned OFE release (off-engine v0.3.0: deploy/compose.test.yml and
+# docs/operations.md section 1, runner protocol v5 with check workers). Every value here is a test
 # value, not a secret; the signing key is generated at every container start.
 #
 # Started by ServicePathIT (CI job "Service path (Docker)" in .github/workflows/ci.yml), which

@@ -6,14 +6,16 @@ All notable changes to off-checks-inspire-tn. The format follows [Keep a Changel
 
 | Plug-in | Minimum OFF Engine (OFE) | Tested with |
 |---|---|---|
-| 0.1.1 (unreleased) | **0.2.0** | 0.2.0 |
+| 0.1.1 (unreleased) | **0.3.0**: with the check runner, every statement gets its full check timeout, and check workers run with the optimizing JIT compiler ([off-engine #97](https://github.com/open-fitness-framework/off-engine/issues/97), [#98](https://github.com/open-fitness-framework/off-engine/issues/98)) | 0.3.0 |
 | 0.1.0 | **0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19) | 0.2.0 |
 
-OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code in the process that holds the signing key.
+For OFE 0.2.x use plug-in 0.1.0. OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code in the process that holds the signing key.
 
 ## [Unreleased]
 
 ### Changed
+- Built and tested against OFE 0.3.0 instead of 0.2.0, which is now the minimum: with the check runner, a job's deadline follows the runner's settings, so every statement gets its full check timeout however the containers are sized, and check workers run with the optimizing JIT compiler ([off-engine #97](https://github.com/open-fitness-framework/off-engine/issues/97), [#98](https://github.com/open-fitness-framework/off-engine/issues/98)). For OFE 0.2.x use plug-in 0.1.0.
+- `deploy/compose.yml` runs OFE 0.3.0 and limits only the runner to two statements at once (`OFE_CHECK_PARALLELISM: "2"`); the `ofe` service no longer needs the limit, as its own value has no effect on remote jobs since OFE 0.3.0 (PROJ-15).
 - `NOTICE` records the reuse terms of the ISO 19139 schemas (© ISO; redistributed unmodified only so that the checks can validate offline) and of the INSPIRE registry codelists (CC BY 4.0, © European Union); the release notes no longer say that they are being clarified (PROJ-5, PROJ-6).
 
 ## [0.1.0] - 2026-12-09

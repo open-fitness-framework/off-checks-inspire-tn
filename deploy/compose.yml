@@ -4,7 +4,7 @@
 #
 # Both services run the released OFF Engine image at the version this plug-in is built and tested
 # against (off-engine.version in pom.xml; "New OFE release" in docs/operations.md raises both). The
-# runner settings follow off-engine 0.2.0 (its deploy/compose.test.yml and docs/operations.md,
+# runner settings follow off-engine 0.3.0 (its deploy/compose.test.yml and docs/operations.md,
 # section 1). Plug-in code runs only in the runner: no network, no secrets, read-only root
 # filesystem, no capabilities. The `ofe` service reads only the plug-in manifests.
 #
@@ -20,7 +20,7 @@
 # OFE compare their registries at startup, and a difference keeps /readyz at 503.
 services:
   runner:
-    image: ghcr.io/open-fitness-framework/off-engine:0.2.0
+    image: ghcr.io/open-fitness-framework/off-engine:0.3.0
     command: ["ofe", "runner"]
     user: "10002:10001"
     network_mode: none
@@ -28,7 +28,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
-    # Sizing rule of off-engine 0.2.0: runner process (512 MiB heap + about 150 MiB) plus one check
+    # Sizing rule of off-engine 0.3.0: runner process (512 MiB heap + about 150 MiB) plus one check
     # worker per Java source a job uses (checkWorkerMaxHeap 1 GiB + about 150 MiB each), so about
     # 1.8 GiB for a job that uses only this plug-in's checks, as the example profile does.
     # A profile that also uses the OFE's built-in checks starts a second worker: add about 1.2 GiB.
@@ -61,7 +61,7 @@ services:
       start_period: 10s
 
   ofe:
-    image: ghcr.io/open-fitness-framework/off-engine:0.2.0
+    image: ghcr.io/open-fitness-framework/off-engine:0.3.0
     command: ["ofe", "serve"]
     read_only: true
     cap_drop: [ALL]
@@ -94,11 +94,9 @@ services:
       # Checks run in the runner (the default of serve); /readyz is 200 only after the runner's
       # hello matches.
       OFE_CHECKS_RUNNER: remote
-      # The same limit as the runner's: the OFE sets a job's deadline from its own limit (check
-      # timeout times the rounds of statements), while the runner runs them with its own. This
-      # service has no CPU limit, so without it a host with more CPUs would give a job of four
-      # statements one round (10 minutes) although the runner runs them in two.
-      OFE_CHECK_PARALLELISM: "2"
+      # No limit of statements at once here: since off-engine 0.3.0 the OFE takes a job's deadline
+      # from the runner's checkParallelism and checkTimeout (runner protocol v5, off-engine #97),
+      # so this service's own values have no effect on the checks.
     secrets:
       - ofe_signing_key
     volumes:

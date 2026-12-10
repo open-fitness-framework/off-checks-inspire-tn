@@ -10,7 +10,7 @@
 #   docker build -f deploy/derived-image/Dockerfile \
 #     --build-arg PLUGIN_JAR=target/off-checks-inspire-tn-<version>.jar -t off-checks-inspire-tn-ofe .
 # With a released plug-in, point PLUGIN_JAR at the downloaded JAR (inside the build context).
-FROM ghcr.io/open-fitness-framework/off-engine:0.2.0
+FROM ghcr.io/open-fitness-framework/off-engine:0.3.0
 
 # The plug-in JAR to install, relative to the build context.
 ARG PLUGIN_JAR
