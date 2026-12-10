@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the release of off-checks-inspire-tn adds to the release component of factory-pipelines (PROJ-12).
 
-The component (java-release v0.4.0) builds, stages, signs, publishes and creates the GitHub Release.
+The component (java-release v0.4.2) builds, stages, signs, publishes and creates the GitHub Release.
 This module holds the steps that are specific to this repository, one sub-command each:
 
   prepare-check VERSION [--date D]  before the component's preparation: our two steps can run
