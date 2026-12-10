@@ -6,12 +6,12 @@
 ```
 src/test/java/.../tn/performance/
 +-- LiveHeap                 NEW   the live heap measurement of the harness JVM: listens to the JVM's
-|                                  own notifications after each garbage collection; a collection
-|                                  counts when the old generation holds less after it than before
-|                                  (it reclaimed old objects); the figure is the heap in use right
-|                                  after it, without the eden space (new objects not yet judged);
-|                                  keeps the largest one, the number of counted collections, and
-|                                  writes its figures to a progress file after each counted one
+|                                  own notifications after each garbage collection; the heap in use
+|                                  right after a full collection is what the checks keep alive; it
+|                                  requests a full collection when the heap may hold more than the
+|                                  peak so far, spaced by the cost of the last one; keeps the largest
+|                                  figure, the counts and pauses, and writes them to a progress file
+|                                  after each full collection
 +-- LiveHeapProbe            NEW   the child JVM of the AC-2 test: keeps a known amount alive while
 |                                  it allocates and drops several times that amount, with LiveHeap
 |                                  around it; prints one line with the figures
@@ -33,16 +33,17 @@ tests: LiveHeapTest (AC-2), WorkerHeapTest, ReportTest, ReadmeTest, test_release
 
 ## B) Data Model
 Nothing is stored beyond a run.
-- `<variant>-assess.json` gains `liveHeap`: peak live heap in bytes (or -1), the number of counted collections, the collector names, the method, the heap limit (`maxHeapBytes`), and the reason when nothing was measured (EC-1).
-- `<variant>-live-heap.json` (new progress file): the same figures, rewritten after each counted collection, so a JVM that runs out of memory still leaves the peak measured until then (EC-4).
+- `<variant>-assess.json` gains `liveHeap`: peak live heap in bytes (or -1), the number of full collections and of those the measurement requested, their pauses in total, the collector names, the method, the heap limit (`maxHeapBytes`), and the reason when nothing was measured (EC-1).
+- `<variant>-live-heap.json` (new progress file): the same figures, rewritten after each full collection, so a JVM that runs out of memory still leaves the peak measured until then (EC-4).
 - `results.json` per variant: `liveHeap` with peak, budget bytes, worker heap and where it came from, mark (`within`, `over budget`, `not judged` below the full size, `not measured`), heap limit; `memory` keeps the container figures, now with a label and the mark `not judged` (shown only); the runner layout's `memoryBudget` is unchanged.
 
 ## C) Technical Decisions
-- **Live heap from the JVM's own collection reports.** Every collector announces each collection with the memory of each heap area before and after it. A collection that leaves less in the old generation than before has reclaimed old objects (G1's remark and mixed collections, a full collection); what is still in use right after it, minus the eden space, is what the program keeps alive at that moment plus objects not yet reclaimed. Young-only collections never reclaim old objects and are ignored, so the figure no longer follows how far the JVM grew its heap.
-- **Nothing added to the JVM.** No JVM option, no extra or forced collection: a listener is all. The harness keeps `-XX:MaxRAMPercentage=75` and the default collector. Section 13 says so; the effect on the check times comes from the full run on the branch (AC-3, AC-10).
+- **Live heap after full collections.** Every collector announces each collection with the memory of each heap area before and after it. A full collection reclaims every unreachable object, so what is still in use right after it is what the checks keep alive. G1, the default collector in the 2-CPU, 2 GiB container, rarely runs one on its own, and its other collections leave an unknown share of garbage in the old generation (measured in the factory job: their figures overstated the live data by up to four times). So the measurement requests a full collection (`System.gc()`, from its own thread) when, after any other collection, the heap in use without eden is more than 10 % above the peak so far: only then can the live data exceed it.
+- **Spaced by their cost.** The next request comes no sooner than 20 times the last requested collection's pause, and at least 1 s after it, so the extra pauses take at most about 5 % of the time: frequent while the live heap is small and cheap to collect, rarer at 1 GiB. The figures name how many collections were requested and their pauses in total; section 13 states the effect on the check times from the full run (AC-3).
+- **No JVM option.** The harness keeps `-XX:MaxRAMPercentage=75` and the default collector.
 - **The whole assessment, one figure.** The measurement starts before the engine harness loads and stops after the report is verified; two checks share the JVM, so the figure is their combined live data (EC-5).
 - **Budget from deploy/compose.yml.** 80 % of the runner's `OFE_CHECK_WORKER_MAX_HEAP` as written in the file the operators deploy; read as text, since the measuring image carries no YAML library. The summary names the value and its source.
-- **AC-2 in a child JVM.** The test starts a JVM with a 1.5 GiB heap (as in-process) and the default collector, keeps 256 MiB alive and allocates and drops at least four times as much, partly as medium-lived data that reaches the old generation, until the measurement has seen a counted collection. A child JVM keeps the figure free of the other tests' data, as PROJ-14's budget tests do.
+- **AC-2 in a child JVM.** The test starts a JVM with a 1.5 GiB heap (as in-process) and the default collector; its statement keeps 256 MiB alive and replaces kept objects in a fixed pseudo-random order (the replaced ones are dropped after they have aged into the old generation), beside short-lived objects, until it has allocated at least four times the kept amount and the measurement has seen a full collection. A child JVM keeps the figure free of the other tests' data, as PROJ-14's budget tests do.
 - **Marks.** Live heap: within ≤ 80 % of the worker heap, "over budget" above; never fails. The in-process container peak: shown, no mark; a memory kill still fails. The runner layout's container budget (1.6 GiB) stays.
 
 ## D) Dependencies
@@ -59,7 +60,8 @@ No. Test code, a script and documentation; the plug-in JAR does not change.
 - **docs/operations.md:** section 13 explains both memory figures, the method, the budget and the note that the full-size figures follow the run on this branch; the runbook "Performance run red or over budget" (section 10) covers the live heap mark (EC-2)
 
 ## Decision Log
-- **Decision:** count a collection when the old generation shrinks | **Alternative:** only full collections, or a periodic `System.gc()` | **Trade-off:** G1 rarely runs full collections, and forced ones would change the check times; the old generation shrinking is the collector's own evidence that old objects were reclaimed (2026-12-10)
-- **Decision:** heap after the collection without eden | **Alternative:** all heap areas | **Trade-off:** G1's remark pause does not collect eden, which then holds new, mostly short-lived objects; counting it would add allocation noise (2026-12-10)
+- **Decision:** full collections, requested when the heap may exceed the peak, spaced by their cost | **Alternative:** count every collection after which the old generation shrank (no extra collections) | **Trade-off:** tried first: G1's remark and mixed collections leave garbage in partly live regions, so the figure reached up to four times the data kept alive; the extra full collections cost about 5 % at most and are named in section 13 (2026-12-10)
+- **Decision:** spacing by 20 times the last pause, at least 1 s | **Alternative:** a fixed 15-second interval | **Trade-off:** on the scaled dataset a fixed interval sampled too rarely to catch the checks' short peaks; the cost-based spacing samples often while collections are cheap and keeps the overhead bounded (2026-12-10)
+- **Decision:** the request test uses the heap without eden | **Alternative:** all heap areas | **Trade-off:** eden holds new, mostly short-lived objects; counting it would request a full collection after almost every young one (2026-12-10)
 - **Decision:** read `OFE_CHECK_WORKER_MAX_HEAP` from the file as text | **Alternative:** `docker compose config` | **Trade-off:** the in-process layout also runs without Compose (Docker Desktop); the line is one known key in the runner service (2026-12-10)
 - **Decision:** AC-2 in a child JVM | **Alternative:** in the test JVM | **Trade-off:** the test JVM's heap size and other tests' data would blur the figure; a child costs a second (2026-12-10)
