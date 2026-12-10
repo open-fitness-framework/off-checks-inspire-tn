@@ -588,7 +588,10 @@ final class Report {
         + full.get()
         + " full collections, "
         + JsonTree.optionalNumber(live, "/requestedFullCollections").orElse(0L)
-        + " requested by the measurement";
+        + " requested by the measurement"
+        + JsonTree.decimal(live, "/requestedPauseSeconds")
+            .map(p -> ", " + duration(p.doubleValue()) + " of their pauses")
+            .orElse("");
   }
 
   /** One check's cell: time, mark, result. */

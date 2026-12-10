@@ -46,7 +46,8 @@ class ReportTest {
                 "cpuLimit": "2"},
      "liveHeap": {"peakBytes": 644245094, "fullCollections": 18, "requestedFullCollections": 16,
                   "collections": 900, "collectors": ["G1 Old Generation", "G1 Young Generation"],
-                  "maxHeapBytes": 1610612736, "intervalSeconds": 15.0, "method": "full"}}
+                  "maxHeapBytes": 1610612736, "requestedPauseSeconds": 9.25,
+                  "minimumIntervalSeconds": 1.0, "method": "full"}}
     """
         .formatted(variant, schemaSeconds, budget, problems);
   }
@@ -153,7 +154,7 @@ class ReportTest {
         .contains(
             "Peak live heap (what the checks keep alive): 0.60 GiB ✅ within (budget 0.80 GiB: 80"
                 + " % of `checkWorkerMaxHeap` 1.00 GiB; JVM heap limit 1.50 GiB; 18 full"
-                + " collections, 16 requested by the measurement)")
+                + " collections, 16 requested by the measurement, 9.3 s of their pauses)")
         .contains(
             "Container peak memory without page cache (includes the JVM's committed heap): 1.20"
                 + " GiB, shown, not judged (with page cache: 2.00 GiB")
