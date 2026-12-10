@@ -116,7 +116,7 @@ Test fixtures contain no secrets; test keys for report verification are generate
 | What | Instead of the convention | Reason | Date |
 |---|---|---|---|
 | Deployment | no staging and production, no tier, no hosts | a check plug-in runs inside an OFE operated by someone else | 2026-12-07 |
-| Pipelines | project-owned `.github/workflows/ci.yml` (PROJ-2) instead of the `factory-pipelines` caller workflow `delivery.yml`; the release (`release.yml`, PROJ-12) calls the two stages of factory-pipelines' `java-release` component (v0.4.0) with this repository's gates between them | `factory-pipelines` v0.3.2 always builds a container image and starts a test environment, which does not fit a plug-in JAR; `java-release` fits a Maven library and is what off-core and off-engine release on | 2026-12-07, release 2026-12-09 |
+| Pipelines | project-owned `.github/workflows/ci.yml` (PROJ-2) instead of the `factory-pipelines` caller workflow `delivery.yml`; the release (`release.yml`, PROJ-12) calls the two stages of factory-pipelines' `java-release` component (v0.4.2) with this repository's gates between them | `factory-pipelines` v0.3.2 always builds a container image and starts a test environment, which does not fit a plug-in JAR; `java-release` fits a Maven library and is what off-core and off-engine release on | 2026-12-07, release 2026-12-09 |
 | `.factory/delivery.json` | not created; platform check `delivery-config` not used | no delivery pipeline, so no configuration for it | 2026-12-07 |
 | Platform specs | only PROJ-1 (conventions check) and PROJ-2 (CI, adapted to Maven); PROJ-3 to PROJ-7 of the platform templates not generated | no health endpoints, deploys, state or runtime to observe | 2026-12-07 |
 | Secrets | GitHub environment secrets (`release`) instead of Infisical | only release credentials, used by one workflow; no hosts | 2026-12-07 |
@@ -141,7 +141,7 @@ Test fixtures contain no secrets; test keys for report verification are generate
 
 ### Release
 
-The general flow, the configuration and the recovery rules are in [`java-release/README.md` of factory-pipelines v0.4.0](https://github.com/thorsten-reitz/factory-pipelines/blob/v0.4.0/java-release/README.md) ("Ablauf", "Release", "Eigene Gates"). This section describes what is specific to this repository.
+The general flow, the configuration and the recovery rules are in [`java-release/README.md` of factory-pipelines v0.4.2](https://github.com/thorsten-reitz/factory-pipelines/blob/v0.4.2/java-release/README.md) ("Ablauf", "Release", "Eigene Gates"). This section describes what is specific to this repository.
 
 **What a release publishes** (`.factory/release.json`):
 - Maven Central: `org.open-fitness-framework:off-checks-inspire-tn:X.Y.Z` with the JAR, sources, javadoc, the CycloneDX SBOM (JSON and XML) and the POM, each signed with the release subkey and with `.md5`/`.sha1`;
