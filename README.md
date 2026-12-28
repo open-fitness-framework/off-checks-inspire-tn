@@ -154,7 +154,7 @@ The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistenc
 Each [GitHub Release](https://github.com/open-fitness-framework/off-checks-inspire-tn/releases) has the plug-in JAR, the artifacts archive (a ready artifact directory with `NOTICE` and `LICENSE`), the four definition documents, the SBOM, the pack descriptor `off-deploy-pack.json` and `SHA256SUMS`; its notes list the definitions and pinned artifacts with their digests and the release's measured figures.
 
 ```sh
-VERSION=0.1.0
+VERSION=0.1.1
 BASE="https://github.com/open-fitness-framework/off-checks-inspire-tn/releases/download/v$VERSION"
 curl -fLO "$BASE/off-checks-inspire-tn-$VERSION.jar"
 curl -fLO "$BASE/off-checks-inspire-tn-artifacts-$VERSION.tar.gz"
