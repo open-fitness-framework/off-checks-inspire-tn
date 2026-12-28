@@ -11,6 +11,8 @@ All notable changes to off-checks-inspire-tn. The format follows [Keep a Changel
 
 For OFE 0.2.x use plug-in 0.1.0. OFE 0.1.0 is not supported: it reads no plug-in manifest and runs plug-in code in the process that holds the signing key.
 
+## [Unreleased]
+
 ## [0.1.1] - 2026-12-28
 
 ### Added
