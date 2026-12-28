@@ -82,6 +82,7 @@ final class LiveHeap implements AutoCloseable {
   private final NotificationListener listener = this::handle;
   private final AtomicLong peak = new AtomicLong(-1);
   private final AtomicLong full = new AtomicLong();
+  private final AtomicLong lastFullStart = new AtomicLong(-1);
   private final AtomicLong requested = new AtomicLong();
   private final AtomicLong seen = new AtomicLong();
   private final AtomicLong requestedPauseMillis = new AtomicLong();
@@ -155,6 +156,8 @@ final class LiveHeap implements AutoCloseable {
         lastPauseNanos = pause * 1_000_000L;
       }
       peak.accumulateAndGet(used, Math::max);
+      // After the peak: whoever sees this collection's start also sees its peak
+      lastFullStart.accumulateAndGet(info.getGcInfo().getStartTime(), Math::max);
       writeProgress();
     } else if (exceeds(used, peak.get())) {
       synchronized (lock) {
@@ -249,6 +252,16 @@ final class LiveHeap implements AutoCloseable {
    */
   long fullCollections() {
     return full.get();
+  }
+
+  /**
+   * When the last measured full collection started. Collections are announced with a delay, so a
+   * rising count alone does not tell whether a collection ran after a given moment.
+   *
+   * @return milliseconds since the JVM started, or -1 if no full collection was measured yet
+   */
+  long lastFullCollectionStartMillis() {
+    return lastFullStart.get();
   }
 
   /**

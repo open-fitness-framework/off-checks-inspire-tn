@@ -1,5 +1,6 @@
 package org.openfitnessframework.off.checks.inspire.tn.performance;
 
+import java.lang.management.ManagementFactory;
 import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +17,9 @@ import org.jspecify.annotations.Nullable;
  * order: each replaced object is dropped after it has aged, so the old generation fills with
  * garbage while the amount kept alive stays the same; beside that it allocates short-lived objects
  * that die young. It allocates at least {@value #MIN_FACTOR} times the kept amount, and goes on
- * (for at most {@value #MAX_SECONDS} s) until the measurement has seen a full collection after the
- * kept data was complete.
+ * (for at most {@value #MAX_SECONDS} s) until the measurement has seen a full collection that
+ * started after the kept data was complete. One that ran shortly before and is announced only
+ * afterwards does not count: it measured less than the kept amount.
  *
  * <p>Arguments: the amount kept alive in MiB; the short-lived MiB allocated per replaced MiB.
  */
@@ -55,11 +57,11 @@ public final class LiveHeapProbe {
       }
       long minimum = (long) MIN_FACTOR * keepMiB;
       long deadline = System.nanoTime() + MAX_SECONDS * 1_000_000_000L;
-      long fullAtStart = live.fullCollections();
+      long complete = ManagementFactory.getRuntimeMXBean().getUptime();
       long state = 20261210L;
       int n = kept.size();
       while (System.nanoTime() < deadline
-          && (allocatedMiB < minimum || live.fullCollections() <= fullAtStart)) {
+          && (allocatedMiB < minimum || live.lastFullCollectionStartMillis() <= complete)) {
         for (int i = 0; i < perMiB; i++) {
           state = state * 6364136223846793005L + 1442695040888963407L;
           kept.set((int) ((state >>> 33) % n), new byte[OBJECT_BYTES]);
