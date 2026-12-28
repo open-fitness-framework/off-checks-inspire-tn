@@ -127,7 +127,10 @@ class Project:
             encoding="utf-8",
         )
         (self.root / "artifacts/s.zip").write_bytes(b"zip")
-        (self.root / "artifacts/profiles/p.json").write_text("{}", encoding="utf-8")
+        (self.root / "artifacts/profiles/inspire-tn-road-routing-1.json").write_text(
+            json.dumps({"type": "FitnessProfile", "id": "https://example.org/profiles/r/1"}), encoding="utf-8"
+        )
+        (self.root / "artifacts/profiles/draft.json").write_text("{}", encoding="utf-8")
 
     def jar(self, version: str, *, change: bytes = b"") -> Path:
         target = self.root / "target"
@@ -252,6 +255,7 @@ class AssetsTest(unittest.TestCase):
                     "off-checks-inspire-tn-0.1.0.jar",
                     "off-checks-inspire-tn-0.1.0-cyclonedx.json",
                     "off-checks-inspire-tn-artifacts-0.1.0.tar.gz",
+                    "off-deploy-pack.json",
                 ]
             ),
         )
@@ -268,10 +272,53 @@ class AssetsTest(unittest.TestCase):
         top = "off-checks-inspire-tn-artifacts-0.1.0/"
         self.assertEqual(
             sorted(files),
-            sorted(top + n for n in ["LICENSE", "NOTICE", "artifacts.json", "profiles/p.json", "s.zip"]),
+            sorted(top + n for n in ["LICENSE", "NOTICE", "artifacts.json", "profiles/draft.json", "profiles/inspire-tn-road-routing-1.json", "s.zip"]),
         )
         self.assertEqual(files[top + "s.zip"], b"zip")
         self.assertEqual(files[top + "NOTICE"], NOTICE.encode())
+
+    def test_the_pack_descriptor_names_the_release_files(self) -> None:
+        project = Project()
+        self.addCleanup(project.close)
+        out = self.make(project)
+        data = (out / "off-deploy-pack.json").read_bytes()
+        self.assertTrue(data.endswith(b"}\n"))
+        self.assertNotIn(b"\r", data)
+        descriptor = json.loads(data)
+        self.assertEqual(
+            descriptor,
+            {
+                "formatVersion": 1,
+                "name": "open-fitness-framework/off-checks-inspire-tn",
+                "version": "0.1.0",
+                "minimumOfeVersion": "0.2.0",
+                "plugin": "off-checks-inspire-tn-0.1.0.jar",
+                "artifacts": "off-checks-inspire-tn-artifacts-0.1.0.tar.gz",
+                "definitions": sorted(NAMES),
+                # draft.json is in artifacts/profiles/ too, but only listed profiles are published
+                "profiles": ["off-checks-inspire-tn-artifacts-0.1.0/profiles/inspire-tn-road-routing-1.json"],
+            },
+        )
+        for name in [descriptor["plugin"], descriptor["artifacts"], *descriptor["definitions"]]:
+            self.assertTrue((out / name).is_file(), name)
+        with tarfile.open(out / descriptor["artifacts"]) as tar:
+            for name in descriptor["profiles"]:
+                self.assertTrue(tar.getmember(name).isfile(), name)
+
+    def test_a_listed_profile_must_be_a_profile(self) -> None:
+        for content in [None, "{}", "[]", "no json"]:
+            with self.subTest(content=content):
+                project = Project()
+                self.addCleanup(project.close)
+                path = project.root / "artifacts/profiles/inspire-tn-road-routing-1.json"
+                path.unlink() if content is None else path.write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(release_tn.Failure, "inspire-tn-road-routing-1.json: the pack descriptor lists it"):
+                    self.make(project)
+
+    def test_the_repository_describes_its_own_pack(self) -> None:
+        version = release_tn.pom_project_version((REPO / "pom.xml").read_text(encoding="utf-8")).split("-", 1)[0]
+        descriptor = release_tn.pack_descriptor(REPO, version, NAMES)
+        self.assertRegex(descriptor["minimumOfeVersion"], r"^\d+\.\d+\.\d+$")
 
     def test_the_archive_is_reproducible(self) -> None:
         project = Project()
@@ -382,6 +429,12 @@ class NotesSectionTest(unittest.TestCase):
         self.assertIn("tested with OFE 0.2.0", release_tn.supported_ofe(CHANGELOG, "0.1.0-rc.1"))
         with self.assertRaisesRegex(release_tn.Failure, "no row for 0.2.0"):
             release_tn.supported_ofe(CHANGELOG, "0.2.0")
+
+    def test_the_minimum_ofe_is_the_bold_version_of_the_row(self) -> None:
+        self.assertEqual(release_tn.minimum_ofe(CHANGELOG, "0.1.0-rc.1"), "0.2.0")
+        for cell in ["0.2.0", "**0.2**", "**0.2.0-SNAPSHOT**", "at least **0.2.0**"]:
+            with self.subTest(cell=cell), self.assertRaisesRegex(release_tn.Failure, "must start with a released version in bold"):
+                release_tn.minimum_ofe(CHANGELOG.replace("**0.2.0**", cell), "0.1.0")
 
     def test_replacing_keeps_exactly_one_section(self) -> None:
         section = f"{release_tn.SECTION_START}\nnew\n{release_tn.SECTION_END}\n"

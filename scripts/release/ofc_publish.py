@@ -53,6 +53,8 @@ from pathlib import Path
 from typing import Callable
 
 REPO = "open-fitness-framework/off-checks-inspire-tn"
+# The repository of the release component, whose publish stage attests every release file but SHA256SUMS
+SIGNER_REPO = "thorsten-reitz/factory-pipelines"
 RETRY_WINDOW = 600.0
 WAITS = (5.0, 10.0, 20.0, 40.0, 60.0)
 TIMEOUT = 30.0
@@ -132,11 +134,15 @@ def read_sums(files: Path) -> dict[str, str]:
 
 
 def gh_attestation(gh: str) -> Callable[[Path], bool]:
-    """The attestation check of AC-2: gh attestation verify <file> --repo <this repository>."""
+    """The attestation check of AC-2: built from this repository, signed by the release component.
+
+    The component's publish stage, a reusable workflow of factory-pipelines, attests the definitions.
+    With --repo alone, gh expects a workflow of this repository as the signer and refuses them.
+    """
 
     def verify(path: Path) -> bool:
         result = subprocess.run(
-            [gh, "attestation", "verify", str(path), "--repo", REPO],
+            [gh, "attestation", "verify", str(path), "--repo", REPO, "--signer-repo", SIGNER_REPO],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

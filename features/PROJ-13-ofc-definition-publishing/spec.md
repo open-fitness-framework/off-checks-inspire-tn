@@ -34,7 +34,7 @@ Needed before the first real publication, not for building this feature: the tes
 
 **What is published**
 - [ ] AC-1: Given a released version `X.Y.Z`, then the publication's set is exactly the definition documents attached to the GitHub Release `vX.Y.Z` (for 0.1.0 the four with the ids `https://open-fitness-framework.org/defs/xml-schema-conformity/1.0`, `…/codelist-conformance/1.0`, `…/xml-reference-resolution/1.0` and `…/inspire-tn/link-node-geometry/1.0`), each with its released bytes; nothing else is sent to the OFC: no profile, schema bundle, codelist or other artifact.
-- [ ] AC-2: Given the GitHub Release's files, then before the OFC is contacted, each definition document is checked against the release's `SHA256SUMS` and its build provenance attestation (`gh attestation verify <file> --repo open-fitness-framework/off-checks-inspire-tn`); a missing file, a digest mismatch or a missing attestation fails the run, naming the file, and nothing is sent.
+- [ ] AC-2: Given the GitHub Release's files, then before the OFC is contacted, each definition document is checked against the release's `SHA256SUMS` and its build provenance attestation (`gh attestation verify <file> --repo open-fitness-framework/off-checks-inspire-tn --signer-repo thorsten-reitz/factory-pipelines`); a missing file, a digest mismatch or a missing attestation fails the run, naming the file, and nothing is sent.
 
 **The collision rule**
 - [ ] AC-3: Given the set, then for every definition the publication first looks up which digests the OFC holds under its id, with the OFC's public read endpoint and without the token: held with the definition's own digest counts as `held`, whoever published it; an id the OFC does not hold is to be published; an id held only with other digests is a `collision`.
@@ -83,3 +83,4 @@ Needed before the first real publication, not for building this feature: the tes
 - The collision rule is off-engine PROJ-18's: look first, send only what is missing, send nothing when an id holds other bytes; transient failures are retried for 10 minutes, permanent ones stop at once (2026-12-09).
 - The tests run against the real OFC image (0.1.1) in the CI job with Docker, which also proves that the OFC's off-core accepts our definitions, and against a stand-in in every build for the retry and refusal cases (2026-12-09).
 - The feature is built now although no OFC is deployed; the first real publication waits for a deployed OFC and its token, which are prerequisites for publishing, not for building (2026-12-09).
+- The attestation check names the signer's repository, `thorsten-reitz/factory-pipelines`: without it, `gh` refuses the definitions of every release, which the stand-in for `gh` in the tests did not show (issue #76, 2026-12-28).
