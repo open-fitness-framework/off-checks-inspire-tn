@@ -46,7 +46,7 @@ ofe checks list --plugin-dir /path/to/plugins --json
 
 `ofe checks list --json` lists every check with the id and digest of each definition it implements. An OFE refuses a statement whose definition digest it does not know.
 
-**Where to get the definitions.** Every release attaches its four definition documents to its GitHub Release `vX.Y.Z`, with `SHA256SUMS` and a build provenance attestation for each (section [7](#7-installing-in-an-ofe)). Once an OFF Catalogue (OFC) is configured for this project, each release's definitions are also published to that OFC under their ids and digests, so that the OFC accepts a profile that pins them and evaluators and readers of reports resolve them there, without the plug-in. The OFC never changes a stored version, and a definition dropped from a later release stays there. Profiles, the schema bundle and the codelists are not published to the OFC.
+**Where to get the definitions.** Every release attaches its four definition documents to its GitHub Release `vX.Y.Z`, with `SHA256SUMS` and a build provenance attestation for each (section [7](#7-installing-in-an-ofe)). Once an OFF Catalogue (OFC) is configured for this project, each release's definitions are also published to that OFC under their ids and digests, so that the OFC accepts a profile that pins them and evaluators and readers of reports resolve them there, without the plug-in. The OFC never changes a stored version, and a definition dropped from a later release stays there. Profiles, the schema bundle and the codelists are not published to that OFC.
 
 **Pinned artifacts.** The checks read only artifacts the OFE hands them by `ArtifactRef`, never anything from the network. [`artifacts/artifacts.json`](artifacts/artifacts.json) lists them in the OFE's index format (id, digest, path), and the OFE resolves them from its artifact directory (`--artifact-dir`, `OFE_ARTIFACT_DIRS`):
 - the TN Road 4.0 schema bundle `inspire-tn-ro-4.0-schemas-2026-12-07.zip` (the INSPIRE, GML, WFS, ISO 19139 and W3C schemas it imports, each at the path of its URL);
@@ -151,7 +151,7 @@ The manifest consistency test (`ManifestConsistency`, run by `ManifestConsistenc
 
 ### Download a release
 
-Each [GitHub Release](https://github.com/open-fitness-framework/off-checks-inspire-tn/releases) has the plug-in JAR, the artifacts archive (a ready artifact directory with `NOTICE` and `LICENSE`), the four definition documents, the SBOM and `SHA256SUMS`; its notes list the definitions and pinned artifacts with their digests and the release's measured figures.
+Each [GitHub Release](https://github.com/open-fitness-framework/off-checks-inspire-tn/releases) has the plug-in JAR, the artifacts archive (a ready artifact directory with `NOTICE` and `LICENSE`), the four definition documents, the SBOM, the pack descriptor `off-deploy-pack.json` and `SHA256SUMS`; its notes list the definitions and pinned artifacts with their digests and the release's measured figures.
 
 ```sh
 VERSION=0.1.0
@@ -167,11 +167,11 @@ grep " off-checks-inspire-tn-$VERSION.jar\$" SHA256SUMS | sed 's/^\([0-9a-f]*\) 
 
 `plugins/` is the plug-in directory, `off-checks-inspire-tn-artifacts-$VERSION/` the artifact directory, and `plugin-allowlist` holds the JAR's **allowlist entry** (`sha-256:<SHA-256 of the JAR>`, the same value `ofe checks list` shows). In the commands below, use them in place of `target/local/plugins`, `artifacts` and `target/local/plugin-allowlist`.
 
-**Verify a download.** `sha256sum --check` (above) compares the files with `SHA256SUMS`. Every file of the release has a build provenance attestation, which proves it was built by this repository's release workflow from the tagged commit:
+**Verify a download.** `sha256sum --check` (above) compares the files with `SHA256SUMS`. Every file of the release has a build provenance attestation, which proves it was built by this repository's release workflow from the tagged commit. The shared release workflow in `thorsten-reitz/factory-pipelines` signs every file except `SHA256SUMS`, which this repository's own workflow signs, so only the other files need `--signer-repo`:
 
 ```sh
-gh attestation verify "plugins/off-checks-inspire-tn-$VERSION.jar" --repo open-fitness-framework/off-checks-inspire-tn
-gh attestation verify "off-checks-inspire-tn-artifacts-$VERSION.tar.gz" --repo open-fitness-framework/off-checks-inspire-tn
+gh attestation verify "plugins/off-checks-inspire-tn-$VERSION.jar" --repo open-fitness-framework/off-checks-inspire-tn --signer-repo thorsten-reitz/factory-pipelines
+gh attestation verify "off-checks-inspire-tn-artifacts-$VERSION.tar.gz" --repo open-fitness-framework/off-checks-inspire-tn --signer-repo thorsten-reitz/factory-pipelines
 gh attestation verify SHA256SUMS --repo open-fitness-framework/off-checks-inspire-tn
 ```
 
@@ -182,6 +182,8 @@ CENTRAL="https://repo.maven.apache.org/maven2/org/open-fitness-framework/off-che
 curl -fLO "$CENTRAL/off-checks-inspire-tn-$VERSION.jar.asc"
 gpg --keyserver hkps://keys.openpgp.org --auto-key-retrieve --verify "off-checks-inspire-tn-$VERSION.jar.asc" "plugins/off-checks-inspire-tn-$VERSION.jar"
 ```
+
+**With off-deploy.** From release 0.1.1 on, a stack run with [off-deploy](https://github.com/open-fitness-framework/off-deploy) installs the plug-in with `off-deploy pack install off-checks-inspire-tn@<version>`: it checks the release, brings the JAR and the artifacts to the OFE, and publishes the four definitions and the example profile to the stack's own OFC. What it installs is listed in the release's `off-deploy-pack.json`.
 
 **Maven coordinates** (plug-in authors and tool builders): `org.open-fitness-framework:off-checks-inspire-tn:$VERSION` on Maven Central, with sources, javadoc and a CycloneDX SBOM (classifier `cyclonedx`), every file signed. The plug-in needs Java 21 or later; `off-engine-spi` and `off-core` are `provided` dependencies, supplied by the OFE.
 

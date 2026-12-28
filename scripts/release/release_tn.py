@@ -9,7 +9,8 @@ This module holds the steps that are specific to this repository, one sub-comman
   check-ofe-pin                     own check of the build stage: the OFE pin is a release >= 0.2.0
   set-version VERSION               the component's POM version change, for the gates' rebuild
   check-plugin-jar VERSION STAGING  the gate's JAR has the SHA-256 of the staged JAR
-  assets VERSION OUT                the release files: JAR, artifacts archive, definitions, SBOM
+  assets VERSION OUT                the release files: JAR, artifacts archive, definitions, SBOM and
+                                    the pack descriptor for off-deploy
   notes-section ...                 this repository's section of the release notes
   replace-section BODY SECTION      the release notes with exactly one such section
   check-readme FILES VERSION        the file names the README shows are the release's files
@@ -38,9 +39,15 @@ from pathlib import Path
 from typing import Callable
 
 NAME = "off-checks-inspire-tn"
+OWNER = "open-fitness-framework"
 GROUP_PATH = "org/open-fitness-framework"
 MANIFEST = "META-INF/ofe/plugin-manifest.json"
 RECORD = Path("src/build/released-definitions.json")
+# The check pack descriptor off-deploy reads (off-deploy, docs/check-packs.md, format version 1)
+DESCRIPTOR = "off-deploy-pack.json"
+# The profiles off-deploy publishes to an operator's OFC, as paths in artifacts/. Listed one by one:
+# a profile that is only an example or a draft must not be published by being added to artifacts/.
+PACK_PROFILES = ("profiles/inspire-tn-road-routing-1.json",)
 MIN_OFE = (0, 2, 0)
 RELEASE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 BUILD_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?")
@@ -231,6 +238,29 @@ def artifacts_archive(root: Path, version: str, out: Path) -> Path:
     return target
 
 
+def pack_descriptor(root: Path, version: str, definitions: list[str]) -> dict:
+    """off-deploy-pack.json (AC-23): what `off-deploy pack install` finds in this release."""
+    for name in PACK_PROFILES:
+        path = root / "artifacts" / name
+        try:
+            profile = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise Failure(f"artifacts/{name}: the pack descriptor lists it, but it is not readable: {error}") from error
+        if not isinstance(profile, dict) or profile.get("type") != "FitnessProfile" or not profile.get("id"):
+            raise Failure(f"artifacts/{name}: the pack descriptor lists it, but it is not a FitnessProfile with an id")
+    archive = f"{NAME}-artifacts-{version}"
+    return {
+        "formatVersion": 1,
+        "name": f"{OWNER}/{NAME}",
+        "version": version,
+        "minimumOfeVersion": minimum_ofe((root / "CHANGELOG.md").read_text(encoding="utf-8"), version),
+        "plugin": f"{NAME}-{version}.jar",
+        "artifacts": f"{archive}.tar.gz",
+        "definitions": sorted(definitions),
+        "profiles": [f"{archive}/{name}" for name in PACK_PROFILES],
+    }
+
+
 def assets(root: Path, version: str, out: Path) -> list[str]:
     """The files of AC-2 except SHA256SUMS, which the component adds."""
     out.mkdir(parents=True, exist_ok=True)
@@ -244,8 +274,11 @@ def assets(root: Path, version: str, out: Path) -> list[str]:
             raise Failure(f"{jar.name} differs from the JAR staged for Maven Central")
     shutil.copyfile(jar, out / jar.name)
     artifacts_archive(root, version, out)
-    for name, data in sorted(jar_definitions(jar).items()):
+    definitions = jar_definitions(jar)
+    for name, data in sorted(definitions.items()):
         (out / name).write_bytes(data)
+    descriptor = pack_descriptor(root, version, list(definitions))
+    (out / DESCRIPTOR).write_text(json.dumps(descriptor, indent=2) + "\n", encoding="utf-8", newline="\n")
     sbom = root / "target" / f"{NAME}-{version}-cyclonedx.json"
     if not sbom.is_file():
         raise Failure(f"{sbom.relative_to(root)}: the SBOM is missing (central.stage with -Prelease writes it)")
@@ -258,8 +291,8 @@ def assets(root: Path, version: str, out: Path) -> list[str]:
 # --- Release notes section -------------------------------------------------------------------------
 
 
-def supported_ofe(changelog: str, version: str) -> str:
-    """The row of the version in CHANGELOG.md's "Supported OFE versions" table."""
+def _supported_ofe_row(changelog: str, version: str) -> list[str]:
+    """The cells of the version's row in CHANGELOG.md's "Supported OFE versions" table."""
     base = version.split("-", 1)[0]
     section = re.search(r"^## Supported OFE versions\s*$(.*?)(?=^## )", changelog, re.M | re.S)
     rows = []
@@ -270,9 +303,27 @@ def supported_ofe(changelog: str, version: str) -> str:
                 rows.append(cells)
     for cells in rows[1:]:
         if re.match(rf"^{re.escape(base)}\b", cells[0]):
-            minimum = re.sub(r"\*\*([^*]+)\*\*", r"\1", cells[1])
-            return f"OFE {minimum}; tested with OFE {cells[2]}."
+            return cells
     raise Failure(f"CHANGELOG.md: no row for {base} in the table \"Supported OFE versions\"")
+
+
+def supported_ofe(changelog: str, version: str) -> str:
+    """The version's supported OFE versions as a sentence for the release notes."""
+    cells = _supported_ofe_row(changelog, version)
+    minimum = re.sub(r"\*\*([^*]+)\*\*", r"\1", cells[1])
+    return f"OFE {minimum}; tested with OFE {cells[2]}."
+
+
+def minimum_ofe(changelog: str, version: str) -> str:
+    """The minimum OFE version X.Y.Z, which the version's row starts with in bold."""
+    cell = _supported_ofe_row(changelog, version)[1]
+    match = re.match(rf"\*\*({RELEASE.pattern})\*\*", cell)
+    if match is None:
+        raise Failure(
+            f"CHANGELOG.md: the minimum OFE in the row for {version} must start with a released version in bold, "
+            f"such as **0.3.0**, but it is: {cell}"
+        )
+    return match.group(1)
 
 
 def notice_unconfirmed(notice: str) -> list[str]:

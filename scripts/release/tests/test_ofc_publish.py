@@ -188,7 +188,8 @@ class ReleaseFiles(unittest.TestCase):
         verify = ofc_publish.gh_attestation(str(script))
         self.assertTrue(verify(self.dir / "good.json"))
         self.assertEqual(
-            f"attestation verify {self.dir / 'good.json'} --repo open-fitness-framework/off-checks-inspire-tn",
+            f"attestation verify {self.dir / 'good.json'} --repo open-fitness-framework/off-checks-inspire-tn"
+            " --signer-repo thorsten-reitz/factory-pipelines",
             log.read_text().strip(),
         )
         with redirect_stderr(io.StringIO()):
