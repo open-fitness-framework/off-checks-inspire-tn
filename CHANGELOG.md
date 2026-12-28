@@ -6,6 +6,7 @@ All notable changes to off-checks-inspire-tn. The format follows [Keep a Changel
 
 | Plug-in | Minimum OFF Engine (OFE) | Tested with |
 |---|---|---|
+| 0.1.2 (unreleased) | **0.3.0** | 0.3.0 |
 | 0.1.1 | **0.3.0**: with the check runner, every statement gets its full check timeout, and check workers run with the optimizing JIT compiler ([off-engine #97](https://github.com/open-fitness-framework/off-engine/issues/97), [#98](https://github.com/open-fitness-framework/off-engine/issues/98)) | 0.3.0 |
 | 0.1.0 | **0.2.0**, the first OFE release with the plug-in manifest (off-engine PROJ-19) | 0.2.0 |
 
